@@ -1,6 +1,20 @@
 # Changelog — local fork
 
-## `0.9.11-local.13` (current, versionCode 13)
+## `0.9.11-local.14` (current, versionCode 14)
+
+- Attached images are now stored as files too. The local OpenCode server is launched with
+  `OPENCODE_FLAGS=media_blob` (LocalServerRuntime), so OpenCode's built-in `media_blob` feature
+  deduplicates user media into the blob store and names the saved read-only path in the model
+  request (`The attached file "..." is also saved, read-only, at "<path>" (image/jpeg)`). No app-side
+  upload changes needed; PC sync config cannot turn it off because the env override wins.
+- Verified on phone by attaching a 64×64 solid red test PNG through the composer (Photos picker) and
+  asking “What color is the attached image? Also report the exact saved file path…”. The model
+  answered “solid red square” and gave the path
+  `/data/user/0/ai.opencode.mobilecode.local/files/local-opencode/home/.local/share/opencode/blobs/dadb95afa5cfdde0baa1172761b80f242c9807734b4a5eeda3fa92e4b6e68552`
+  (existing inline attachments in old messages remain inline; new sends use the blob/path flow).
+- APK `.14`: 159,988,940 bytes (~153 MB), versionCode 14; installed in place preserving data.
+
+## `0.9.11-local.13` (versionCode 13)
 
 - Fixed local git transport + tar compressor failures: Termux binaries embed
   `/data/data/com.termux/files/usr/bin/sh` as SHELL_PATH. `scripts/build-userland.py` now patches

@@ -13,7 +13,7 @@ contacts/SMS/calendar/location, accessibility UI control).
 - **Package:** `ai.opencode.mobilecode.local` (debug build: `ai.opencode.mobilecode.local.debug`)
 - **Label:** `OpenCode Local` — installs **alongside** the official OpenCode app (distinct package
   id, distinct teal icon), does not replace or touch it.
-- **Current build:** `0.9.11-local.13` (versionCode 13), min Android 13 (API 33), arm64-v8a.
+- **Current build:** `0.9.11-local.14` (versionCode 14), min Android 13 (API 33), arm64-v8a.
 - **Source on GitHub:** <https://github.com/ZuzeTt/opencode-local>
 - **Maintainer / agent docs:** [`docs/local/README.md`](docs/local/README.md) — architecture, PC sync details, build & test checklist, troubleshooting, Android tools, changelog.
 
@@ -144,6 +144,8 @@ the QR code or paste the link (manual address/server password also works).
 
 - **Runtime fixes (`.13`)**: local git remotes and tar compressors work (Termux `/bin/sh` path patched to `/system/bin/sh`, git-upload-pack/receive-pack symlinks); `python_run` inherits the full tool environment (PATH with GNU userland, LD_LIBRARY_PATH, tcc/git/SSL vars); dnspython is auto-configured with Android DNS servers; freezegun works (timeout hook uses an unpatched clock and only traces user code). PyJWT HS256 works; RS256 still needs `cryptography` (no cp314 Android wheel yet).
 
+- **Attached images as files (`.14`)**: the local server runs with `OPENCODE_FLAGS=media_blob`, so attached photos/media are stored in the deduplicated blob store (`~/.local/share/opencode/blobs/<hash>`) and the model request names the saved read-only path ("The attached file … is also saved at …"), letting the agent open them with file tools. Verified by attaching a red test image: the model saw the color and reported the exact blob path.
+
 ## Build
 
 Prerequisites: Android SDK platform 37/build-tools 37 (path in `android/local.properties`),
@@ -154,20 +156,20 @@ JDK 21 (this fork's `build-logic` uses `jvmToolchain(21)`; upstream CI uses 17).
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.13 OC_VERSION_CODE=13 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.14 OC_VERSION_CODE=14 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.13-arm64.apk` (copy of the release APK; build outputs in
+- `OpenCode-Local-0.9.11-local.14-arm64.apk` (copy of the release APK; build outputs in
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `7ee49105cda8c44d971c39419153c58bcabc2871ef1072cd61e0c07cfb600711`)
+  `886af24184de90d259ce96e10a7e1a68ef70008daecac316f40e70d1abe94937`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Install/update **in place** (same package + signing key; preserves all app data and sessions):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.13-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.14-arm64.apk
 ```
 
 ## Verification done on the connected Realme GT Neo 6 (Android 17)
@@ -219,7 +221,10 @@ adb install -r OpenCode-Local-0.9.11-local.13-arm64.apk
   env vars (LD_LIBRARY_PATH, GIT_EXEC_PATH, SSL_CERT_FILE, OPENCODE_TCC_BIN) were present;
   `dns.resolver.resolve('example.com','A')` returned 8.6.112.7; `freeze_time('2020-01-01')`
   completed instantly with `datetime.now().year == 2020`.
-- The final build (`.13`, non-debuggable) is installed alongside the untouched official app
+- Attached images as files (`.14`): attached a red 64×64 PNG through the composer; the model answered
+  “solid red square” and reported the saved read-only blob path
+  `/data/user/0/ai.opencode.mobilecode.local/files/local-opencode/home/.local/share/opencode/blobs/<hash>`.
+- The final build (`.14`, non-debuggable) is installed alongside the untouched official app
   (`ai.opencode.mobilecode`, 0.9.15); all app data and sessions were preserved across every
   in-place update.
 

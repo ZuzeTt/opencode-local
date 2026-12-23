@@ -10,7 +10,7 @@ API 连接和技能**，与本地连接并行进行。
 - **包名：** `ai.opencode.mobilecode.local`（调试构建：`ai.opencode.mobilecode.local.debug`）
 - **名称：** `OpenCode Local` — 会与官方 OpenCode 应用**同时安装**（包名不同、
   图标为独有的青色），不会替换或影响官方应用。
-- **当前构建：** `0.9.11-local.13`（versionCode 13），最低 Android 13（API 33），arm64-v8a。
+- **当前构建：** `0.9.11-local.14`（versionCode 14），最低 Android 13（API 33），arm64-v8a。
 - **GitHub 源码：** <https://github.com/ZuzeTt/opencode-local>
 
 ## 改动内容
@@ -121,6 +121,8 @@ API 连接和技能**，与本地连接并行进行。
 
 - **运行时修复（`.13`）**：本地 git remote（push/clone/fetch）和 tar 压缩器恢复正常（Termux 的 `/bin/sh` 路径已改为 `/system/bin/sh`，补充 git-upload-pack/receive-pack 符号链接）；`python_run` 继承完整工具环境（包含 GNU 用户态工具的 PATH、LD_LIBRARY_PATH、tcc/git/SSL 变量）；dnspython 自动使用 Android DNS；freezegun 正常工作（超时钩子使用未打补丁的时钟且仅跟踪用户代码）。PyJWT HS256 可用；RS256 仍需 `cryptography`（尚无 cp314 Android wheel）。
 
+- **附件图片保存为文件（`.14`）**：本地服务器以 `OPENCODE_FLAGS=media_blob` 运行，附加的照片/媒体会存入去重 blob 存储（`~/.local/share/opencode/blobs/<hash>`），模型上下文中会给出只读保存路径（“The attached file … is also saved at …”），代理可用文件工具打开。已用红色测试图片验证：模型识别颜色并报告了准确的 blob 路径。
+
 ## 构建
 
 前提条件：Android SDK platform 37/build-tools 37（路径位于 `android/local.properties`）、
@@ -131,20 +133,20 @@ JDK 21（本分支的 `build-logic` 使用 `jvmToolchain(21)`；上游 CI 使用
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.13 OC_VERSION_CODE=13 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.14 OC_VERSION_CODE=14 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK：
 
-- `OpenCode-Local-0.9.11-local.13-arm64.apk`（release APK 的副本；构建输出位于
+- `OpenCode-Local-0.9.11-local.14-arm64.apk`（release APK 的副本；构建输出位于
   `android/app/build/outputs/apk/release/app-release.apk`；SHA-256
-  `7ee49105cda8c44d971c39419153c58bcabc2871ef1072cd61e0c07cfb600711`）
+  `886af24184de90d259ce96e10a7e1a68ef70008daecac316f40e70d1abe94937`）
 - debug：`android/app/build/outputs/apk/debug/app-debug.apk`
 
 **原地**安装/更新（相同包名 + 签名密钥；保留所有应用数据和会话）：
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.13-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.14-arm64.apk
 ```
 
 ## 在已连接的 Realme GT Neo 6（Android 17）上完成的验证

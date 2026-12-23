@@ -145,6 +145,10 @@ object LocalServerRuntime {
         val processBuilderEnv = ToolEnvironment.baseVariables(app).apply {
             put("OPENCODE_PASSWORD", password)
             put("OPENCODE_CONFIG_CONTENT", AndroidMcpServer.configContent())
+            // Store attached images/media as deduplicated blobs and name their saved read-only
+            // paths in the model request ("The attached file ... is also saved at ..."), so the
+            // agent can open attached images as files with its file tools (media_blob flag).
+            put("OPENCODE_FLAGS", "media_blob")
         }
         builder.environment().apply {
             putAll(processBuilderEnv)

@@ -121,6 +121,16 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
 `TTS_SERVICE`; services `AndroidNotificationListener` and `AndroidAccessibilityService` (protected by
 `BIND_*` permissions).
 
+## Verified image attachments as files (`.14`, Realme GT Neo 6)
+
+- Local server env now includes `OPENCODE_FLAGS=media_blob` (LocalServerRuntime).
+- Attached a 64×64 solid red PNG via composer + → Photos; asked the model for the color and saved
+  file path. Reply: “solid red square” and
+  `/data/user/0/ai.opencode.mobilecode.local/files/local-opencode/home/.local/share/opencode/blobs/dadb95afa5cfdde0baa1172761b80f242c9807734b4a5eeda3fa92e4b6e68552`
+  — confirming the image is stored in the blob store and named as a file path in the model context.
+- Note: the blob file is read-only and has no extension; the prompt tells the model to copy it to a
+  path with the extension before editing. Old already-sent inline images remain inline.
+
 ## Verified runtime fixes on phone (`.13`, Realme GT Neo 6)
 
 Installed in place with `adb install -r` (data/sessions preserved; `0.9.11-local.13`; APK

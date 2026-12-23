@@ -12,7 +12,7 @@ connexion locale.
 - **Paquet :** `ai.opencode.mobilecode.local` (build debug : `ai.opencode.mobilecode.local.debug`)
 - **Libellé :** `OpenCode Local` — s'installe **à côté** de l'application officielle OpenCode
   (identifiant de paquet distinct, icône turquoise distincte), ne la remplace pas et ne la touche pas.
-- **Build actuel :** `0.9.11-local.13` (versionCode 13), Android 13 minimum (API 33), arm64-v8a.
+- **Build actuel :** `0.9.11-local.14` (versionCode 14), Android 13 minimum (API 33), arm64-v8a.
 - **Source sur GitHub :** <https://github.com/ZuzeTt/opencode-local>
 
 ## Ce qui a été modifié
@@ -129,6 +129,8 @@ Le pont n'écoute que sur `127.0.0.1` avec un jeton et est injecté dans le serv
 
 - **Correctifs runtime (`.13`)** : les remotes git locaux (push/clone/fetch) et les compresseurs tar fonctionnent (chemin Termux `/bin/sh` patché vers `/system/bin/sh`, liens git-upload-pack/receive-pack) ; `python_run` hérite de l'environnement complet (PATH avec userland GNU, LD_LIBRARY_PATH, variables tcc/git/SSL) ; dnspython utilise automatiquement les DNS Android ; freezegun fonctionne (le hook de timeout utilise une horloge non patchée et ne trace que le code utilisateur). PyJWT HS256 fonctionne ; RS256 nécessite encore `cryptography` (pas encore de wheel Android cp314).
 
+- **Images jointes en tant que fichiers (`.14`)** : le serveur local démarre avec `OPENCODE_FLAGS=media_blob`, donc les photos/médias joints sont stockés dans le magasin de blobs dédupliqué (`~/.local/share/opencode/blobs/<hash>`) et le contexte du modèle indique le chemin en lecture seule (« The attached file … is also saved at … »), permettant à l'agent de les ouvrir avec ses outils fichiers. Vérifié avec une image rouge de test : le modèle a vu la couleur et rapporté le chemin exact du blob.
+
 ## Compilation
 
 Prérequis : Android SDK platform 37/build-tools 37 (chemin dans `android/local.properties`),
@@ -139,20 +141,20 @@ JDK 21 (le `build-logic` de ce fork utilise `jvmToolchain(21)` ; la CI amont uti
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.13 OC_VERSION_CODE=13 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.14 OC_VERSION_CODE=14 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs :
 
-- `OpenCode-Local-0.9.11-local.13-arm64.apk` (copie de l'APK release ; sorties de build dans
+- `OpenCode-Local-0.9.11-local.14-arm64.apk` (copie de l'APK release ; sorties de build dans
   `android/app/build/outputs/apk/release/app-release.apk` ; SHA-256
-  `7ee49105cda8c44d971c39419153c58bcabc2871ef1072cd61e0c07cfb600711`)
+  `886af24184de90d259ce96e10a7e1a68ef70008daecac316f40e70d1abe94937`)
 - debug : `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Installer/mettre à jour **sur place** (même paquet + clé de signature ; préserve toutes les données de l'app et les sessions) :
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.13-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.14-arm64.apk
 ```
 
 ## Vérification effectuée sur le Realme GT Neo 6 connecté (Android 17)
