@@ -121,6 +121,21 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
 `TTS_SERVICE`; services `AndroidNotificationListener` and `AndroidAccessibilityService` (protected by
 `BIND_*` permissions).
 
+## Verified runtime fixes on phone (`.13`, Realme GT Neo 6)
+
+Installed in place with `adb install -r` (data/sessions preserved; `0.9.11-local.13`; APK
+159,988,888 bytes):
+- Local git push/clone/commit all worked after patching Termux `/bin/sh` path to `/system/bin/sh` and
+  adding git-upload-pack/receive-pack symlinks (pull test only lacked upstream tracking; transport
+  itself works).
+- `tar -C tt -czf tt/tgz a; tar -C tt -xzf tt/tgz; cat tt/a` → `hello` (compressor shell works).
+- From `python_run`: subprocess `bash`, `git`, `tcc` found via PATH; env flags LD_LIBRARY_PATH,
+  GIT_EXEC_PATH, SSL_CERT_FILE, OPENCODE_TCC_BIN all `True`.
+- `dns.resolver.resolve('example.com','A')` → 8.6.112.7 (Android DNS auto-config).
+- `freeze_time('2020-01-01').start()` → instant, `datetime.now().year` → 2020 (`_MONOTONIC` clock +
+  user-code-only line tracing).
+- PyJWT RS256 remains unavailable: no `cryptography` cp314 Android wheel (HS256 works).
+
 ## Verified CLI userland and pip fix on phone (`.12`, Realme GT Neo 6)
 
 - Installed in place with `adb install -r` (data/sessions preserved; `0.9.11-local.12`; APK

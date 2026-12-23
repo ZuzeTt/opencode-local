@@ -66,7 +66,9 @@ object PythonRuntime {
     fun run(context: Context, code: String, timeoutMs: Int): String {
         ensureStarted(context)
         val module = Python.getInstance().getModule("opencode_python")
+        val envJson = ToolEnvironment.asJson(context).toString()
         val future = executor.submit<String> {
+            module.callAttr("configure_env", envJson)
             module.callAttr(
                 "run",
                 code,
@@ -94,7 +96,9 @@ object PythonRuntime {
     fun pip(context: Context, args: String, timeoutMs: Int): String {
         ensureStarted(context)
         val module = Python.getInstance().getModule("opencode_python")
+        val envJson = ToolEnvironment.asJson(context).toString()
         val future = executor.submit<String> {
+            module.callAttr("configure_env", envJson)
             module.callAttr(
                 "pip_run",
                 args,

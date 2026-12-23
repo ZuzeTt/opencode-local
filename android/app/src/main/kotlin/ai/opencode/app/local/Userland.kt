@@ -67,8 +67,13 @@ object Userland {
                 }
             }
         }
-        // Git's exec-path needs its main binary and the https transport alias too.
-        link(File(gitExec, "git"), File(nativeDir, "libcli_git.so"))
+        // Git's exec-path needs its main binary and the https transport alias too. Local remotes
+        // invoke git-upload-pack / git-receive-pack through SHELL (patched to /system/bin/sh).
+        val gitBinary = File(nativeDir, "libcli_git.so")
+        for (name in listOf("git", "git-upload-pack", "git-receive-pack", "git-upload-archive")) {
+            link(File(gitExec, name), gitBinary)
+            if (name != "git") link(File(bin, name), gitBinary)
+        }
         link(File(gitExec, "git-remote-https"), File(nativeDir, "libcli_git_git_remote_http.so"))
 
         val cert = certPath(context)

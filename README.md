@@ -13,7 +13,7 @@ contacts/SMS/calendar/location, accessibility UI control).
 - **Package:** `ai.opencode.mobilecode.local` (debug build: `ai.opencode.mobilecode.local.debug`)
 - **Label:** `OpenCode Local` — installs **alongside** the official OpenCode app (distinct package
   id, distinct teal icon), does not replace or touch it.
-- **Current build:** `0.9.11-local.12` (versionCode 12), min Android 13 (API 33), arm64-v8a.
+- **Current build:** `0.9.11-local.13` (versionCode 13), min Android 13 (API 33), arm64-v8a.
 - **Source on GitHub:** <https://github.com/ZuzeTt/opencode-local>
 - **Maintainer / agent docs:** [`docs/local/README.md`](docs/local/README.md) — architecture, PC sync details, build & test checklist, troubleshooting, Android tools, changelog.
 
@@ -142,6 +142,8 @@ the QR code or paste the link (manual address/server password also works).
 
 - **GNU CLI userland (`.12`)**: bash 5.3, GNU coreutils 9.12, sed, gawk, findutils, tar, xz, zstd, diffutils, jq, git 2.98 (https helper), curl, wget, grep, gzip, bzip2 are in `PATH` (Termux bionic binaries in `jniLibs`). Runtime pip now adds `--only-binary=:all:` by default, eliminating the Android build-isolation crash; prebuilt wheels install normally — verified `pip install numpy` (2.6.0rc1 android_arm64_v8a) and import.
 
+- **Runtime fixes (`.13`)**: local git remotes and tar compressors work (Termux `/bin/sh` path patched to `/system/bin/sh`, git-upload-pack/receive-pack symlinks); `python_run` inherits the full tool environment (PATH with GNU userland, LD_LIBRARY_PATH, tcc/git/SSL vars); dnspython is auto-configured with Android DNS servers; freezegun works (timeout hook uses an unpatched clock and only traces user code). PyJWT HS256 works; RS256 still needs `cryptography` (no cp314 Android wheel yet).
+
 ## Build
 
 Prerequisites: Android SDK platform 37/build-tools 37 (path in `android/local.properties`),
@@ -152,20 +154,20 @@ JDK 21 (this fork's `build-logic` uses `jvmToolchain(21)`; upstream CI uses 17).
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.12 OC_VERSION_CODE=12 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.13 OC_VERSION_CODE=13 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.12-arm64.apk` (copy of the release APK; build outputs in
+- `OpenCode-Local-0.9.11-local.13-arm64.apk` (copy of the release APK; build outputs in
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `f2f576759ccc328d4cefe8303c7cdd31d1b0810c0009d8c84abdd8cefb9dfd64`)
+  `7ee49105cda8c44d971c39419153c58bcabc2871ef1072cd61e0c07cfb600711`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Install/update **in place** (same package + signing key; preserves all app data and sessions):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.12-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.13-arm64.apk
 ```
 
 ## Verification done on the connected Realme GT Neo 6 (Android 17)
@@ -212,7 +214,12 @@ adb install -r OpenCode-Local-0.9.11-local.12-arm64.apk
   sed 4.10, gawk 5.4.2, tar 1.35, xz 5.8.5, zstd 1.6.0, diff 3.12, grep 3.12, git 2.98.0
   init/add/commit/log, curl https → HTTP 200, wget example.com, gzip round-trip; `pip install
   numpy` → 2.6.0rc1 android_arm64_v8a in `.pydeps`, imported and computed 15.
-- The final build (`.12`, non-debuggable) is installed alongside the untouched official app
+- Runtime fixes (`.13`): installed in place preserving data; local git push/clone/push worked;
+  tar -czf/-xzf round-trip worked; from `python_run` subprocess calls to bash/git/tcc succeeded and
+  env vars (LD_LIBRARY_PATH, GIT_EXEC_PATH, SSL_CERT_FILE, OPENCODE_TCC_BIN) were present;
+  `dns.resolver.resolve('example.com','A')` returned 8.6.112.7; `freeze_time('2020-01-01')`
+  completed instantly with `datetime.now().year == 2020`.
+- The final build (`.13`, non-debuggable) is installed alongside the untouched official app
   (`ai.opencode.mobilecode`, 0.9.15); all app data and sessions were preserved across every
   in-place update.
 

@@ -12,7 +12,7 @@ Verbindung.
 - **Paket:** `ai.opencode.mobilecode.local` (Debug-Build: `ai.opencode.mobilecode.local.debug`)
 - **Bezeichnung:** `OpenCode Local` — wird **neben** der offiziellen OpenCode-App installiert
   (eigene Paket-ID, eigenes petrolfarbenes Icon) und ersetzt oder verändert diese nicht.
-- **Aktueller Build:** `0.9.11-local.12` (versionCode 12), mindestens Android 13 (API 33), arm64-v8a.
+- **Aktueller Build:** `0.9.11-local.13` (versionCode 13), mindestens Android 13 (API 33), arm64-v8a.
 - **Quelle auf GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Was geändert wurde
@@ -135,6 +135,8 @@ Die Brücke lauscht nur auf `127.0.0.1` mit einem Token und wird dem lokalen Ser
 
 - **GNU-CLI-Userland (`.12`)**: bash 5.3, GNU coreutils 9.12, sed, gawk, findutils, tar, xz, zstd, diffutils, jq, git 2.98 (inkl. https-Helfer), curl, wget, grep, gzip und bzip2 liegen in `PATH` (Termux-Bionic-Binaries in `jniLibs`). Runtime-pip setzt jetzt standardmäßig `--only-binary=:all:` und vermeidet den Android-Build-Isolation-Absturz; vorgebaute Wheels funktionieren — `pip install numpy` (2.6.0rc1 android_arm64_v8a) und Import verifiziert.
 
+- **Runtime-Fixes (`.13`)**: lokale git-Remotes (push/clone/fetch) und tar-Kompressoren funktionieren (Termux-`/bin/sh`-Pfad auf `/system/bin/sh` gepatcht, git-upload-pack/receive-pack-Symlinks); `python_run` erbt die volle Werkzeugumgebung (PATH mit GNU-Userland, LD_LIBRARY_PATH, tcc/git/SSL-Variablen); dnspython nutzt automatisch Androids DNS-Server; freezegun funktioniert (Timeout-Hook nutzt eine ungepatchte Uhr und traçiert nur Benutzercode). PyJWT HS256 funktioniert; RS256 braucht weiterhin `cryptography` (noch kein cp314-Android-Wheel).
+
 ## Build
 
 Voraussetzungen: Android SDK Platform 37/build-tools 37 (Pfad in `android/local.properties`),
@@ -145,21 +147,21 @@ JDK 21 (das `build-logic` dieses Forks verwendet `jvmToolchain(21)`; Upstream-CI
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.12 OC_VERSION_CODE=12 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.13 OC_VERSION_CODE=13 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.12-arm64.apk` (Kopie der Release-APK; Build-Ausgaben in
+- `OpenCode-Local-0.9.11-local.13-arm64.apk` (Kopie der Release-APK; Build-Ausgaben in
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `f2f576759ccc328d4cefe8303c7cdd31d1b0810c0009d8c84abdd8cefb9dfd64`)
+  `7ee49105cda8c44d971c39419153c58bcabc2871ef1072cd61e0c07cfb600711`)
 - Debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Installieren/Aktualisieren **an Ort und Stelle** (gleiches Paket + Signaturschlüssel; alle App-Daten
 und Sitzungen bleiben erhalten):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.12-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.13-arm64.apk
 ```
 
 ## Durchgeführte Verifikation auf dem angeschlossenen Realme GT Neo 6 (Android 17)

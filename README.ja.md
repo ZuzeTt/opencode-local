@@ -10,7 +10,7 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 - **パッケージ:** `ai.opencode.mobilecode.local` (デバッグビルド: `ai.opencode.mobilecode.local.debug`)
 - **ラベル:** `OpenCode Local` — 公式の OpenCode アプリと**並んで**インストールされ (別のパッケージ ID、別のティール色アイコン)、
   公式アプリを置き換えたり変更したりしません。
-- **現在のビルド:** `0.9.11-local.12` (versionCode 12)、Android 13 (API 33) 以上、arm64-v8a。
+- **現在のビルド:** `0.9.11-local.13` (versionCode 13)、Android 13 (API 33) 以上、arm64-v8a。
 - **GitHub のソース:** <https://github.com/ZuzeTt/opencode-local>
 
 ## 変更点
@@ -129,6 +129,8 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 
 - **GNU CLI ユーザーランド（`.12`）**：bash 5.3、GNU coreutils 9.12、sed、gawk、findutils、tar、xz、zstd、diffutils、jq、git 2.98（https ヘルパー付き）、curl、wget、grep、gzip、bzip2 を `PATH` に追加（Termux bionic バイナリを `jniLibs` に格納）。ランタイム pip は既定で `--only-binary=:all:` を付けるようになり、Android の build-isolation クラッシュを回避。ビルド済み wheel が動作し、`pip install numpy`（2.6.0rc1 android_arm64_v8a）と import を確認済み。
 
+- **ランタイム修正（`.13`）**：ローカル git remote（push/clone/fetch）と tar の圧縮器が動作（Termux の `/bin/sh` パスを `/system/bin/sh` にパッチし、git-upload-pack/receive-pack の symlink を追加）；`python_run` が完全なツール環境を継承（GNU ユーザーランド入り PATH、LD_LIBRARY_PATH、tcc/git/SSL 変数）；dnspython は Android の DNS を自動設定；freezegun が動作（タイムアウトフックは未パッチのクロックを使い、ユーザーコードのみをトレース）。PyJWT HS256 は動作、RS256 は引き続き `cryptography` が必要（cp314 Android wheel は未提供）。
+
 ## ビルド
 
 前提条件: Android SDK platform 37/build-tools 37 (`android/local.properties` にパス)、
@@ -139,20 +141,20 @@ JDK 21 (このフォークの `build-logic` は `jvmToolchain(21)` を使用; �
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.12 OC_VERSION_CODE=12 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.13 OC_VERSION_CODE=13 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK:
 
-- `OpenCode-Local-0.9.11-local.12-arm64.apk` (リリース APK のコピー; ビルド出力は
+- `OpenCode-Local-0.9.11-local.13-arm64.apk` (リリース APK のコピー; ビルド出力は
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `f2f576759ccc328d4cefe8303c7cdd31d1b0810c0009d8c84abdd8cefb9dfd64`)
+  `7ee49105cda8c44d971c39419153c58bcabc2871ef1072cd61e0c07cfb600711`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 **所定の位置に**インストール/更新します (同じパッケージ + 署名キー; すべてのアプリデータとセッションを保持):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.12-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.13-arm64.apk
 ```
 
 ## 接続済み Realme GT Neo 6 (Android 17) で実施した検証

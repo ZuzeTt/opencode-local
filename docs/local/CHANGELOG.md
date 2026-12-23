@@ -1,6 +1,30 @@
 # Changelog — local fork
 
-## `0.9.11-local.12` (current, versionCode 12)
+## `0.9.11-local.13` (current, versionCode 13)
+
+- Fixed local git transport + tar compressor failures: Termux binaries embed
+  `/data/data/com.termux/files/usr/bin/sh` as SHELL_PATH. `scripts/build-userland.py` now patches
+  that string in-place to `/system/bin/sh` (NUL-padded, applied to copied `libcli_*.so`/`libul_*.so`);
+  `Userland.kt` also creates `git-upload-pack`, `git-receive-pack`, `git-upload-archive` symlinks in
+  git exec-path and PATH. Verified local git init/commit/push → clone → commit/push; tar -czf/-xzf.
+- Unified tool environment (`ToolEnvironment.kt`): server + embedded Python now share HOME/XDG/TMPDIR,
+  PATH with GNU userland + native libs, LD_LIBRARY_PATH (nativeLibraryDir + ul-libs),
+  OPENCODE_RIPGREP_PATH, OPENCODE_TCC_RUNTIME/BIN, SHELL, git/SSL/WGET env. `PythonRuntime` calls
+  `opencode_python.configure_env()` before `run`/`pip_run`; verified `subprocess.run(["bash"/"git"/"tcc"])`
+  from Python and env vars present.
+- dnspython fix: `opencode_python._configure_dns()` monkeypatches `dns.resolver.Resolver` to use
+  Android DNS servers (from `ConnectivityManager`, passed as `OPENCODE_DNS_SERVERS`) instead of the
+  missing `/etc/resolv.conf`; verified `dns.resolver.resolve('example.com','A')` → 8.6.112.7.
+- freezegun fix: timeout trace hook now uses a saved real monotonic clock (`_MONOTONIC`, immune to
+  `freeze_time` monkeypatching) and only line-traces user code (not `.pydeps`/stdlib, avoiding
+  tracing overhead); verified `freeze_time('2020-01-01').start()` completes instantly and
+  `datetime.now().year` → 2020.
+- Known limitation (unchanged): PyJWT HS256 works; RS256 needs `cryptography`, which has no
+  cp314 Android/bionic wheel in Chaquopy/PyPI yet. Options: wait for wheel, bundle a cp313 build
+  with Python 3.13, or use HS256/pure-Python alternatives.
+- APK `.13`: 159,988,888 bytes (~153 MB), versionCode 13; installed in place preserving data.
+
+## `0.9.11-local.12` (versionCode 12)
 
 - Fixed runtime pip source-build crash: `android_python_pip` now adds `--only-binary=:all:` for
   `install` by default (unless a binary policy flag is supplied), so pip never launches its broken

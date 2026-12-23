@@ -14,7 +14,7 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 
 ## Current state (as of 2026‑12‑23)
 
-- Local fork build: **`0.9.11-local.12`** (versionCode 12), installed on the user's Realme GT Neo 6
+- Local fork build: **`0.9.11-local.13`** (versionCode 13), installed on the user's Realme GT Neo 6
   (Android 17, arm64-v8a) **alongside** the untouched official app `ai.opencode.mobilecode`
   (0.9.15). Includes the in-app Android MCP tool bridge (`android_*` tools).
 - Bundled server: OpenCode **2.6.7** native bionic aarch64 (`libopencode_server.so`), running on
@@ -23,7 +23,7 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
   10 skills, 6 credentials) syncs in ~10–15 s over the `opencode pair --remote` OpenTunnel with
   live progress. Phone stays fully usable when the PC is off.
 - GitHub: <https://github.com/ZuzeTt/opencode-local> (`main` branch, orphan single-commit history
-  because the local clone was shallow/filtered; release `v0.9.11-local.12` carries the APK).
+  because the local clone was shallow/filtered; release `v0.9.11-local.13` carries the APK).
 - README is translated: `README.md` (English, language switcher),
   `README.ru.md`, `README.es.md`, `README.de.md`, `README.fr.md`, `README.zh-CN.md`,
   `README.ja.md`.

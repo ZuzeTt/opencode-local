@@ -46,6 +46,22 @@ SYSTEM_LIBS = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"}
 EXISTING_NATIVE_LIBS = {"libpcre2-8.so"}  # already shipped for ripgrep; same ABI/SONAME
 
 
+def patch_termux_paths(path):
+    """Termux builds embed /data/data/com.termux/files/usr/bin/sh as SHELL_PATH; Android has
+    /system/bin/sh. Overwrite the string in place with NUL padding (same length, valid C string)."""
+    old = b"/data/data/com.termux/files/usr/bin/sh"
+    new = b"/system/bin/sh"
+    if len(new) >= len(old):
+        raise SystemExit("replacement path is not shorter")
+    with open(path, "rb") as fh:
+        data = fh.read()
+    if old not in data:
+        return
+    patched = data.replace(old, new + b"\x00" * (len(old) - len(new)))
+    with open(path, "wb") as fh:
+        fh.write(patched)
+
+
 def needed_libs(path):
     out = subprocess.run(["readelf", "-d", path], capture_output=True, text=True, check=True).stdout
     return re.findall(r"NEEDED.*\[([^\]]+)\]", out)
@@ -141,8 +157,10 @@ def main():
             jni_name = "libcli_git_" + sanitize(tool.split(":", 1)[1]) + ".so"
         else:
             jni_name = "libcli_" + sanitize(tool) + ".so"
-        shutil.copy2(src, os.path.join(jni, jni_name))
-        os.chmod(os.path.join(jni, jni_name), 0o755)
+        dest = os.path.join(jni, jni_name)
+        shutil.copy2(src, dest)
+        patch_termux_paths(dest)
+        os.chmod(dest, 0o755)
         tool_to_jni[tool] = jni_name
 
     for cmd, tool in sorted(commands.items()):
@@ -156,8 +174,10 @@ def main():
         real = os.path.realpath(src)
         if real not in real_to_jni:
             jni_name = "libul_" + sanitize(os.path.basename(real)) + ".so"
-            shutil.copy2(src, os.path.join(jni, jni_name))
-            os.chmod(os.path.join(jni, jni_name), 0o644)
+            dest = os.path.join(jni, jni_name)
+            shutil.copy2(src, dest)
+            patch_termux_paths(dest)
+            os.chmod(dest, 0o644)
             real_to_jni[real] = jni_name
         lib_map[soname] = real_to_jni[real]
 

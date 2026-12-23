@@ -12,7 +12,7 @@ connexion locale.
 - **Paquet :** `ai.opencode.mobilecode.local` (build debug : `ai.opencode.mobilecode.local.debug`)
 - **Libellé :** `OpenCode Local` — s'installe **à côté** de l'application officielle OpenCode
   (identifiant de paquet distinct, icône turquoise distincte), ne la remplace pas et ne la touche pas.
-- **Build actuel :** `0.9.11-local.12` (versionCode 12), Android 13 minimum (API 33), arm64-v8a.
+- **Build actuel :** `0.9.11-local.13` (versionCode 13), Android 13 minimum (API 33), arm64-v8a.
 - **Source sur GitHub :** <https://github.com/ZuzeTt/opencode-local>
 
 ## Ce qui a été modifié
@@ -127,6 +127,8 @@ Le pont n'écoute que sur `127.0.0.1` avec un jeton et est injecté dans le serv
 
 - **Userland CLI GNU (`.12`)** : bash 5.3, GNU coreutils 9.12, sed, gawk, findutils, tar, xz, zstd, diffutils, jq, git 2.98 (avec helper https), curl, wget, grep, gzip et bzip2 sont dans `PATH` (binaires bionic Termux dans `jniLibs`). Le pip d'exécution ajoute désormais `--only-binary=:all:` par défaut, évitant le crash build-isolation sous Android ; les wheels précompilées fonctionnent — vérifié `pip install numpy` (2.6.0rc1 android_arm64_v8a) et import.
 
+- **Correctifs runtime (`.13`)** : les remotes git locaux (push/clone/fetch) et les compresseurs tar fonctionnent (chemin Termux `/bin/sh` patché vers `/system/bin/sh`, liens git-upload-pack/receive-pack) ; `python_run` hérite de l'environnement complet (PATH avec userland GNU, LD_LIBRARY_PATH, variables tcc/git/SSL) ; dnspython utilise automatiquement les DNS Android ; freezegun fonctionne (le hook de timeout utilise une horloge non patchée et ne trace que le code utilisateur). PyJWT HS256 fonctionne ; RS256 nécessite encore `cryptography` (pas encore de wheel Android cp314).
+
 ## Compilation
 
 Prérequis : Android SDK platform 37/build-tools 37 (chemin dans `android/local.properties`),
@@ -137,20 +139,20 @@ JDK 21 (le `build-logic` de ce fork utilise `jvmToolchain(21)` ; la CI amont uti
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.12 OC_VERSION_CODE=12 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.13 OC_VERSION_CODE=13 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs :
 
-- `OpenCode-Local-0.9.11-local.12-arm64.apk` (copie de l'APK release ; sorties de build dans
+- `OpenCode-Local-0.9.11-local.13-arm64.apk` (copie de l'APK release ; sorties de build dans
   `android/app/build/outputs/apk/release/app-release.apk` ; SHA-256
-  `f2f576759ccc328d4cefe8303c7cdd31d1b0810c0009d8c84abdd8cefb9dfd64`)
+  `7ee49105cda8c44d971c39419153c58bcabc2871ef1072cd61e0c07cfb600711`)
 - debug : `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Installer/mettre à jour **sur place** (même paquet + clé de signature ; préserve toutes les données de l'app et les sessions) :
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.12-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.13-arm64.apk
 ```
 
 ## Vérification effectuée sur le Realme GT Neo 6 connecté (Android 17)

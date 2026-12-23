@@ -131,16 +131,6 @@ object LocalServerRuntime {
         runCatching { TccRuntime.ensureExtracted(app) }
         runCatching { Userland.ensureInstalled(app) }
         CliRuntimes.ensureWrappers(app)
-        val path = listOf(
-            CliRuntimes.binDir(app),
-            binaryDir.path,
-            "/system/bin",
-            "/system/xbin",
-            "/vendor/bin",
-            "/product/bin",
-            "/apex/com.android.runtime/bin",
-        ).joinToString(":")
-
         val builder = ProcessBuilder(
             binary.path,
             "serve",
@@ -152,27 +142,12 @@ object LocalServerRuntime {
             .directory(workspace)
             .redirectErrorStream(true)
             .redirectOutput(ProcessBuilder.Redirect.appendTo(logFile))
-        builder.environment().apply {
-            put("HOME", home.path)
-            put("XDG_CONFIG_HOME", File(home, ".config").path)
-            put("XDG_DATA_HOME", File(home, ".local/share").path)
-            put("XDG_STATE_HOME", File(home, ".local/state").path)
-            put("XDG_CACHE_HOME", File(home, ".cache").path)
-            put("TMPDIR", tmp.path)
+        val processBuilderEnv = ToolEnvironment.baseVariables(app).apply {
             put("OPENCODE_PASSWORD", password)
             put("OPENCODE_CONFIG_CONTENT", AndroidMcpServer.configContent())
-            // Bundle Termux's Android ripgrep and its pcre2 as native libs: the server's own
-            // extracted ripgrep is a glibc binary Android cannot execute.
-            put("OPENCODE_RIPGREP_PATH", File(binaryDir, "librg.so").path)
-            put("OPENCODE_TCC_RUNTIME", TccRuntime.runtimeDir(app).path)
-            put("OPENCODE_TCC_BIN", TccRuntime.nativeBinary(app).path)
-            Userland.applyEnv(app, this)
-            put("PATH", path)
-            val bundledBash = File(CliRuntimes.binDir(app), "bash")
-            put("SHELL", if (bundledBash.exists()) bundledBash.path else "/system/bin/sh")
-            put("TERM", "dumb")
-            put("NO_COLOR", "1")
-            put("LANG", "C.UTF-8")
+        }
+        builder.environment().apply {
+            putAll(processBuilderEnv)
         }
 
         val process = try {

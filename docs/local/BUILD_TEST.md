@@ -49,7 +49,7 @@ PATH, or configure `buildPython` in `OpenCodePlugins.kt`).
 ```sh
 cd android
 ANDROID_HOME=/mnt/disk_sdb3/Android-Studio/Sdk JAVA_HOME=/usr/lib/jvm/openjdk-25 \
-  OC_VERSION_NAME=0.9.11-local.12 OC_VERSION_CODE=12 \
+  OC_VERSION_NAME=0.9.11-local.13 OC_VERSION_CODE=13 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ```
 Release build = R8 minified, signed with the local debug keystore (`signingConfig =

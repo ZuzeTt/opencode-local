@@ -18,6 +18,9 @@ import sys
 import time
 import traceback
 
+# Saved before any user code can monkeypatch time (e.g. freezegun); the timeout tracer must use a
+# real monotonic clock so a frozen clock cannot make it loop forever.
+_MONOTONIC = time.monotonic
 MAX_OUTPUT_CHARS = 65536
 _TRUNCATED_MARKER = "\n…[output truncated]…\n"
 
@@ -41,6 +44,61 @@ def _format_exception(error):
     return "".join(parts).strip()
 
 
+_ENV_APPLIED = False
+
+
+def _configure_dns():
+    """Make dnspython use Android's DNS servers instead of the missing /etc/resolv.conf."""
+    raw = os.environ.get("OPENCODE_DNS_SERVERS", "")
+    servers = [part.strip() for part in raw.split(",") if part.strip()]
+    if not servers:
+        servers = ["1.1.1.1", "8.8.8.8"]
+    try:
+        import dns.resolver
+    except Exception:
+        return
+    try:
+        if not getattr(dns.resolver, "_opencode_android_patch", False):
+            orig_init = dns.resolver.Resolver.__init__
+
+            def _android_init(self, filename="/etc/resolv.conf", configure=True):
+                if configure:
+                    orig_init(self, configure=False)
+                    self.nameservers = list(getattr(dns.resolver, "_opencode_android_servers", servers))
+                    self.search = []
+                else:
+                    orig_init(self, filename=filename, configure=False)
+
+            dns.resolver.Resolver.__init__ = _android_init
+            dns.resolver._opencode_android_patch = True
+            dns.resolver._opencode_android_servers = list(servers)
+        else:
+            dns.resolver._opencode_android_servers[:] = servers
+        resolver = dns.resolver.Resolver(configure=False)
+        resolver.nameservers = list(servers)
+        resolver.search = []
+        dns.resolver.default_resolver = resolver
+    except Exception:
+        pass
+
+
+def configure_env(env_json):
+    """Apply the app's tool environment (PATH, LD_LIBRARY_PATH, tcc/git/SSL vars, DNS) to
+    os.environ so subprocesses spawned from Python see the same tools as the shell tool."""
+    global _ENV_APPLIED
+    try:
+        data = json.loads(env_json)
+        if isinstance(data, dict):
+            for key, value in data.items():
+                if value is not None:
+                    os.environ[str(key)] = str(value)
+        _ENV_APPLIED = True
+    except Exception:
+        pass
+    _configure_dns()
+    return 0
+
+
 def _pydeps_dir(workspace):
     return os.path.join(workspace, ".pydeps") if workspace else None
 
@@ -56,7 +114,7 @@ def _add_pydeps(workspace):
 def run(code, workspace, home, tmp, timeout_ms=30000):
     """Execute `code` with stdout/stderr captured and return a JSON result string."""
     timeout_s = max(0.5, min(float(timeout_ms or 30000) / 1000.0, 300.0))
-    started = time.monotonic()
+    started = _MONOTONIC()
     deadline = started + timeout_s
     out = io.StringIO()
     err = io.StringIO()
@@ -83,9 +141,24 @@ def run(code, workspace, home, tmp, timeout_ms=30000):
         if workspace not in sys.path:
             sys.path.insert(0, workspace)
             added_workspace = True
+        _configure_dns()
+
+    workspace_prefix = (os.path.realpath(workspace) + os.sep) if workspace else None
+    pydeps_prefix = (workspace_prefix + ".pydeps" + os.sep) if workspace_prefix else None
+
+    def _is_user_frame(filename):
+        if filename == "<python_run>":
+            return True
+        if workspace_prefix and filename.startswith(workspace_prefix):
+            return not (pydeps_prefix and filename.startswith(pydeps_prefix))
+        return False
 
     def _trace(frame, event, arg):
-        if time.monotonic() > deadline:
+        # Only trace lines in user code (not stdlib/site-packages such as freezegun); tracing
+        # every line of library internals made freeze_time.start() take longer than its timeout.
+        if event == "call" and not _is_user_frame(frame.f_code.co_filename):
+            return None
+        if _MONOTONIC() > deadline:
             raise TimeoutError("Python code exceeded timeout of %.3g s" % timeout_s)
         return _trace
 
@@ -134,7 +207,7 @@ def run(code, workspace, home, tmp, timeout_ms=30000):
             except ValueError:
                 pass
 
-    elapsed_ms = int((time.monotonic() - started) * 1000)
+    elapsed_ms = int((_MONOTONIC() - started) * 1000)
     result = {
         "ok": ok,
         "stdout": _clip(out.getvalue()),
@@ -179,7 +252,7 @@ def info():
 
 def pip_run(args, workspace, home, tmp, timeout_ms=120000):
     """Run pip in-process. `install` defaults to --target <workspace>/.pydeps."""
-    started = time.monotonic()
+    started = _MONOTONIC()
     out = io.StringIO()
     err = io.StringIO()
     timeout_s = max(5.0, min(float(timeout_ms or 120000) / 1000.0, 300.0))
@@ -191,6 +264,9 @@ def pip_run(args, workspace, home, tmp, timeout_ms=120000):
                 os.makedirs(value, exist_ok=True)
             except Exception:
                 pass
+    if workspace:
+        _add_pydeps(workspace)
+        _configure_dns()
     if isinstance(args, str):
         try:
             argv = shlex.split(args)
@@ -251,7 +327,7 @@ def pip_run(args, workspace, home, tmp, timeout_ms=120000):
                 os.chdir(old_cwd)
             except Exception:
                 pass
-    elapsed_ms = int((time.monotonic() - started) * 1000)
+    elapsed_ms = int((_MONOTONIC() - started) * 1000)
     result = {
         "ok": exit_code == 0 and error_text is None,
         "exit_code": exit_code,
@@ -261,9 +337,12 @@ def pip_run(args, workspace, home, tmp, timeout_ms=120000):
         "stderr": _clip(err.getvalue()),
         "duration_ms": elapsed_ms,
     }
-    if time.monotonic() > deadline:
+    if _MONOTONIC() > deadline:
         result["ok"] = False
         result["error"] = "pip exceeded timeout of %.0f s" % timeout_s
+    if workspace:
+        _add_pydeps(workspace)
+    _configure_dns()
     combined = (out.getvalue() + "\n" + err.getvalue()).lower()
     source_build = (
         "failed building wheel" in combined

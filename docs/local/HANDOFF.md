@@ -9,13 +9,13 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 - Local repo: `/home/akula/Projects/opencode-mobile-local`
 - GitHub: <https://github.com/ZuzeTt/opencode-local> (public, branch `main`, remote `github`; `origin`
   is upstream anomalyco/opencode-mobile — do not push there)
-- Latest release: <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.12>
-  with asset `OpenCode-Local-0.9.11-local.12-arm64.apk` (SHA-256
-  `f2f576759ccc328d4cefe8303c7cdd31d1b0810c0009d8c84abdd8cefb9dfd64`)
-- Local APK copy: `/home/akula/Projects/opencode-mobile-local/OpenCode-Local-0.9.11-local.12-arm64.apk`
+- Latest release: <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.13>
+  with asset `OpenCode-Local-0.9.11-local.13-arm64.apk` (SHA-256
+  `7ee49105cda8c44d971c39419153c58bcabc2871ef1072cd61e0c07cfb600711`)
+- Local APK copy: `/home/akula/Projects/opencode-mobile-local/OpenCode-Local-0.9.11-local.13-arm64.apk`
 - Test phone: Realme GT Neo 6 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi (last seen
   `192.168.1.215:41389`; always re-check `adb devices -l`).
-- Installed on phone: fork `ai.opencode.mobilecode.local` version `0.9.11-local.12` (targetSdk 37,
+- Installed on phone: fork `ai.opencode.mobilecode.local` version `0.9.11-local.13` (targetSdk 37,
   non-debuggable) **alongside** untouched official `ai.opencode.mobilecode` 0.9.15.
 
 ## Done / verified
@@ -64,7 +64,20 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 7. New UI strings → add English + Russian `values-ru`; update README translations current
    build/SHA, `docs/local/CHANGELOG.md`, and docs when behavior changes.
 
-## Latest feature: GNU userland + pip source-build fix (`.12`)
+## Latest feature: runtime fixes (`.13`)
+
+- Patched Termux `/data/data/com.termux/files/usr/bin/sh` string to `/system/bin/sh` in bundled
+  userland binaries (build-userland.py) + git upload/receive-pack symlinks: local git remotes and
+  tar+gzip/xz/zstd work.
+- `ToolEnvironment.kt` centralizes env for server and Python; `opencode_python.configure_env()`
+  before run/pip gives subprocesses PATH/LD_LIBRARY_PATH/tcc/git/SSL vars.
+- `_configure_dns()` makes dnspython use Android ConnectivityManager DNS servers
+  (`OPENCODE_DNS_SERVERS`) instead of `/etc/resolv.conf`.
+- freezegun works: timeout tracer uses saved `_MONOTONIC` and only line-traces user code.
+- PyJWT RS256 still blocked on missing cryptography cp314 Android wheel (HS256 works).
+- APK `.13`: 159,988,888 bytes (~153 MB); installed in place; commit/release `v0.9.11-local.13`.
+
+## Feature: GNU userland + pip source-build fix (`.12`)
 
 - `android_python_pip` adds `--only-binary=:all:` by default for `install`, so pip no longer falls
   back to sdists and never crashes in Android build isolation (`app_process64` →
@@ -78,7 +91,7 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
   git exec-path layout, cert/WGETRC/CA env, `SHELL=bin/bash`. Verified bash/coreutils/sed/awk/tar/
   xz/zstd/diff/grep/jq/git init+commit+log/curl HTTP 200/wget/gzip.
 - APK `.12`: 159,985,640 bytes (~153 MB), versionCode 12; installed in place preserving data;
-  commit/release `v0.9.11-local.12`.
+  commit/release `v0.9.11-local.13`.
 
 ## Feature: pip/ensurepip/setuptools + TinyCC (`.11`)
 
@@ -91,7 +104,7 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
   `filesDir/toolchains/tcc`; `tcc` symlink in `local-opencode/bin` + `PATH`; `android_c_run` runs
   C in memory (`tcc -run`). Linked ELFs in app storage can't be exec'd (Android W^X) — documented.
 - APK `.11`: 146,181,712 bytes (~140 MB), versionCode 11; installed in place on phone preserving
-  data; commit/release `v0.9.11-local.12`.
+  data; commit/release `v0.9.11-local.13`.
 
 ## Feature: hybrid scripting runtimes (`.10`)
 
