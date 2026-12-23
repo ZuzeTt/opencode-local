@@ -10,7 +10,7 @@ API 连接和技能**，与本地连接并行进行。
 - **包名：** `ai.opencode.mobilecode.local`（调试构建：`ai.opencode.mobilecode.local.debug`）
 - **名称：** `OpenCode Local` — 会与官方 OpenCode 应用**同时安装**（包名不同、
   图标为独有的青色），不会替换或影响官方应用。
-- **当前构建：** `0.9.11-local.14`（versionCode 14），最低 Android 13（API 33），arm64-v8a。
+- **当前构建：** `0.9.11-local.15`（versionCode 15），最低 Android 13（API 33），arm64-v8a。
 - **GitHub 源码：** <https://github.com/ZuzeTt/opencode-local>
 
 ## 改动内容
@@ -123,6 +123,8 @@ API 连接和技能**，与本地连接并行进行。
 
 - **附件图片保存为文件（`.14`）**：本地服务器以 `OPENCODE_FLAGS=media_blob` 运行，附加的照片/媒体会存入去重 blob 存储（`~/.local/share/opencode/blobs/<hash>`），模型上下文中会给出只读保存路径（“The attached file … is also saved at …”），代理可用文件工具打开。已用红色测试图片验证：模型识别颜色并报告了准确的 blob 路径。
 
+- **自编译 OpenCode，APK 更小（`.15`）**：`libopencode_server.so` 现由上游 OpenCode 2.6.7 源码 + bionic 补丁自行构建（headless，无 Rune Web 归档、无内嵌 ripgrep、无多余 TUI 原生库）：二进制 199.2 MB → 159.0 MB，APK 153 MB → ~127 MB。可用 `scripts/build-opencode-android.sh` 复现；`scripts/fetch-native.sh` 默认使用它。曾尝试 zstd 加载器，但 Android 17 的 W^X/SELinux 禁止执行 memfd/应用存储中的二进制（Permission denied），因此停在自编译方案。
+
 ## 构建
 
 前提条件：Android SDK platform 37/build-tools 37（路径位于 `android/local.properties`）、
@@ -133,20 +135,20 @@ JDK 21（本分支的 `build-logic` 使用 `jvmToolchain(21)`；上游 CI 使用
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.14 OC_VERSION_CODE=14 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.15 OC_VERSION_CODE=15 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK：
 
-- `OpenCode-Local-0.9.11-local.14-arm64.apk`（release APK 的副本；构建输出位于
+- `OpenCode-Local-0.9.11-local.15-arm64.apk`（release APK 的副本；构建输出位于
   `android/app/build/outputs/apk/release/app-release.apk`；SHA-256
-  `886af24184de90d259ce96e10a7e1a68ef70008daecac316f40e70d1abe94937`）
+  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`）
 - debug：`android/app/build/outputs/apk/debug/app-debug.apk`
 
 **原地**安装/更新（相同包名 + 签名密钥；保留所有应用数据和会话）：
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.14-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
 ```
 
 ## 在已连接的 Realme GT Neo 6（Android 17）上完成的验证

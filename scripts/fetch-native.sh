@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Downloads/assembles the arm64-v8a native payloads this fork bundles into the APK:
-#   libopencode_server.so  - OpenCode 2.6.7 native Android (bionic aarch64) build
+#   libopencode_server.so  - OpenCode 2.6.7 self-built headless Android (bionic aarch64) ~159 MB
+#                            (set OPENCODE_PREBUILT=1 for the old ~199 MB prebuilt fallback)
 #   librg.so               - Termux ripgrep 16.0.0 (Android-compatible)
 #   libpcre2-8.so          - Termux pcre2 10.50 runtime dependency of rg
 #   libqjs_cli.so/libqjs.so - Termux quickjs-ng 0.18.0 CLI runtime + its shared library
 #   libtcc_cli.so/libtcc.so/libtcc_wrap.so - Termux tinycc 0.9.28 C compiler + launcher
 #   assets/toolchains/tcc-runtime.zip - tcc internal libs + ndk-sysroot headers/crt (generated)
 #   libcli_*.so / libul_*.so + assets/toolchains/userland-map.txt - GNU CLI userland (generated)
-# They are excluded from git because libopencode_server.so (191 MB) exceeds GitHub's 100 MB
+# They are excluded from git because libopencode_server.so exceeds GitHub's 100 MB
 # per-file limit. Run from the repository root or anywhere: scripts/fetch-native.sh
 set -euo pipefail
 
@@ -19,17 +20,22 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$DEST"
 
 echo "[1/6] OpenCode server 2.6.7 (bionic aarch64)…"
-curl -fsSL --retry 3 -o "$TMP/opencode.deb" \
-  "https://github.com/bd-loser/opencode-bionic/releases/download/v2.6.7/opencode_2.6.7_aarch64.deb"
-mkdir -p "$TMP/opencode"
-(cd "$TMP/opencode" && ar x ../opencode.deb && tar xf data.tar.xz)
-cp "$TMP/opencode/data/data/com.termux/files/usr/bin/opencode" "$DEST/libopencode_server.so"
-chmod 755 "$DEST/libopencode_server.so"
-EXPECTED_SERVER="e803f8a0a9ab1359a8cebf047eddb2508425bff4419eabfb4f579dcea8f89dbb"
-ACTUAL_SERVER="$(sha256sum "$DEST/libopencode_server.so" | awk '{print $1}')"
-if [ "$ACTUAL_SERVER" != "$EXPECTED_SERVER" ]; then
-  echo "Unexpected libopencode_server.so SHA-256: $ACTUAL_SERVER" >&2
-  exit 1
+if [ "${OPENCODE_PREBUILT:-0}" = "1" ]; then
+  echo "  using old prebuilt bd-loser binary (OPENCODE_PREBUILT=1)"
+  curl -fsSL --retry 3 -o "$TMP/opencode.deb" \
+    "https://github.com/bd-loser/opencode-bionic/releases/download/v2.6.7/opencode_2.6.7_aarch64.deb"
+  mkdir -p "$TMP/opencode"
+  (cd "$TMP/opencode" && ar x ../opencode.deb && tar xf data.tar.xz)
+  cp "$TMP/opencode/data/data/com.termux/files/usr/bin/opencode" "$DEST/libopencode_server.so"
+  chmod 755 "$DEST/libopencode_server.so"
+  EXPECTED_SERVER="e803f8a0a9ab1359a8cebf047eddb2508425bff4419eabfb4f579dcea8f89dbb"
+  ACTUAL_SERVER="$(sha256sum "$DEST/libopencode_server.so" | awk '{print $1}')"
+  if [ "$ACTUAL_SERVER" != "$EXPECTED_SERVER" ]; then
+    echo "Unexpected libopencode_server.so SHA-256: $ACTUAL_SERVER" >&2
+    exit 1
+  fi
+else
+  bash "$ROOT/scripts/build-opencode-android.sh" "$DEST/libopencode_server.so"
 fi
 
 echo "[2/6] ripgrep 16.0.0 (Termux aarch64)…"

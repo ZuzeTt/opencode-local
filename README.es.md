@@ -11,7 +11,7 @@ las conexiones de API y las skills del PC**, en paralelo con la conexión local.
 - **Paquete:** `ai.opencode.mobilecode.local` (compilación de depuración: `ai.opencode.mobilecode.local.debug`)
 - **Etiqueta:** `OpenCode Local` — se instala **junto a** la app oficial de OpenCode (id de paquete
   distinto, icono verde azulado distinto), no la reemplaza ni la modifica.
-- **Compilación actual:** `0.9.11-local.14` (versionCode 14), mínimo Android 13 (API 33), arm64-v8a.
+- **Compilación actual:** `0.9.11-local.15` (versionCode 15), mínimo Android 13 (API 33), arm64-v8a.
 - **Código fuente en GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Qué se cambió
@@ -132,6 +132,8 @@ El puente escucha solo en `127.0.0.1` con un token y se inyecta en el servidor l
 
 - **Imágenes adjuntas como archivos (`.14`)**: el servidor local se inicia con `OPENCODE_FLAGS=media_blob`, así que las fotos/media adjuntas se guardan en el almacén de blobs deduplicado (`~/.local/share/opencode/blobs/<hash>`) y el contexto del modelo indica la ruta guardada de solo lectura («The attached file … is also saved at …»), permitiendo al agente abrirlas con herramientas de archivos. Verificado con una imagen roja de prueba: el modelo vio el color e informó la ruta exacta del blob.
 
+- **OpenCode auto-compilado y APK más ligero (`.15`)**: `libopencode_server.so` ahora se compila desde el código fuente de OpenCode 2.6.7 + parches bionic (headless, sin archivo Rune Web, sin ripgrep embebido ni librerías TUI nativas innecesarias): binario 199,2 MB → 159,0 MB, APK 153 MB → ~127 MB. Reproducible con `scripts/build-opencode-android.sh`; `scripts/fetch-native.sh` lo usa por defecto. Se intentó un cargador zstd, pero W^X/SELinux de Android 17 bloquea ejecutar binarios desde memfd/almacenamiento de la app (`Permission denied`); nos quedamos en la auto-compilación.
+
 ## Compilación
 
 Requisitos previos: Android SDK platform 37/build-tools 37 (ruta en `android/local.properties`),
@@ -142,20 +144,20 @@ JDK 21 (el `build-logic` de este fork usa `jvmToolchain(21)`; la CI de upstream 
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.14 OC_VERSION_CODE=14 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.15 OC_VERSION_CODE=15 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.14-arm64.apk` (copia del APK de release; salidas de compilación en
+- `OpenCode-Local-0.9.11-local.15-arm64.apk` (copia del APK de release; salidas de compilación en
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `886af24184de90d259ce96e10a7e1a68ef70008daecac316f40e70d1abe94937`)
+  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`)
 - depuración: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Instalar/actualizar **en el mismo lugar** (mismo paquete + clave de firma; conserva todos los datos y sesiones de la app):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.14-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
 ```
 
 ## Verificación hecha en el Realme GT Neo 6 conectado (Android 17)

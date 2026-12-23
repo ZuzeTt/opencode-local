@@ -12,7 +12,7 @@ Verbindung.
 - **Paket:** `ai.opencode.mobilecode.local` (Debug-Build: `ai.opencode.mobilecode.local.debug`)
 - **Bezeichnung:** `OpenCode Local` — wird **neben** der offiziellen OpenCode-App installiert
   (eigene Paket-ID, eigenes petrolfarbenes Icon) und ersetzt oder verändert diese nicht.
-- **Aktueller Build:** `0.9.11-local.14` (versionCode 14), mindestens Android 13 (API 33), arm64-v8a.
+- **Aktueller Build:** `0.9.11-local.15` (versionCode 15), mindestens Android 13 (API 33), arm64-v8a.
 - **Quelle auf GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Was geändert wurde
@@ -139,6 +139,8 @@ Die Brücke lauscht nur auf `127.0.0.1` mit einem Token und wird dem lokalen Ser
 
 - **Angehängte Bilder als Dateien (`.14`)**: Der lokale Server läuft mit `OPENCODE_FLAGS=media_blob`, daher werden angehängte Fotos/Medien im deduplizierten Blob-Store (`~/.local/share/opencode/blobs/<hash>`) gespeichert und der Modellkontext nennt den schreibgeschützten Pfad („The attached file … is also saved at …“), sodass der Agent sie mit Dateiwerkzeugen öffnen kann. Mit einem roten Testbild verifiziert: das Modell erkannte die Farbe und nannte den exakten Blob-Pfad.
 
+- **Selbstgebautes OpenCode, leichteres APK (`.15`)**: `libopencode_server.so` wird jetzt aus OpenCode-2.6.7-Quellen + Bionic-Patches selbst gebaut (headless, ohne Rune-Web-Archiv, ohne eingebettetes ripgrep und unnötige native TUI-Libs): Binärdatei 199,2 MB → 159,0 MB, APK 153 MB → ~127 MB. Reproduzierbar mit `scripts/build-opencode-android.sh`; `scripts/fetch-native.sh` nutzt es standardmäßig. Ein zstd-Loader wurde versucht, aber Androids 17 W^X/SELinux verweigert die Ausführung von memfd/App-Speicher-Binaries (`Permission denied`) — daher bleibt es bei der Selbstkompilierung.
+
 ## Build
 
 Voraussetzungen: Android SDK Platform 37/build-tools 37 (Pfad in `android/local.properties`),
@@ -149,21 +151,21 @@ JDK 21 (das `build-logic` dieses Forks verwendet `jvmToolchain(21)`; Upstream-CI
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.14 OC_VERSION_CODE=14 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.15 OC_VERSION_CODE=15 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.14-arm64.apk` (Kopie der Release-APK; Build-Ausgaben in
+- `OpenCode-Local-0.9.11-local.15-arm64.apk` (Kopie der Release-APK; Build-Ausgaben in
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `886af24184de90d259ce96e10a7e1a68ef70008daecac316f40e70d1abe94937`)
+  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`)
 - Debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Installieren/Aktualisieren **an Ort und Stelle** (gleiches Paket + Signaturschlüssel; alle App-Daten
 und Sitzungen bleiben erhalten):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.14-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
 ```
 
 ## Durchgeführte Verifikation auf dem angeschlossenen Realme GT Neo 6 (Android 17)

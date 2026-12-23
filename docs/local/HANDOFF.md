@@ -9,13 +9,13 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 - Local repo: `/home/akula/Projects/opencode-mobile-local`
 - GitHub: <https://github.com/ZuzeTt/opencode-local> (public, branch `main`, remote `github`; `origin`
   is upstream anomalyco/opencode-mobile — do not push there)
-- Latest release: <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.14>
-  with asset `OpenCode-Local-0.9.11-local.14-arm64.apk` (SHA-256
-  `886af24184de90d259ce96e10a7e1a68ef70008daecac316f40e70d1abe94937`)
-- Local APK copy: `/home/akula/Projects/opencode-mobile-local/OpenCode-Local-0.9.11-local.14-arm64.apk`
+- Latest release: <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.15>
+  with asset `OpenCode-Local-0.9.11-local.15-arm64.apk` (SHA-256
+  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`)
+- Local APK copy: `/home/akula/Projects/opencode-mobile-local/OpenCode-Local-0.9.11-local.15-arm64.apk`
 - Test phone: Realme GT Neo 6 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi (last seen
   `192.168.1.215:41389`; always re-check `adb devices -l`).
-- Installed on phone: fork `ai.opencode.mobilecode.local` version `0.9.11-local.14` (targetSdk 37,
+- Installed on phone: fork `ai.opencode.mobilecode.local` version `0.9.11-local.15` (targetSdk 37,
   non-debuggable) **alongside** untouched official `ai.opencode.mobilecode` 0.9.15.
 
 ## Done / verified
@@ -64,12 +64,23 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 7. New UI strings → add English + Russian `values-ru`; update README translations current
    build/SHA, `docs/local/CHANGELOG.md`, and docs when behavior changes.
 
-## Latest feature: image attachments saved as files (`.14`)
+## Latest feature: self-built OpenCode, lighter APK (`.15`)
+
+- `libopencode_server.so` rebuilt from OpenCode 2.6.7 source + bionic patches using host Bun 1.4.5
+  with bun-termux 1.4.5-patched as compile runtime; headless, no Rune web archive, no embedded
+  ripgrep, TUI native packages stubbed (no libopentui); size 199.2 MB → 159.0 MB, APK 153 MB →
+  132.9 MB. Reproduce with `scripts/build-opencode-android.sh` (cache in
+  `~/.cache/opencode-local-selfbuild`); `fetch-native.sh` now self-builds by default.
+- Attempted zstd loader via `memfd_create` + exec from app UID: blocked by Android 17 W^X/SELinux
+  (`PermissionError: [Errno 13]`), so not shipped; stopped at self-building.
+- Verified `.15` on phone in place (data preserved): server starts, chat + MCP + Python work.
+
+## Feature: image attachments saved as files (`.14`)
 
 - `LocalServerRuntime` passes `OPENCODE_FLAGS=media_blob`; OpenCode stores attached images/media in
   the deduplicated blob store and includes the read-only path in the model request. Verified by
   attaching a red test PNG: model saw the color and reported the blob path.
-- APK `.14`: 159,988,940 bytes (~153 MB); installed in place; commit/release `v0.9.11-local.14`.
+- APK `.14`: 159,988,940 bytes (~153 MB); installed in place; commit/release `v0.9.11-local.15`.
 
 ## Feature: runtime fixes (`.13`)
 
@@ -82,7 +93,7 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
   (`OPENCODE_DNS_SERVERS`) instead of `/etc/resolv.conf`.
 - freezegun works: timeout tracer uses saved `_MONOTONIC` and only line-traces user code.
 - PyJWT RS256 still blocked on missing cryptography cp314 Android wheel (HS256 works).
-- APK `.13`: 159,988,888 bytes (~153 MB); installed in place; commit/release `v0.9.11-local.14`.
+- APK `.13`: 159,988,888 bytes (~153 MB); installed in place; commit/release `v0.9.11-local.15`.
 
 ## Feature: GNU userland + pip source-build fix (`.12`)
 
@@ -98,7 +109,7 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
   git exec-path layout, cert/WGETRC/CA env, `SHELL=bin/bash`. Verified bash/coreutils/sed/awk/tar/
   xz/zstd/diff/grep/jq/git init+commit+log/curl HTTP 200/wget/gzip.
 - APK `.12`: 159,985,640 bytes (~153 MB), versionCode 12; installed in place preserving data;
-  commit/release `v0.9.11-local.14`.
+  commit/release `v0.9.11-local.15`.
 
 ## Feature: pip/ensurepip/setuptools + TinyCC (`.11`)
 
@@ -111,7 +122,7 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
   `filesDir/toolchains/tcc`; `tcc` symlink in `local-opencode/bin` + `PATH`; `android_c_run` runs
   C in memory (`tcc -run`). Linked ELFs in app storage can't be exec'd (Android W^X) — documented.
 - APK `.11`: 146,181,712 bytes (~140 MB), versionCode 11; installed in place on phone preserving
-  data; commit/release `v0.9.11-local.14`.
+  data; commit/release `v0.9.11-local.15`.
 
 ## Feature: hybrid scripting runtimes (`.10`)
 

@@ -24,9 +24,13 @@ scripts/fetch-native.sh
 ```
 
 It downloads and verifies:
-- `libopencode_server.so` — `bd-loser/opencode-bionic` v2.6.7 `opencode_2.6.7_aarch64.deb`, extracts
-  `data/data/com.termux/files/usr/bin/opencode`, verifies SHA-256
-  `e803f8a0a9ab1359a8cebf047eddb2508425bff4419eabfb4f579dcea8f89dbb`.
+- `libopencode_server.so` — **self-built** from upstream OpenCode 2.6.7 + `bd-loser/opencode-bionic`
+  patches via `scripts/build-opencode-android.sh` (headless: `--skip-web-ui`, `--skip-ripgrep`,
+  TUI native stub; bionic bun-termux runtime). Result ~159 MB vs old ~199 MB prebuilt. The script
+  caches host Bun, bun-termux runtime, sources and a 2.4 GB `node_modules` under
+  `~/.cache/opencode-local-selfbuild/`; first build 5–10 min. `OPENCODE_PREBUILT=1
+  scripts/fetch-native.sh` still fetches the old prebuilt bd-loser deb (SHA-256
+  `e803f8a0a9ab1359a8cebf047eddb2508425bff4419eabfb4f579dcea8f89dbb`).
 - `librg.so` — Termux `ripgrep_16.0.0_aarch64.deb` → `bin/rg`.
 - `libpcre2-8.so` — Termux `pcre2_10.50_aarch64.deb` → `lib/libpcre2-8.so`.
 - `libqjs_cli.so` + `libqjs.so` — Termux `quickjs-ng_0.18.0_aarch64.deb` → `bin/qjs` and
@@ -49,7 +53,7 @@ PATH, or configure `buildPython` in `OpenCodePlugins.kt`).
 ```sh
 cd android
 ANDROID_HOME=/mnt/disk_sdb3/Android-Studio/Sdk JAVA_HOME=/usr/lib/jvm/openjdk-25 \
-  OC_VERSION_NAME=0.9.11-local.14 OC_VERSION_CODE=14 \
+  OC_VERSION_NAME=0.9.11-local.15 OC_VERSION_CODE=15 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ```
 Release build = R8 minified, signed with the local debug keystore (`signingConfig =

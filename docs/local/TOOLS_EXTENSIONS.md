@@ -121,6 +121,18 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
 `TTS_SERVICE`; services `AndroidNotificationListener` and `AndroidAccessibilityService` (protected by
 `BIND_*` permissions).
 
+## Verified self-built server and zstd loader limit (`.15`, Realme GT Neo 6)
+
+- APK `132,922,008` bytes installed in place (data preserved); app opens, chat works,
+  `android_runtimes_status` called from the model returned “SELF BUILD OK” and confirmed Python
+  (Chaquopy) is available.
+- Zstd loader experiment: `memfd_create` + `subprocess.run(['/proc/self/fd/<fd>'])` from
+  `python_run` inside the app → `PermissionError: [Errno 13] Permission denied` (Android W^X /
+  SELinux blocks executing anonymous memfd binaries for targetSdk 37). Executing from
+  `filesDir` is also denied (`./t: Permission denied`, seen with TinyCC link output). Therefore
+  zstd-compressed executable payloads cannot be launched on this setup without root/policy
+  changes; the APK continues to ship uncompressed native libs and only self-build reduced size.
+
 ## Verified image attachments as files (`.14`, Realme GT Neo 6)
 
 - Local server env now includes `OPENCODE_FLAGS=media_blob` (LocalServerRuntime).

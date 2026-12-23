@@ -1,6 +1,27 @@
 # Changelog — local fork
 
-## `0.9.11-local.14` (current, versionCode 14)
+## `0.9.11-local.15` (current, versionCode 15)
+
+- App weight reduction via self-building the bundled OpenCode server from source:
+  - cloned upstream OpenCode v2.6.7 + `bd-loser/opencode-bionic` config/patches, built with host
+    Bun 1.4.5 targeting the bionic `bun-termux` 1.4.5-patched aarch64 runtime;
+  - headless build (`--skip-web-ui`, `--skip-ripgrep`), TUI native package stub (phone only runs
+    `opencode serve`; removes both Android 25.6 MB and host 7.8 MB libopentui assets); bionic
+    bun-pty .so + persistent pty daemon + Android arm64 `libfff_c.so` kept;
+  - `libopencode_server.so`: 199,231,752 → 158,992,648 bytes (−40.2 MB); APK: 159,988,940 →
+    132,922,008 bytes (−27,066,932 bytes, −16.9%; ~153 MB → ~127 MB);
+  - new `scripts/build-opencode-android.sh` reproduces the build; `scripts/fetch-native.sh` uses it
+    by default (`OPENCODE_PREBUILT=1` restores the old prebuilt deb fallback).
+- Custom zstd loader experiment (not shipped): tested executing an anonymous `memfd_create` binary
+  from the app UID via Python `subprocess.run(['/proc/self/fd/N'])` on the phone; Android 17
+  returned `PermissionError: [Errno 13] Permission denied` (W^X/SELinux blocks executing
+  memfd/app-storage binaries for targetSdk 37). Per plan, stopped at self-build only; compressed
+  payload loading would need an OS-policy change/root and was not integrated.
+- Verified on phone `.15` via in-place `adb install -r` (data/sessions preserved): server starts,
+  chat works, MCP tool `android_runtimes_status` returns “SELF BUILD OK” and Python/Chaquopy is
+  available.
+
+## `0.9.11-local.14` (versionCode 14)
 
 - Attached images are now stored as files too. The local OpenCode server is launched with
   `OPENCODE_FLAGS=media_blob` (LocalServerRuntime), so OpenCode's built-in `media_blob` feature

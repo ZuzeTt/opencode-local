@@ -10,7 +10,7 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 - **パッケージ:** `ai.opencode.mobilecode.local` (デバッグビルド: `ai.opencode.mobilecode.local.debug`)
 - **ラベル:** `OpenCode Local` — 公式の OpenCode アプリと**並んで**インストールされ (別のパッケージ ID、別のティール色アイコン)、
   公式アプリを置き換えたり変更したりしません。
-- **現在のビルド:** `0.9.11-local.14` (versionCode 14)、Android 13 (API 33) 以上、arm64-v8a。
+- **現在のビルド:** `0.9.11-local.15` (versionCode 15)、Android 13 (API 33) 以上、arm64-v8a。
 - **GitHub のソース:** <https://github.com/ZuzeTt/opencode-local>
 
 ## 変更点
@@ -133,6 +133,8 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 
 - **添付画像をファイルとして保存（`.14`）**：ローカルサーバーを `OPENCODE_FLAGS=media_blob` で起動するため、添付した写真/メディアは重複排除された blob ストア（`~/.local/share/opencode/blobs/<hash>`）に保存され、モデルのコンテキストに読み取り専用パス（“The attached file … is also saved at …”）が示されます。エージェントはファイルツールで開けます。赤いテスト画像で検証：モデルが色を認識し、正確な blob パスを報告しました。
 
+- **OpenCode を自前ビルドして APK を軽量化（`.15`）**：`libopencode_server.so` を上流 OpenCode 2.6.7 ソース + bionic パッチから自前ビルド（headless、Rune Web アーカイブなし、内蔵 ripgrep なし、不要な TUI ネイティブライブラリなし）に変更。バイナリ 199.2 MB → 159.0 MB、APK 153 MB → 約 127 MB。`scripts/build-opencode-android.sh` で再現可能、`scripts/fetch-native.sh` が既定で使用。zstd ローダーも試したが、Android 17 の W^X/SELinux が memfd/アプリ領域のバイナリ実行を拒否（Permission denied）するため、自前ビルドのみで停止。
+
 ## ビルド
 
 前提条件: Android SDK platform 37/build-tools 37 (`android/local.properties` にパス)、
@@ -143,20 +145,20 @@ JDK 21 (このフォークの `build-logic` は `jvmToolchain(21)` を使用; �
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.14 OC_VERSION_CODE=14 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.15 OC_VERSION_CODE=15 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK:
 
-- `OpenCode-Local-0.9.11-local.14-arm64.apk` (リリース APK のコピー; ビルド出力は
+- `OpenCode-Local-0.9.11-local.15-arm64.apk` (リリース APK のコピー; ビルド出力は
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `886af24184de90d259ce96e10a7e1a68ef70008daecac316f40e70d1abe94937`)
+  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 **所定の位置に**インストール/更新します (同じパッケージ + 署名キー; すべてのアプリデータとセッションを保持):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.14-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
 ```
 
 ## 接続済み Realme GT Neo 6 (Android 17) で実施した検証

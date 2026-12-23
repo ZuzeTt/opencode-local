@@ -13,7 +13,7 @@ contacts/SMS/calendar/location, accessibility UI control).
 - **Package:** `ai.opencode.mobilecode.local` (debug build: `ai.opencode.mobilecode.local.debug`)
 - **Label:** `OpenCode Local` — installs **alongside** the official OpenCode app (distinct package
   id, distinct teal icon), does not replace or touch it.
-- **Current build:** `0.9.11-local.14` (versionCode 14), min Android 13 (API 33), arm64-v8a.
+- **Current build:** `0.9.11-local.15` (versionCode 15), min Android 13 (API 33), arm64-v8a.
 - **Source on GitHub:** <https://github.com/ZuzeTt/opencode-local>
 - **Maintainer / agent docs:** [`docs/local/README.md`](docs/local/README.md) — architecture, PC sync details, build & test checklist, troubleshooting, Android tools, changelog.
 
@@ -146,6 +146,8 @@ the QR code or paste the link (manual address/server password also works).
 
 - **Attached images as files (`.14`)**: the local server runs with `OPENCODE_FLAGS=media_blob`, so attached photos/media are stored in the deduplicated blob store (`~/.local/share/opencode/blobs/<hash>`) and the model request names the saved read-only path ("The attached file … is also saved at …"), letting the agent open them with file tools. Verified by attaching a red test image: the model saw the color and reported the exact blob path.
 
+- **Self-built OpenCode, lighter APK (`.15`)**: `libopencode_server.so` is now compiled from upstream OpenCode 2.6.7 + bionic patches on our side (headless, no Rune Web archive, no embedded ripgrep, no unused TUI native libs): 199.2 MB → 159.0 MB binary, APK 153 MB → ~127 MB. Reproduce with `scripts/build-opencode-android.sh`; `scripts/fetch-native.sh` uses it by default. A zstd-compressed payload loader was attempted but Android 17 W^X/SELinux denies executing memfd/app-storage binaries (`Permission denied`), so we stopped at self-building.
+
 ## Build
 
 Prerequisites: Android SDK platform 37/build-tools 37 (path in `android/local.properties`),
@@ -156,20 +158,20 @@ JDK 21 (this fork's `build-logic` uses `jvmToolchain(21)`; upstream CI uses 17).
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.14 OC_VERSION_CODE=14 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.15 OC_VERSION_CODE=15 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.14-arm64.apk` (copy of the release APK; build outputs in
+- `OpenCode-Local-0.9.11-local.15-arm64.apk` (copy of the release APK; build outputs in
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `886af24184de90d259ce96e10a7e1a68ef70008daecac316f40e70d1abe94937`)
+  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Install/update **in place** (same package + signing key; preserves all app data and sessions):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.14-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
 ```
 
 ## Verification done on the connected Realme GT Neo 6 (Android 17)
@@ -224,7 +226,12 @@ adb install -r OpenCode-Local-0.9.11-local.14-arm64.apk
 - Attached images as files (`.14`): attached a red 64×64 PNG through the composer; the model answered
   “solid red square” and reported the saved read-only blob path
   `/data/user/0/ai.opencode.mobilecode.local/files/local-opencode/home/.local/share/opencode/blobs/<hash>`.
-- The final build (`.14`, non-debuggable) is installed alongside the untouched official app
+- Self-built server (`.15`): installed in place preserving data; app starts, chat + MCP bridge work
+  (`android_runtimes_status` reply “SELF BUILD OK; Python … Chaquopy”). APK 132,922,008 bytes
+  (~127 MiB). Custom zstd loader test: `memfd_create` + exec from the app UID fails with
+  `PermissionError: [Errno 13] Permission denied: '/proc/self/fd/…'` (Android W^X/SELinux), so it
+  was not integrated.
+- The final build (`.15`, non-debuggable) is installed alongside the untouched official app
   (`ai.opencode.mobilecode`, 0.9.15); all app data and sessions were preserved across every
   in-place update.
 

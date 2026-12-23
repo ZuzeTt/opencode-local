@@ -11,7 +11,7 @@
 - **Пакет:** `ai.opencode.mobilecode.local` (debug-сборка: `ai.opencode.mobilecode.local.debug`)
 - **Название:** `OpenCode Local` — устанавливается **рядом** с официальным приложением OpenCode
   (отдельный id пакета, отдельная бирюзовая иконка), не заменяет его и не трогает.
-- **Текущая сборка:** `0.9.11-local.14` (versionCode 14), мин. Android 13 (API 33), arm64-v8a.
+- **Текущая сборка:** `0.9.11-local.15` (versionCode 15), мин. Android 13 (API 33), arm64-v8a.
 - **Исходники на GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Что было изменено
@@ -130,6 +130,8 @@ QR-код или вставьте ссылку (ручной ввод адрес
 
 - **Вложенные изображения как файлы (`.14`)**: локальный сервер запускается с `OPENCODE_FLAGS=media_blob`, поэтому прикреплённые фото/медиа сохраняются в дедуплицированном blob-хранилище (`~/.local/share/opencode/blobs/<hash>`), а в контексте модели указывается сохранённый read-only путь («The attached file … is also saved at …») — агент может открыть изображение файловыми инструментами. Проверено на красном тестовом изображении: модель увидела цвет и назвала точный путь к blob-файлу.
 
+- **Самосборка OpenCode и облегчение APK (`.15`)**: `libopencode_server.so` теперь собирается нами из исходников OpenCode 2.6.7 + bionic-патчей (headless, без архива Rune Web, без встроенного ripgrep и лишних TUI-нативных библиотек): бинарник 199,2 МБ → 159,0 МБ, APK 153 МБ → ~127 МБ. Воспроизведение: `scripts/build-opencode-android.sh`; `scripts/fetch-native.sh` использует его по умолчанию. Попытка zstd-загрузчика не удалась: Android 17 W^X/SELinux запрещает исполнение бинарников из memfd/памяти приложения (`Permission denied`), поэтому остановились на самосборке.
+
 ## Сборка
 
 Требования: Android SDK platform 37/build-tools 37 (путь в `android/local.properties`),
@@ -140,20 +142,20 @@ JDK 21 (`build-logic` этого форка использует `jvmToolchain(2
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.14 OC_VERSION_CODE=14 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.15 OC_VERSION_CODE=15 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK:
 
-- `OpenCode-Local-0.9.11-local.14-arm64.apk` (копия release-APK; результаты сборки в
+- `OpenCode-Local-0.9.11-local.15-arm64.apk` (копия release-APK; результаты сборки в
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `886af24184de90d259ce96e10a7e1a68ef70008daecac316f40e70d1abe94937`)
+  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Установка/обновление **поверх** (тот же пакет + ключ подписи; сохраняются все данные приложения и сессии):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.14-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
 ```
 
 ## Проверка, выполненная на подключённом Realme GT Neo 6 (Android 17)
