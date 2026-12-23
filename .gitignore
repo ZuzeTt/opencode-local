@@ -8,3 +8,6 @@ android/app/src/main/assets/toolchains/
 # Built APKs (published as GitHub Release assets instead)
 OpenCode-Local-*.apk
 android/local.properties
+
+# Release signing keystore, rotation lineage and passwords (never commit)
+/keystore/

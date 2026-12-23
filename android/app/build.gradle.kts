@@ -1,6 +1,9 @@
+import java.util.Properties
+
 plugins {
     id("opencode.android.application")
 }
+
 
 // The languages the app is translated into (docs/translating.md).
 val appLanguages = listOf(
@@ -27,7 +30,23 @@ android {
             abiFilters += listOf("arm64-v8a")
         }
     }
-    // The release bundle is built unsigned; android-release.yml signs it with the Play upload key.
+    // Release signing: a dedicated keystore lives outside git in <repo>/keystore/ (see
+    // scripts/sign-release.sh and docs/local/BUILD_TEST.md). The release APK is post-processed by
+    // scripts/sign-release.sh to add the v3 rotation lineage from the old debug key.
+    val releaseProps = Properties().apply {
+        val f = rootProject.file("../keystore/release.properties")
+        if (f.isFile) f.inputStream().use { load(it) }
+    }
+    signingConfigs {
+        create("release") {
+            if (releaseProps.isNotEmpty()) {
+                storeFile = rootProject.file("../keystore/" + releaseProps.getProperty("storeFile", "release.p12"))
+                storePassword = releaseProps.getProperty("storePassword")
+                keyAlias = releaseProps.getProperty("keyAlias", "opencode-local-release")
+                keyPassword = releaseProps.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -39,9 +58,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Local fork: sign the sideloadable release with the local debug keystore so it installs
-            // without Play. The package id is still separate from the official app.
-            signingConfig = signingConfigs.getByName("debug")
+            // Dedicated release key when keystore/release.properties exists; otherwise unsigned
+            // (CI/test environments without the release key). Never fall back to the debug key.
+            if (releaseProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
         }
         create("benchmark") {
             initWith(getByName("release"))
@@ -61,7 +80,7 @@ android {
         jniLibs {
             useLegacyPackaging = true
             // Prebuilt executables/libraries: keep them byte-for-byte (they are already stripped).
-            keepDebugSymbols += listOf("**/libopencode_server.so", "**/librg.so", "**/libpcre2-8.so", "**/libqjs_cli.so", "**/libqjs.so")
+            keepDebugSymbols += listOf("**/libopencode_server.so", "**/libopencode_server_payload.so", "**/libcli_loader.so", "**/libcli_payloads.so", "**/librg.so", "**/libqjs_cli.so", "**/libqjs.so")
         }
     }
     androidResources {

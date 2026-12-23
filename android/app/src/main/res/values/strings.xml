@@ -14,6 +14,11 @@
     <string name="android_accessibility_service_description">Lets OpenCode Local inspect the screen and perform taps, swipes and text input for the android_ui_* tools.</string>
     <string name="android_notification_listener_label">OpenCode Local notifications</string>
 
+    <string name="tool_confirm_title">Allow %1$s?</string>
+    <string name="tool_confirm_message">The local agent wants to run this phone tool:\n\n%1$s\n\nAllow it once?</string>
+    <string name="tool_confirm_allow">Allow once</string>
+    <string name="tool_confirm_deny">Deny</string>
+
     <!-- App alerts -->
     <string name="app_alert_share_failed_title">Couldn’t Add Shared Items</string>
     <string name="app_alert_open_session_failed_title">Couldn’t Open Session</string>

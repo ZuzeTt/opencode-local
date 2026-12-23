@@ -9,30 +9,37 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 - Local repo: `/home/akula/Projects/opencode-mobile-local`
 - GitHub: <https://github.com/ZuzeTt/opencode-local> (public, branch `main`, remote `github`; `origin`
   is upstream anomalyco/opencode-mobile — do not push there)
-- Latest **published** release: <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.16>
-  (versionCode 16) with asset `OpenCode-Local-0.9.11-local.16-arm64.apk` (128,688,189 bytes, SHA-256
-  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`). Previous release:
+- Latest **published** release: <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.17>
+  (versionCode 17) with asset `OpenCode-Local-0.9.11-local.17-arm64.apk` (113,310,633 bytes, SHA-256
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`). Previous release:
+  `v0.9.11-local.16` (versionCode 16, APK 128,688,189 bytes, SHA-256
+  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`); older:
   `v0.9.11-local.15` (commit `f2381a4`, APK SHA-256
   `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`).
-- Local APK copy (newest): `/home/akula/Projects/opencode-mobile-local/OpenCode-Local-0.9.11-local.16-arm64.apk`
-  — 128,688,189 bytes, SHA-256 `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`
-  (`.15` APK was 132,922,008 bytes)
+- Local APK copy (newest): `/home/akula/Projects/opencode-mobile-local/OpenCode-Local-0.9.11-local.17-arm64.apk`
+  — 113,310,633 bytes, SHA-256 `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`
+  (`.16` APK was 128,688,189 bytes; `.15` 132,922,008 bytes).
 - Test phone: Realme GT Neo 6 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi (last seen
   `192.168.1.215:41389`; always re-check `adb devices -l`).
-- Installed on phone: fork `ai.opencode.mobilecode.local` version `0.9.11-local.16` (targetSdk 37,
-  non-debuggable, installed via `adb install -r`, data/sessions preserved) **alongside** untouched
-  official `ai.opencode.mobilecode` 0.9.15.
-- Repo status: `.16` changes are committed, pushed, and **released** — GitHub release
-  `v0.9.11-local.16` is published (latest). Do not publish future releases without an explicit user
+- Installed on phone: fork `ai.opencode.mobilecode.local` version `0.9.11-local.17` (versionCode
+  17, targetSdk 37, non-debuggable, installed via `adb install -r` over `.16`, data/sessions
+  preserved, server running) **alongside** untouched official `ai.opencode.mobilecode` 0.9.15.
+- Release signing materials (gitignored): `/home/akula/Projects/opencode-mobile-local/keystore/`
+  (`release.p12`, `release.properties`, `rotation.lin`, `debug-legacy.keystore`) — must be backed
+  up; see [BUILD_TEST.md](BUILD_TEST.md).
+- Repo status: `.17` changes are committed, pushed, and **released** — GitHub release
+  `v0.9.11-local.17` is published (latest). Do not publish future releases without an explicit user
   request.
 
 ## Done / verified
 
-- On-device OpenCode 2.6.7 server bundled as `libopencode_server.so` (bionic aarch64), auto-starts on
-  `127.0.0.1:4096`, private HOME/workspace in app data, random Basic-auth password; foreground
-  service `LocalServerService` keeps app process/server alive. Free models chat + streaming +
-  `bash` + `grep` (legacy Termux `librg.so`/`libpcre2-8.so` in `.1`–`.15`; self-built `librg.so` no
-  PCRE2 since `.16`) verified on phone.
+- On-device OpenCode 2.6.7 server bundled as zstd-compressed payload (`.17`: raw 158,992,648 bytes
+  in 46,504,634-byte `libopencode_server_payload.so` loaded in-process by the ~59 KB
+  `libopencode_server.so` stub via `memfd` + `android_dlopen_ext`; legacy direct `.so` in
+  `.1`–`.16`), auto-starts on `127.0.0.1:4096`, private HOME/workspace in app data, random
+  Basic-auth password; foreground service `LocalServerService` keeps app process/server alive.
+  Free models chat + streaming + `bash` + `grep` verified on phone (self-built ripgrep since `.16`,
+  no PCRE2).
 - PC → phone background sync (Settings → «Синхронизация с ПК»):
   - pairs a PC via standard Resonance flow while local Home stays active (PC saved as secondary
     source, never becomes active Home), auto-sync on launch/foreground/after pairing + manual sync +
@@ -41,46 +48,131 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
     (`/api/credential`, keys updated, existing OAuth kept, external skipped), reloads local server;
   - live progress stages; parallel listing (6) / downloads (8); prunes visuals/binaries/dirs and
     caps files at 1 MiB using Content-Length/streaming abort; 120 s overall timeout; only default
-    `/api/skill` (never boots arbitrary PC project locations).
+    `/api/skill` (never boots arbitrary PC project locations);
+  - `PcSync` refactored in `.17` with pure credential planning helpers and 24 unit tests
+    (`PcSyncTests`), included in `android/scripts/check.sh` and CI.
   - Real PC test over OpenTunnel: 57 config files, 10 skills, 6 credentials in ~10–15 s; progress
     observed; offline local still answers; all app data/sessions preserved across every
     `adb install -r`.
-- Multilingual README (en/ru/es/de/fr/zh-CN/ja) and full maintainer docs in `docs/local/`; fork rules
-  prepended to root `AGENTS.md`.
+- Release signing (`.17`): dedicated release key (`keystore/release.p12`, cert SHA-256
+  `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`) + v3 proof-of-rotation lineage
+  from old debug cert (`523216b34119a43b5f6bb2d85889d26158f65a35ed4a86ec80ab05aa82d5e45e`);
+  `scripts/sign-release.sh` signs Gradle's release APK (v3 only, `--rotation-min-sdk-version 33`);
+  `adb install -r` from debug-signed `.16` to release-key-signed `.17` verified with data preserved.
+- Confirmation gate (`.17`): dangerous `android_*` tools (clipboard_set, notify, open_url,
+  launch_app, share_text, open_settings, media_control, vibrate, tts_speak, tts_stop, torch,
+  sms_send, ui_tap, ui_swipe, ui_type) block on in-app Allow once / Deny dialog (`ToolConfirmation`
+  + `ToolConfirmationActivity`); 90 s timeout/denial returns tool error without executing. Verified
+  on phone: dialog shows `Разрешить android_vibrate?`, Deny returns
+  `User denied confirmation for android_vibrate`.
+- Self-built GNU CLI userland (`.12`, self-built since `.16`, zstd-compressed in `.17`):
+  bash/coreutils/sed/gawk/findutils/tar/xz/zstd/diffutils/grep/gzip/bzip2/jq/QuickJS + bionic
+  curl/wget/git/ripgrep/TinyCC; static musl tools (18 payloads, 129 aliases) compressed in
+  `libcli_payloads.so` (3,519,851 bytes) and started in-process by `libcli_loader.so`; verified in
+  `.17` release app: server starts, `grep -E`, `sed s///`, `qjs`, `git --version`, `tar --version`.
+- README is English + Russian only (`README.md`, `README.ru.md`; other translations removed in
+  `.17`). Full maintainer docs in `docs/local/` incl. [VERIFICATION.md](VERIFICATION.md),
+  `CHANGELOG.md`, `licenses/`; GPL/LGPL notices in root `THIRD_PARTY_NOTICES.md`; fork rules in
+  root `AGENTS.md`.
 
 ## Critical rules for the next agent
 
-1. **Preserve phone data:** only `adb install -r` with the same package/signing key. Never uninstall,
-   `pm clear`, or wipe app data unless the user explicitly asks. Never ship a debuggable release.
+1. **Preserve phone data:** only `adb install -r` with the same package and signing key. Releases
+   since `.17` are signed with the dedicated release key (`keystore/release.p12`) + v3 rotation
+   lineage (`keystore/rotation.lin`); `.16` was debug-key-signed. Back up `keystore/` (key,
+   passwords, lineage) — losing it breaks future in-place updates. Never uninstall, `pm clear`, or
+   wipe app data unless the user explicitly asks. Never ship a debuggable release. Never fall back
+   to the debug keystore for release builds.
 2. **Local server is always primary;** a paired PC is only a sync source. Don't make pairing switch
    `savedServer`/Home away from the phone.
-3. Build:
+3. Build (`.17`; bump `versionCode`/name every update):
    ```sh
    cd /home/akula/Projects/opencode-mobile-local/android
-   OC_VERSION_NAME=0.9.11-local.N OC_VERSION_CODE=N \
+   OC_VERSION_NAME=0.9.11-local.17 OC_VERSION_CODE=17 \
    ANDROID_HOME=/mnt/disk_sdb3/Android-Studio/Sdk JAVA_HOME=/usr/lib/jvm/openjdk-25 \
    ./gradlew :app:assembleRelease --console=plain -x lint
+   ../scripts/sign-release.sh   # release key + v3 rotation lineage
    ```
-   Bump `versionCode`/name every update. Incremental compile check:
+   `scripts/sign-release.sh` signs `app-release.apk` in place by default (release key, v3 only,
+   `--rotation-min-sdk-version 33`). Gradle leaves release unsigned
+   when `keystore/release.properties` is absent. Incremental compile check:
    `./gradlew :app:compileDebugKotlin --console=plain -x lint`.
-4. Native payloads are gitignored and **all self-built from source** since `.16`; fetch/build with
-   `scripts/fetch-native.sh` (`scripts/build-opencode-android.sh` +
-   `scripts/build-selfbuilt-userland.sh`; requirements: Zig 0.17.x, NDK r28c, Rust stable with
-   `aarch64-linux-android`, clang, cmake, make, perl, patch, curl, git). Do not commit `jniLibs/`,
-   `OpenCode-Local-*.apk`, or `android/local.properties`. APKs go to GitHub Releases (current
-   pattern: `gh release create v<version> OpenCode-Local-<version>-arm64.apk --repo
-   ZuzeTt/opencode-local ...`).
-5. **Future releases:** `.16` is committed, pushed, and published as release `v0.9.11-local.16`
-   (latest). Do not commit/push/publish future releases without an explicit user request. The zstd
-   loader remains blocked by Android 17 W^X/SELinux and is not shipped.
+4. Native payloads are gitignored and **all self-built from source** since `.16`; `.17` compresses
+   them with zstd loaders. Fetch/build with `scripts/fetch-native.sh` (three steps:
+   `scripts/build-opencode-android.sh` → `scripts/build-selfbuilt-userland.sh` →
+   `scripts/build-zstd-loaders.sh`; requirements: Zig 0.17.x, NDK r28c, Rust stable with
+   `aarch64-linux-android`, clang, cmake, make, perl, patch, curl, git, host `zstd`). Do not commit
+   `jniLibs/`, `assets/toolchains/tcc-runtime.zip`, `OpenCode-Local-*.apk`, `keystore/`, or
+   `android/local.properties`. APKs go to GitHub Releases (pattern:
+   `gh release create v<version> OpenCode-Local-<version>-arm64.apk --repo ZuzeTt/opencode-local ...`).
+5. **Future releases:** `.17` is committed, pushed, and published as release `v0.9.11-local.17`
+   (latest). Do not commit/push/publish future releases without an explicit user request.
 6. GitHub push (when allowed): `git push github main`. History is an orphan single commit (upstream
    shallow clone failed `index-pack`); don't force-push upstream.
 7. Never re-add slow sync paths (arbitrary PC `/api/skill?location=...`, visuals/binaries, >1 MB
    downloads). See `PC_SYNC.md` and `TROUBLESHOOTING.md`.
-8. New UI strings → add English + Russian `values-ru`; update README translations current
-   build/SHA, `docs/local/CHANGELOG.md`, and docs when behavior changes.
+8. New UI strings → add English + Russian `values-ru`; update `README.md`/`README.ru.md` current
+   build/SHA, `docs/local/CHANGELOG.md`, `docs/local/VERIFICATION.md`, and docs when behavior
+   changes. Run `android/scripts/check.sh` (translations + assembleDebug/lintDebug + `PcSyncTests`;
+   legacy upstream app tests excluded). Keep CI `.github/workflows/ci.yml` and license notices
+   (`THIRD_PARTY_NOTICES.md`, `docs/local/licenses/`) current.
+9. **Never bypass the confirmation gate:** dangerous `android_*` tools must go through
+   `ToolConfirmation` (Allow once / Deny dialog; 90 s timeout). Add new side-effecting tools to
+   `ToolConfirmation.DANGEROUS_TOOLS` and test denial doesn't execute.
 
-## Latest feature: all remaining binaries self-built + LTO (`0.9.11-local.16`, published)
+## Latest feature: zstd loaders, release signing, confirmation gate, tests/CI, licenses (`0.9.11-local.17`, published)
+
+- **Custom zstd loader** (`scripts/build-zstd-loaders.sh`, `scripts/zstd_server_loader.c`,
+  `scripts/zstd_cli_loader.c`): server compressed `zstd -22 --ultra` into
+  `libopencode_server_payload.so` (46,504,634-byte container, raw 158,992,648);
+  `libopencode_server.so` is a ~59 KB stub that decompresses into a `memfd`, loads with
+  `android_dlopen_ext(ANDROID_DLEXT_USE_LIBRARY_FD)` and calls `main` found via the entry GOT
+  directly (no `execve`). Static musl CLI tools (18 payloads, 129 command aliases) compressed in
+  `libcli_payloads.so` (3,519,851-byte container); `libcli_loader.so` maps ELF segments in anonymous
+  memory and starts musl `_start` with crafted auxv; `assets/toolchains/userland-map.txt` points
+  static commands to `libcli_loader.so`. Solves the `.15/.16` blocker (memfd/app-storage `execve`
+  denied by Android 17 W^X/SELinux; in-process execution allowed). `scripts/fetch-native.sh` now
+  runs build-opencode → build-selfbuilt-userland → build-zstd-loaders; host `zstd` required.
+  APK savings vs `.16`: −15,377,556 bytes (−11.95%; 128,688,189 → 113,310,633). Verified in release
+  app on phone: server starts, `grep -E`, `sed s///`, `qjs`, `git --version`, `tar --version`.
+- **Release signing**: `keystore/release.p12` PKCS12 (gitignored `keystore/`), cert SHA-256
+  `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`; v3 proof-of-rotation lineage
+  from previous debug cert `523216b34119a43b5f6bb2d85889d26158f65a35ed4a86ec80ab05aa82d5e45e`;
+  `scripts/sign-release.sh` + `app/build.gradle.kts` (release keystore when properties exist, else
+  unsigned, no debug fallback). Verified `adb install -r` from `.16` to `.17` preserving data.
+  Back up key/passwords/lineage; `.16` was debug-key-signed, `.17` first release-key-signed.
+- **Confirmation gate**: `ToolConfirmation.kt` + `ToolConfirmationActivity`; dangerous tools
+  `clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
+  `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`, `sms_send`, `ui_tap`, `ui_swipe`,
+  `ui_type`. MCP `AndroidTools.call` blocks on Allow once / Deny dialog; 90 s timeout → error;
+  denial/timeout returns tool error without executing. Verified on phone: dialog shows
+  `Разрешить android_vibrate?`, Deny returns `User denied confirmation for android_vibrate`.
+- **Tests/CI**: `PcSync.kt` refactored with internal `safeTarget` (rejects blank), `isDeniedConfigPath`,
+  `isDeniedFile`, `safeSkillDir`, pure `planCredential`/`CredentialAction`/`CredentialPlan`; new
+  `PcSyncTests.kt` 24 tests (path traversal/symlink escape/denied paths/skill dir/credential merge
+  branches + activation). `android/scripts/check.sh` runs `translations.py ru` + gate
+  `assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`;
+  legacy upstream onboarding/live-activity tests (18) excluded; passed locally (`BUILD SUCCESSFUL`).
+  `.github/workflows/ci.yml` rewritten for fork: main push/PR/dispatch, ubuntu-24.04, JDK 21,
+  Android SDK 37.1/build-tools 37.0.0 + NDK 28.2.13676358, host deps incl `zstd`/cmake/clang/perl/
+  patch/curl/git/file, Zig 0.17.1, Rust stable + `aarch64-linux-android`, cache, `JOBS=4
+  scripts/fetch-native.sh`, `android/scripts/check.sh`, upload debug APK artifact; upstream
+  relay/dev-latest/release jobs removed. Lint fixes: camera/telephony `<uses-feature required=false>`,
+  `@SuppressLint("MissingPermission")` on location (runtime checks kept).
+- **GPL/LGPL compliance**: root `THIRD_PARTY_NOTICES.md` + `docs/local/licenses/` (GPL-2.0, GPL-3.0,
+  LGPL-2.1, Apache-2.0, MIT variants, BSD/0BSD, bzip2, curl, jq, PCRE2, zlib, Unlicense) with
+  source URLs, build scripts/patches, written offer, TinyCC LGPL notice, Maven third-party note;
+  README Provenance links to it.
+- **README trim**: human showcase only; `README.md` (English) + `README.ru.md` (Russian);
+  the older other-language translations were removed; detailed verification moved to
+  `docs/local/VERIFICATION.md`.
+- **LTO remains from `.16`** (static musl tools except QuickJS).
+- **APK `.17`**: 113,310,633 bytes (~108 MiB), SHA-256
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`; versionCode 17 /
+  `0.9.11-local.17`; Android 13+/arm64; installed on phone via `adb install -r` preserving data;
+  server running. Published as release `v0.9.11-local.17` (latest; previous `v0.9.11-local.16`).
+
+## Previous feature: all remaining binaries self-built + LTO (`0.9.11-local.16`, published)
 
 - All remaining CLI/runtime binaries are now built from source (only `libopencode_server.so` was
   already self-built in `.15`):
@@ -121,14 +213,15 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 - APK `.16`: 128,688,189 bytes (`.15`: 132,922,008), SHA-256
   `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`; installed in place
   (`adb install -r`, data/sessions preserved) on Realme GT Neo 6 (Android 17). Published as release
-  `v0.9.11-local.16`.
+  `v0.9.11-local.16` (previous published release; superseded by `.17`).
 - Verified on phone `.16`: `android_c_run` C=42; shell `tcc` compiles linked executable + shared
   library (`tcc -run` works); `qjs -e 'print(42)'` → 42; bash/sed/awk/tar/xz/zstd/diff/grep/jq
   versions; gzip/bzip2/xz/zstd roundtrip + `diff`; curl HTTPS HTTP=200; wget example.com; git local
   init/commit/push/clone/log and `git ls-remote https://github.com/git/git.git HEAD`. Android 17
-  W^X still blocks executing app-storage linked binaries (and the zstd loader, not shipped).
-- **Status: published** as release `v0.9.11-local.16` (latest published; previous is
-  `v0.9.11-local.15`).
+  W^X still blocked executing linked binaries in app storage and the execve-based zstd loader in
+  `.16`; fixed in `.17` with in-process loading.
+- **Status: published** as release `v0.9.11-local.16` (previous published release; superseded by
+  `.17`).
 
 ## Feature: self-built OpenCode, lighter APK (`.15`)
 
@@ -138,7 +231,8 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
   132.9 MB. Reproduce with `scripts/build-opencode-android.sh` (cache in
   `~/.cache/opencode-local-selfbuild`); `fetch-native.sh` now self-builds by default.
 - Attempted zstd loader via `memfd_create` + exec from app UID: blocked by Android 17 W^X/SELinux
-  (`PermissionError: [Errno 13]`), so not shipped; stopped at self-building.
+  (`PermissionError: [Errno 13]`), so not shipped in `.15`; solved in `.17` with in-process
+  loading (`android_dlopen_ext` + memory-mapped musl payloads).
 - Verified `.15` on phone in place (data preserved): server starts, chat + MCP + Python work.
 - Note: remaining payloads (ripgrep/QuickJS/TinyCC/userland) were still Termux debs in `.15`; they
   were replaced by self-built binaries in `.16`.
@@ -223,7 +317,13 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 
 - Test/confirm permission-gated tools with the user (camera torch, notifications list, accessibility
   UI control, contacts/SMS/calendar/location) and optionally add an in-app permission setup screen.
+  Remember dangerous tools now require the in-app Allow once / Deny confirmation dialog (`.17`).
 - Future tools not yet implemented: screen capture/MediaProjection, camera photo/audio recording,
-  shared-storage file manager via SAF/MediaStore, KDE excluded.
-- Optional smaller items: progress bar in `AppSyncSheet`; docs translations; add more CLI runtimes
-  (Node.js) or Chaquopy pip wheels (numpy/pandas) if needed; optional permission setup UI.
+  shared-storage file manager via SAF/MediaStore, KDE excluded. Any new side-effecting tool must be
+  added to `ToolConfirmation.DANGEROUS_TOOLS` and covered by tests.
+- Optional smaller items: progress bar in `AppSyncSheet`; add more CLI runtimes (Node.js) or
+  Chaquopy pip wheels (numpy/pandas) if needed; optional permission setup UI; extend unit test
+  coverage (e.g. `ToolConfirmation`, loader behavior); verify CI on a remote run if not yet seen.
+- Keep release signing keystore backed up; all future releases must be signed with
+  `keystore/release.p12` + lineage (`scripts/sign-release.sh`) and published only on explicit user
+  request.

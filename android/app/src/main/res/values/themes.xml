@@ -4,6 +4,7 @@
     <style name="Theme.OpenCode" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/launch_background</item>
     </style>
+    <style name="Theme.OpenCode.Confirm" parent="android:Theme.DeviceDefault.Dialog.Alert" />
     <style name="Theme.OpenCode.Starting" parent="Theme.SplashScreen.IconBackground">
         <item name="windowSplashScreenBackground">@color/launch_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>

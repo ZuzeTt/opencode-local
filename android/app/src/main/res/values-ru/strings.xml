@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="tool_confirm_title">Разрешить %1$s?</string>
+    <string name="tool_confirm_message">Локальный агент хочет выполнить инструмент телефона:\n\n%1$s\n\nРазрешить один раз?</string>
+    <string name="tool_confirm_allow">Разрешить один раз</string>
+    <string name="tool_confirm_deny">Запретить</string>
+
+    <!-- On-device OpenCode server (this fork) -->
+    <string name="local_server_channel_name">OpenCode Local</string>
+    <string name="local_server_channel_description">Поддерживает локальный сервер OpenCode на телефоне</string>
+    <string name="local_server_notification_title">OpenCode Local запущен</string>
+    <string name="local_server_notification_text">Ваш локальный ИИ-агент готов к работе</string>
+    <string name="local_server_starting_title">Запуск OpenCode на телефоне</string>
+    <string name="local_server_starting_message">Подготовка рабочей папки на телефоне…</string>
+    <string name="local_server_connecting_message">Загрузка ваших сессий…</string>
+
     <!-- App alerts -->
     <string name="app_alert_share_failed_title">Не удалось добавить переданные элементы</string>
     <string name="app_alert_open_session_failed_title">Не удалось открыть сессию</string>

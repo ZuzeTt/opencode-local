@@ -99,7 +99,7 @@ OkHttp client: connect 5 s, read 20 s, write 20 s, call 40 s.
      for synced files (a 271 MB `~/.opencode/bin/opencode` caused the original hang).
    - Skip writing if local file has same size and bytes; else mkdirs + overwrite (PC wins for same
      relative path; extra local files are kept). Path safety: `safeTarget(root, relative)` refuses
-     empty/`.`/`..` and checks canonical path stays under the local config dir.
+     blank/empty/`.`/`..` and checks canonical path stays under the local config dir.
    - After each job: `done.incrementAndGet()` then `onProgress(ConfigFiles, done, total)`.
    - Count `syncedConfigFiles` (processed successfully) and `changedConfigFiles` (logged only).
 6. **Skills:**
@@ -170,6 +170,29 @@ Real PC via `opencode pair --remote` OpenTunnel (`https://<id>.opentunnel.xyz`):
   Подключения, `/sync-test` command autocomplete, skill loading via model skill tool, offline local
   replies with PC stopped, cold-start auto-sync parallel with local connect. Test artifacts/fake
   keys were cleaned from phone afterwards.
+
+## Tests, refactor & CI gate (`.17`)
+
+- `PcSync.kt` now exposes internal helpers for testability: `safeTarget` (also rejects blank paths),
+  `isDeniedConfigPath`, `isDeniedFile`, `safeSkillDir`, and pure credential planning
+  `planCredential(...)` returning `CredentialPlan(action: CredentialAction, activate)` where
+  `CredentialAction` is `SkipExternal | Unchanged | Update | Create`. The sync loop uses the plan
+  for credential merge/activation decisions (delete+recreate only for changed `key` values;
+  existing OAuth/non-key values left unchanged; external skipped; activation preserves local-active
+  or activates PC-active only if the integration is not already active locally).
+- New `android/app/src/test/kotlin/ai/opencode/app/sync/PcSyncTests.kt` has **24 JVM unit tests**
+  covering: nested path resolution, blank/empty/`.` rejection, `..` traversal, leading/trailing
+  slashes, symlink escape rejection vs symlink inside root, denied config dirs/files and
+  normal paths, denied extensions/names, `safeSkillDir` sanitization/empty/long IDs, and every
+  credential branch (external skip, identical key/OAuth unchanged, changed key activation rules,
+  changed OAuth/non-key unchanged, new credential activation rules).
+- `android/scripts/check.sh` runs `python3 scripts/translations.py ru` (fork UI maintained in
+  English + Russian; other locales fall back to English) and then the default gate
+  `./gradlew assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`.
+  Legacy upstream onboarding/live-activity app tests (18) are excluded because they assume a
+  remote-only Home and are not updated yet. `check.sh` passed locally (`BUILD SUCCESSFUL`).
+  `.github/workflows/ci.yml` runs the same gate after `JOBS=4 scripts/fetch-native.sh` (rewritten in
+  `.17`; see [BUILD_TEST.md](BUILD_TEST.md)). Sync behavior itself is unchanged in `.17`.
 
 ## Known limitations / possible improvements
 

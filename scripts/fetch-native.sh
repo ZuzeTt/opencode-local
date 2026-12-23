@@ -3,7 +3,9 @@
 # entirely from source:
 #   libopencode_server.so  - OpenCode 2.6.7 self-built headless Android (bionic aarch64)
 #                            (set OPENCODE_PREBUILT=1 for the old prebuilt fallback)
+#   libopencode_server.so + libopencode_server_payload.so - zstd loader stub + payload
 #   libcli_*.so / libul_*.so - self-built GNU/CLI userland, network tools, TinyCC
+#   libcli_loader.so + libcli_payloads.so - zstd loader stub + static musl payloads
 #   libqjs_cli.so          - self-built QuickJS-NG 0.18.0 static-PIE CLI
 #   librg.so               - self-built ripgrep 16.0.0 (bionic, no PCRE2)
 #   libtcc_cli.so / libtcc_wrap.so - self-built TinyCC 0.9.28 + launcher
@@ -39,8 +41,11 @@ else
   bash "$ROOT/scripts/build-opencode-android.sh" "$DEST/libopencode_server.so"
 fi
 
-echo "[2/2] Self-building CLI tools, libraries, QuickJS, ripgrep and TinyCC…"
+echo "[2/3] Self-building CLI tools, libraries, QuickJS, ripgrep and TinyCC…"
 bash "$ROOT/scripts/build-selfbuilt-userland.sh"
+
+echo "[3/3] Building zstd loaders and compressed payloads…"
+bash "$ROOT/scripts/build-zstd-loaders.sh"
 
 echo "Done. Native payloads are in $DEST"
 ls -lh "$DEST"

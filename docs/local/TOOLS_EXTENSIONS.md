@@ -1,4 +1,4 @@
-# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`)
+# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`)
 
 ## Architecture: in-app MCP bridge
 
@@ -10,6 +10,14 @@ The fork ships an in-process **MCP (Model Context Protocol) server** written in 
   `POST /mcp`: `initialize`, `notifications/initialized` → 202, `tools/list`, `tools/call`; `GET`
   returns 405), verified against OpenCode's MCP client.
 - `local/AndroidTools.kt` — tool definitions (`definitions`) + handlers; `ToolOutcome(text, isError)`.
+  `AndroidTools.call` first checks `ToolConfirmation.requiresConfirmation(name)` and blocks on the
+  confirmation dialog before running the handler (see **Confirmation gate** below).
+- `local/ToolConfirmation.kt` — `ToolConfirmation` object + `ToolConfirmationActivity` dialog
+  (`Theme.OpenCode.Confirm`, excluded from recents, no history): dangerous tools wait on a
+  `CountDownLatch` while the activity shows **Allow once / Deny**; 90 s timeout fails the call;
+  denial or timeout returns a tool error without executing the handler. `AndroidMcpServer`
+  appends `" Requires the user to confirm in the app before it runs."` to those tool descriptions
+  in `tools/list`.
 - `local/PythonRuntime.kt` + `src/main/python/opencode_python.py` — embedded CPython via Chaquopy (JNI,
   in-process) with stdout/stderr capture and a trace-based timeout; powers `python_run` / `python_info`.
 - `local/CliRuntimes.kt` — CLI runtimes extracted to `nativeLibraryDir` and symlinked into
@@ -50,19 +58,22 @@ No dangerous permission needed:
 - `device_info` → `android_device_info` — model/Android/SDK/ABIs, battery %/charging/temp, screen on,
   network transports, volumes, storage free/total, uptime, locale/timezone, display size/density.
 - `clipboard_get` / `clipboard_set` → `android_clipboard_get` / `android_clipboard_set` — read/write
-  clipboard text (Android may restrict clipboard reads when app is not foreground).
+  clipboard text (Android may restrict clipboard reads when app is not foreground; `clipboard_set`
+  requires confirmation).
 - `apps_list` → `android_apps_list` — launchable apps (package + label), filter/limit (uses `<queries>`
   MAIN/LAUNCHER visibility).
-- `open_url` → `android_open_url` — ACTION_VIEW.
-- `launch_app` → `android_launch_app` — launch by package name.
-- `share_text` → `android_share_text` — share sheet or direct package.
+- `open_url` → `android_open_url` — ACTION_VIEW (requires confirmation).
+- `launch_app` → `android_launch_app` — launch by package name (requires confirmation).
+- `share_text` → `android_share_text` — share sheet or direct package (requires confirmation).
 - `open_settings` → `android_open_settings` — app_details, app_notifications, notification_listener,
   accessibility, wifi, bluetooth, location, sound, display, battery, storage, nfc, language, date,
-  device_info, settings.
+  device_info, settings (requires confirmation).
 - `media_control` → `android_media_control` — play/pause/toggle/next/previous/volume_up/volume_down/
-  mute/unmute/set_volume on music/ring/notification/alarm/call stream (MODIFY_AUDIO_SETTINGS).
-- `vibrate` → `android_vibrate` — vibration one-shot (VIBRATE).
-- `tts_speak` / `tts_stop` → `android_tts_speak` / `android_tts_stop` — Android TextToSpeech.
+  mute/unmute/set_volume on music/ring/notification/alarm/call stream (MODIFY_AUDIO_SETTINGS;
+  requires confirmation).
+- `vibrate` → `android_vibrate` — vibration one-shot (VIBRATE; requires confirmation).
+- `tts_speak` / `tts_stop` → `android_tts_speak` / `android_tts_stop` — Android TextToSpeech
+  (require confirmation).
 - `permissions_status` → `android_permissions_status` — granted runtime perms + listener/accessibility
   state.
 - `python_run` → `android_python_run` — run Python 3.14 code in the embedded CPython (JNI); args
@@ -91,10 +102,23 @@ No dangerous permission needed:
   network shared libraries `libul_*.so` in `jniLibs/arm64-v8a`, built by
   `scripts/build-selfbuilt-userland.sh` (static musl PIE via Zig 0.17.1 for CLI tools, LTO enabled
   in `.16` except QuickJS; NDK r28c bionic dynamic for curl/wget/git + OpenSSL 4.1.1/libcurl 8.24.0;
-  zlib/pcre2 static). Legacy
+  zlib/pcre2 static). Since `.17` the 18 static musl payloads are compressed into
+  `libcli_payloads.so` (3,519,851-byte `OCZCLI1` container) and launched in-process by
+  `libcli_loader.so`; `assets/toolchains/userland-map.txt` maps their aliases (129 command names
+  across the static tools) to `libcli_loader.so`, which decompresses, maps ELF segments in
+  anonymous memory and jumps to musl `_start` with crafted auxv (no `execve`). Legacy
   Termux `fetch-userland.py`/`build-userland.py` are deleted. `Userland.kt` creates command and
   SONAME symlinks, extracts `cert.pem`, configures `WGETRC`, sets `GIT_EXEC_PATH`/`GIT_TEMPLATE_DIR`/
   `GIT_PAGER=cat` and CA env vars, and points `SHELL` at bundled bash.
+- **Confirmation gate (`.17`)**: side-effecting `android_*` tools listed in
+  `ToolConfirmation.DANGEROUS_TOOLS` are `clipboard_set`, `notify`, `open_url`, `launch_app`,
+  `share_text`, `open_settings`, `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`,
+  `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`. Every call blocks the MCP worker thread while
+  `ToolConfirmationActivity` shows `Allow android_<name>?` / allow-once / deny. Allow proceeds;
+  Deny returns `User denied confirmation for android_<name>`; no response for 90 s returns
+  `Confirmation timed out for android_<name>`; both errors leave the phone unchanged. Verified on
+  the phone: dialog title `Разрешить android_vibrate?`, Deny reply `User denied confirmation for
+  android_vibrate`. Strings `tool_confirm_*` are in English + Russian.
 - **TinyCC CLI runtime (self-built bionic since `.16`)**: `tcc` 0.9.28 in `PATH` (symlink to
   `libtcc_cli.so` via `libtcc_wrap.so`; old `libtcc.so` removed); use `tcc -run file.c` to
   compile+run in memory, `tcc -c file.c` for object files, `tcc -o prog file.c` to link, and shared
@@ -106,19 +130,21 @@ No dangerous permission needed:
   `ensurepip` shim exposes `version()`/`bootstrap()` (no bundled wheels to install).
 
 Permission-gated:
-- `notify` → `android_notify` — local notification (POST_NOTIFICATIONS on Android 13+).
+- `notify` → `android_notify` — local notification (POST_NOTIFICATIONS on Android 13+; requires
+  confirmation).
 - `notifications_list` → `android_notifications_list` — active notifications via Notification access
   (user enables Settings → Notifications → Device & app notifications → OpenCode Local).
-- `torch` → `android_torch` — camera flashlight (CAMERA runtime permission).
+- `torch` → `android_torch` — camera flashlight (CAMERA runtime permission; requires confirmation).
 - `contacts_search` → `android_contacts_search` — READ_CONTACTS.
-- `sms_list` / `sms_send` → `android_sms_list` / `android_sms_send` — READ_SMS / SEND_SMS.
+- `sms_list` / `sms_send` → `android_sms_list` / `android_sms_send` — READ_SMS / SEND_SMS
+  (`sms_send` requires confirmation).
 - `calendar_events` → `android_calendar_events` — READ_CALENDAR.
 - `location` → `android_location` — ACCESS_FINE_LOCATION or ACCESS_COARSE_LOCATION (last known /
   single update up to 8 s).
 - `ui_dump` / `ui_tap` / `ui_swipe` / `ui_type` → `android_ui_*` — requires user to enable
   **Settings → Accessibility → OpenCode Local** (accessibility service). They read the active window
   tree (text/desc/id/clickable/editable/bounds), dispatch tap/swipe gestures and set text on the
-  focused editable node.
+  focused editable node (`ui_tap`, `ui_swipe`, `ui_type` require confirmation).
 
 Missing runtime permissions return a readable tool error with instructions (Settings → Apps →
 OpenCode Local → Permissions, or `adb shell pm grant ai.opencode.mobilecode.local <permission>`), not
@@ -130,13 +156,48 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
 `TTS_SERVICE`; services `AndroidNotificationListener` and `AndroidAccessibilityService` (protected by
 `BIND_*` permissions).
 
-## Verified self-built remaining binaries (`.16`, Realme GT Neo 6, Android 17, published)
+## Verified zstd loader, release signing and confirmation gate (`.17`, published)
+
+- Published build `0.9.11-local.17` (versionCode 17), APK `OpenCode-Local-0.9.11-local.17-arm64.apk`,
+  **113,310,633 bytes** (~108 MiB), SHA-256
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`; installed in place with
+  `adb install -r` over `.16` (data/sessions preserved); Android 13+/arm64. Latest published
+  release `v0.9.11-local.17`; previous `v0.9.11-local.16`.
+- **Custom zstd loader**: server raw payload 158,992,648 bytes compressed `zstd -22 --ultra` into
+  `libopencode_server_payload.so` (46,504,634-byte container); `libopencode_server.so` is a ~59 KB
+  stub using `memfd` + `android_dlopen_ext(ANDROID_DLEXT_USE_LIBRARY_FD)` + `main` resolved via
+  entry GOT (no `execve`). Static musl CLI payloads (18 files, 129 command aliases) compressed into
+  `libcli_payloads.so` (3,519,851-byte container); `libcli_loader.so` maps segments in anonymous
+  memory and starts musl `_start` with crafted auxv; `assets/toolchains/userland-map.txt` points
+  static commands to `libcli_loader.so`. `scripts/fetch-native.sh` now runs build-opencode →
+  build-selfbuilt-userland → build-zstd-loaders; host `zstd` needed. APK savings vs `.16`:
+  −15,377,556 bytes (−11.95%; 128,688,189 → 113,310,633).
+- Verified in the release app on the phone: server starts through the zstd loader, and `grep -E`,
+  `sed s///`, `qjs`, `git --version`, `tar --version` work through the zstd CLI loader.
+- **Release signing**: dedicated PKCS12 key `keystore/release.p12` (gitignored `keystore/`), cert
+  SHA-256 `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`, v3 proof-of-rotation
+  lineage from previous debug cert `523216b34119a43b5f6bb2d85889d26158f65a35ed4a86ec80ab05aa82d5e45e`;
+  `scripts/sign-release.sh` + `app/build.gradle.kts` (release keystore when properties exist,
+  otherwise unsigned; no debug fallback). `adb install -r` from debug-signed `.16` preserved data.
+- **Confirmation gate**: `ToolConfirmation.kt` + `ToolConfirmationActivity`; dangerous tools
+  `clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
+  `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`, `sms_send`, `ui_tap`, `ui_swipe`,
+  `ui_type`. MCP `AndroidTools.call` blocks on Allow once / Deny dialog; 90 s timeout → error;
+  denial/timeout returns tool error without executing. Verified on phone: dialog shows
+  `Разрешить android_vibrate?`, Deny returns `User denied confirmation for android_vibrate`.
+- Tests/CI: `PcSyncTests` 24 tests; `android/scripts/check.sh` runs `translations.py ru` + gate
+  `assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`;
+  legacy upstream app tests (18) excluded; passed locally (`BUILD SUCCESSFUL`). CI rewritten in
+  `.github/workflows/ci.yml`. README trimmed to English + Russian only; license/compliance notices
+  added in `THIRD_PARTY_NOTICES.md` + `docs/local/licenses/`.
+
+## Previous: verified self-built remaining binaries (`.16`, published; superseded by `.17`)
 
 - Published build `0.9.11-local.16` (versionCode 16), APK `128,688,189` bytes (vs `.15`
   `132,922,008` bytes; ~123 MB), SHA-256
   `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`; installed in place with
-  `adb install -r` (data/sessions preserved). Release `v0.9.11-local.16` is the latest published
-  release; previous is `v0.9.11-local.15`.
+  `adb install -r` (data/sessions preserved). Release `v0.9.11-local.16` is the previous published
+  release (superseded by `.17`).
 - All remaining CLI/runtime binaries are now self-built from source (`libopencode_server.so` already
   self-built since `.15`): static musl PIE via Zig 0.17.1 built with **LTO** (`-flto` in
   `CFLAGS`/`LDFLAGS` for the static set except QuickJS, which grows ~26 KB with LTO; ~443 KB
@@ -158,8 +219,8 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
   grep/jq versions print; gzip/bzip2/xz/zstd round-trip + `diff`; `curl` HTTPS `HTTP=200`; `wget
   example.com`; git local `init`/`commit`/`push`/`clone`/`log` and
   `git ls-remote https://github.com/git/git.git HEAD` work. Earlier git segfault was fixed by
-  `NO_GECOS_IN_PWENT` (Android `pw_gecos` is NULL). Android 17 W^X still blocks executing linked
-  binaries in app storage and the zstd loader (not shipped).
+  `NO_GECOS_IN_PWENT` (Android `pw_gecos` is NULL). Android 17 W^X still blocked executing linked
+  binaries in app storage and the zstd loader in `.16`; fixed in `.17` via in-process loading.
 
 ## Verified self-built server and zstd loader limit (`.15` — historical; Termux CLI libs replaced by self-built in `.16`)
 
@@ -170,8 +231,10 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
   `python_run` inside the app → `PermissionError: [Errno 13] Permission denied` (Android W^X /
   SELinux blocks executing anonymous memfd binaries for targetSdk 37). Executing from
   `filesDir` is also denied (`./t: Permission denied`, seen with TinyCC link output). Therefore
-  zstd-compressed executable payloads cannot be launched on this setup without root/policy
-  changes; the APK continues to ship uncompressed native libs and only self-build reduced size.
+  zstd-compressed executable payloads cannot be launched via `execve` on this setup without
+  root/policy changes; the `.15` APK continued to ship uncompressed native libs. This was solved
+  in `.17` by in-process loading (`android_dlopen_ext` from memfd for the server; anonymous
+  segment mapping + musl `_start` for static CLI payloads).
 
 ## Verified image attachments as files (`.14`, Realme GT Neo 6)
 
@@ -269,7 +332,13 @@ Installed in place with `adb install -r` (data/sessions preserved, package 0.9.1
    `AndroidTools.definitions` (MCP name **without** `android_`; namespace adds it).
 2. Implement handler in `AndroidTools`; return a string (JSON/text) or throw `ToolException`.
 3. Add manifest permission/service/query if needed; handle runtime permission via
-   `requirePermission(context, Manifest.permission.X, "X")`.
+   `requirePermission(context, Manifest.permission.X, "X")`. For any side-effecting tool that
+   changes phone state, sends data, opens external UI or controls other apps, add the MCP name to
+   `ToolConfirmation.DANGEROUS_TOOLS`; it will then block on Allow once / Deny and block on
+   timeout/denial automatically.
 4. Tools are discovered dynamically via MCP `tools/list`; no config changes needed. Rebuild release,
-   `adb install -r`, and test via a chat prompt (free model tool calling works).
-5. Update `docs/local/TOOLS_EXTENSIONS.md`, `CHANGELOG.md`, README translations/current build & SHA.
+   sign with `scripts/sign-release.sh`, `adb install -r`, and test via a chat prompt (free model
+   tool calling works). Test both Allow and Deny for dangerous tools.
+5. Update `docs/local/TOOLS_EXTENSIONS.md`, `CHANGELOG.md`, `VERIFICATION.md`, `README.md` and
+   `README.ru.md` current build/SHA, and `THIRD_PARTY_NOTICES.md` if adding any third-party code or
+   native library (README is English + Russian only since `.17`).

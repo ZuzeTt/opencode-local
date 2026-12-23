@@ -1,6 +1,7 @@
 package ai.opencode.app.local
 
 import ai.opencode.app.R
+import android.annotation.SuppressLint
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -69,7 +70,7 @@ data class ToolDefinition(
     val handler: (Context, JsonObject) -> String,
 )
 
-private class ToolException(message: String) : Exception(message)
+internal class ToolException(message: String) : Exception(message)
 
 /**
  * All Android tools exposed by [AndroidMcpServer]. Handlers return a plain string (usually JSON)
@@ -363,6 +364,9 @@ object AndroidTools {
         val definition = definitions.firstOrNull { it.name == name }
             ?: return ToolOutcome("Unknown Android tool: $name", isError = true)
         return try {
+            if (ToolConfirmation.requiresConfirmation(name)) {
+                ToolConfirmation.requireApproval(context, name, args)
+            }
             ToolOutcome(definition.handler(context, args), isError = false)
         } catch (error: ToolException) {
             ToolOutcome(error.message ?: "Tool failed", isError = true)
@@ -913,6 +917,7 @@ object AndroidTools {
         return buildJsonObject { put("events", JsonArray(items)); put("count", items.size) }.toString()
     }
 
+    @SuppressLint("MissingPermission") // checks fine/coarse above; getLastKnownLocation is also wrapped in runCatching
     private fun location(context: Context): String {
         val fine = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
         val coarse = hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)

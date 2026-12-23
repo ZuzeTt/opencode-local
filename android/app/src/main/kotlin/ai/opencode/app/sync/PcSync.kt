@@ -46,6 +46,36 @@ enum class PcSyncStage { Connecting, ConfigFiles, Skills, Credentials, Applying 
 
 data class PcSyncProgress(val stage: PcSyncStage, val current: Int = 0, val total: Int = 0)
 
+internal enum class CredentialAction { SkipExternal, Unchanged, Update, Create }
+
+internal data class CredentialPlan(val action: CredentialAction, val activate: Boolean = false)
+
+internal fun planCredential(
+    integrationID: String,
+    type: String,
+    value: JsonObject,
+    active: Boolean,
+    existing: JsonObject?,
+    localActive: Set<String>,
+): CredentialPlan {
+    if (type == "external") return CredentialPlan(CredentialAction.SkipExternal)
+    if (existing != null) {
+        if (existing["value"] == value) return CredentialPlan(CredentialAction.Unchanged)
+        if (type != "key") return CredentialPlan(CredentialAction.Unchanged)
+        val wasActive = existing.bool("active")
+        val activate = wasActive || (active && integrationID !in localActive)
+        return CredentialPlan(CredentialAction.Update, activate)
+    }
+    val activate = active && integrationID !in localActive
+    return CredentialPlan(CredentialAction.Create, activate)
+}
+
+private fun JsonObject.string(key: String): String? =
+    (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+private fun JsonObject.bool(key: String): Boolean =
+    (this[key] as? JsonPrimitive)?.booleanOrNull == true
+
 /**
  * Pulls the user's OpenCode setup from a paired PC into the local on-device server:
  *
@@ -262,43 +292,40 @@ object PcSync {
             val type = value.string("type") ?: continue
             val label = credential.string("label")
             val pcActive = credential.bool("active")
-            if (type == "external") {
-                skippedExternal += 1
-                continue
-            }
             val existing = localById[id]
-            try {
-                if (existing != null) {
-                    if (existing["value"] == value) {
-                        syncedCredentials += 1
-                        continue
-                    }
-                    if (type == "key") {
-                        // Update an API key in place: remove the old local value, then recreate it.
-                        // OAuth credentials are not replaced this way (removal can revoke the PC's
-                        // sign-in); an existing OAuth credential is left as is.
-                        local.delete("/api/credential/$id")
-                        val wasActive = existing.bool("active")
-                        val activate = wasActive || (pcActive && integrationID !in localActive)
-                        local.postJson("/api/credential", credentialBody(id, integrationID, label, value, activate))
+            val plan = planCredential(
+                integrationID = integrationID,
+                type = type,
+                value = value,
+                active = pcActive,
+                existing = existing,
+                localActive = localActive,
+            )
+            when (plan.action) {
+                CredentialAction.SkipExternal -> {
+                    skippedExternal += 1
+                    continue
+                }
+                CredentialAction.Unchanged -> {
+                    syncedCredentials += 1
+                    continue
+                }
+                CredentialAction.Update, CredentialAction.Create -> {
+                    try {
+                        if (plan.action == CredentialAction.Update) {
+                            // An API key is updated in place: remove the old local value, then recreate it.
+                            local.delete("/api/credential/$id")
+                        }
+                        local.postJson("/api/credential", credentialBody(id, integrationID, label, value, plan.activate))
                         syncedCredentials += 1
                         changedCredentials += 1
                         localById[id] = credential
-                        if (activate) localActive += integrationID
-                    } else {
-                        syncedCredentials += 1
+                        if (plan.activate) localActive += integrationID
+                    } catch (_: Exception) {
+                        failures += 1
+                        AppLog.app.error { "PcSync credential failed integration=$integrationID type=$type" }
                     }
-                } else {
-                    val activate = pcActive && integrationID !in localActive
-                    local.postJson("/api/credential", credentialBody(id, integrationID, label, value, activate))
-                    syncedCredentials += 1
-                    changedCredentials += 1
-                    localById[id] = credential
-                    if (activate) localActive += integrationID
                 }
-            } catch (_: Exception) {
-                failures += 1
-                AppLog.app.error { "PcSync credential failed integration=$integrationID type=$type" }
             }
         }
 
@@ -337,7 +364,7 @@ object PcSync {
         if (activate) put("activate", true)
     }
 
-    private fun isDeniedConfigPath(relative: String): Boolean {
+    internal fun isDeniedConfigPath(relative: String): Boolean {
         val parts = relative.trim('/').split('/').filter { it.isNotEmpty() }
         val first = parts.firstOrNull()?.lowercase() ?: return true
         if (first in DENIED_TOP_LEVEL) return true
@@ -345,14 +372,14 @@ object PcSync {
         return isDeniedFile(relative)
     }
 
-    private fun isDeniedFile(relative: String): Boolean {
+    internal fun isDeniedFile(relative: String): Boolean {
         val name = relative.substringAfterLast('/', relative).lowercase()
         if (name == ".ds_store") return true
         val extension = name.substringAfterLast('.', "")
         return extension in DENIED_EXTENSIONS
     }
 
-    private fun safeSkillDir(id: String): String {
+    internal fun safeSkillDir(id: String): String {
         val cleaned = buildString {
             for (ch in id) append(if (ch.isLetterOrDigit() || ch == '.' || ch == '_' || ch == '-') ch else '_')
         }.take(80)
@@ -360,7 +387,8 @@ object PcSync {
     }
 
     /** Resolves [relative] under [root], refusing empty names, `..` and anything outside [root]. */
-    private fun safeTarget(root: File, relative: String): File? {
+    internal fun safeTarget(root: File, relative: String): File? {
+        if (relative.isBlank()) return null
         val parts = relative.trim('/').split('/').filter { it.isNotEmpty() && it != "." }
         if (parts.isEmpty() || parts.any { it == ".." }) return null
         val target = File(root, parts.joinToString(File.separator))
@@ -407,12 +435,6 @@ object PcSync {
         }
         visit("", 0).distinct().take(maxFiles)
     }
-
-    private fun JsonObject.string(key: String): String? =
-        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-    private fun JsonObject.bool(key: String): Boolean =
-        (this[key] as? JsonPrimitive)?.booleanOrNull == true
 
     private class ApiClient(private val server: OpenCodeServer) {
         fun getJson(path: String, query: List<Pair<String, String>> = emptyList()): JsonElement =

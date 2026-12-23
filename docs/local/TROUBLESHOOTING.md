@@ -72,11 +72,14 @@ calls `POST /api/location/reload`. Local server log lives at
 
 ## Local `opencode-server.so` fails to start: ENOENT/EACCES or missing binary
 
-- Binary lives in `android/app/src/main/jniLibs/arm64-v8a/libopencode_server.so` (gitignored).
-  Fresh clone: run `scripts/fetch-native.sh`; publish Release APK instead of committing binaries.
+- Binary lives in `android/app/src/main/jniLibs/arm64-v8a/libopencode_server.so` (gitignored;
+  `.17` ~59 KB zstd loader stub) with sibling `libopencode_server_payload.so` (compressed server,
+  46,504,634 bytes). Fresh clone: run `scripts/fetch-native.sh` (needs host `zstd`); publish
+  Release APK instead of committing binaries.
 - Must be packaged as `lib*.so` in `jniLibs` with `useLegacyPackaging = true` and
   `extractNativeLibs="true"` so it is extracted to `nativeLibraryDir` and executable. Android 10+
-  refuses executing files from app data dirs.
+  refuses executing files from app data dirs. Keep loader/payload names in `keepDebugSymbols` so
+  AGP doesn't strip them.
 - `librg.so` needed for `grep`/`glob`; since `.16` it is self-built ripgrep 16.0.0 **without PCRE2**
   (`NEEDED` only `libdl`/`libc`), so legacy `libpcre2-8.so` is no longer needed or shipped. Env
   `OPENCODE_RIPGREP_PATH` points to `librg.so` and `LD_LIBRARY_PATH` to nativeLibraryDir.
@@ -84,16 +87,45 @@ calls `POST /api/location/reload`. Local server log lives at
   and `libul_libcurl.so` (libcurl 8.24.0) on `LD_LIBRARY_PATH`; CLI tools are self-built. Verify
   with `scripts/fetch-native.sh` if any `libcli_*`/`libul_*` is missing.
 
-## Self-built userland issues (`.16`)
+## Self-built userland & zstd loader issues (`.16`/`.17`)
 
+- **`bad payload magic` / `bad container magic` / missing payload container:** the server loader
+  expects `libopencode_server_payload.so` (`OCZSTD1` footer) next to `libopencode_server.so`, and
+  CLI loader expects `libcli_payloads.so` (`OCZCLI1` footer) next to `libcli_loader.so`. If AGP
+  stripped/renamed or dropped them, check `keepDebugSymbols` in `android/app/build.gradle.kts`
+  includes `**/libopencode_server.so`, `**/libopencode_server_payload.so`, `**/libcli_loader.so`,
+  `**/libcli_payloads.so`; clean build and rerun `scripts/build-zstd-loaders.sh` (then
+  `scripts/fetch-native.sh` if raw payloads are missing). Do not mix old raw `libcli_*.so` static
+  files with the `.17` map: `build-zstd-loaders.sh` rewrites `assets/toolchains/userland-map.txt`
+  static BIN entries to `libcli_loader.so` and deletes the raw static libs.
+- **`zstd decompress failed: … (expected …)`:** container corrupted or built against a mismatched
+  footer/raw size (interrupted copy/build, wrong compressed file). Rebuild with
+  `scripts/fetch-native.sh` (host `zstd` must be installed; `build-zstd-loaders.sh` needs cached
+  zstd 1.6.0 source from `build-selfbuilt-userland.sh`).
+- **`no such payload in container` / `bad index bounds`:** command alias missing from
+  `libcli_payloads.so`, stale `userland-map.txt`, or truncated container. Re-run
+  `scripts/build-zstd-loaders.sh`; if debugging, `OC_PAYLOAD=<name>` overrides the requested
+  command and `OC_PAYLOAD_CONTAINER=<path>` selects another container.
+- **`dlopen memfd failed` / `loaded image base not found` / `server main not found`:** server
+  loader could not load/parse the decompressed OpenCode payload (corrupt payload, wrong
+  architecture, or `android_dlopen_ext` failure). Rebuild the server via
+  `scripts/fetch-native.sh`; check `adb logcat` and `<filesDir>/local-opencode/logs/server.log`.
+  The loader never calls `execve`; if you see an `execve` Permission denied, an old `.15/.16`
+  approach or direct `tcc -o` output is being used — `.17` uses in-process loading/mapping.
+- **Host build prerequisite:** `scripts/fetch-native.sh` has three steps (`build-opencode-android.sh`
+  → `build-selfbuilt-userland.sh` → `build-zstd-loaders.sh`). Host `zstd` is required for
+  `zstd -22 --ultra` in step 3; also Zig 0.17.x, NDK r28c, Rust stable with
+  `aarch64-linux-android`, clang, cmake, make, perl, patch, curl, git.
 - **`grep`/`sed` say `memory exhausted` on a regexp:** fixed in `.16` builds by patching gnulib
   `xmalloc.c` in static musl tools so zero-sized `reallocarray` calls request one byte (musl
   returns `NULL` for `reallocarray(NULL, 0, size)`, unlike glibc). Run `scripts/fetch-native.sh`
-  to rebuild; if using an old `.16` APK from before the fix, rebuild/reinstall it.
-- **Android 17 W^X / SELinux blocks executing app-storage binaries:** `tcc -run` and
-  `android_c_run` work in memory; `tcc -c` and shared objects work; linked executables (`tcc -o`)
-  and memfd binaries fail with `Permission denied` / `Errno 13`. The zstd loader remains blocked
-  and is not shipped. Don't try `chmod +x` or app-storage paths.
+  to rebuild; if using an older APK, rebuild/reinstall it.
+- **Android 17 W^X / SELinux blocks executing app-storage binaries:** `tcc -run`, `android_c_run`
+  and the `.17` zstd loaders work in memory; `tcc -c` and shared objects work; linked executables
+  (`tcc -o`) and direct `memfd`/app-storage `execve` fail with `Permission denied` / `Errno 13`.
+  In `.15/.16` the zstd loader was blocked because it tried `execve`; `.17` fixes this with
+  in-process `android_dlopen_ext` (server) and anonymous mapping + musl `_start` (static CLI).
+  Don't try `chmod +x` or app-storage exec paths.
 - **TCC runtime stale after update:** `.16` changed TCC to self-built bionic dynamic + new runtime
   zip; `TccRuntime.MARKER = .ready-v2` forces re-extraction over the old `filesDir/toolchains/tcc`
   runtime. If `tcc` fails with missing headers/CRT/`libtcc1.a`, clear the app's extracted toolchain
@@ -105,20 +137,77 @@ calls `POST /api/location/reload`. Local server log lives at
 - **Musl static network tools fail DNS:** statically linked musl `curl`/`wget`/`git` cannot resolve
   Android DNS (no `/etc/resolv.conf` / netd resolver path). Therefore network tools/libs are built
   with NDK r28c **bionic dynamic**, while local-only CLI tools stay static musl PIE via Zig.
-- **Self-build prerequisites:** Zig 0.17.x, NDK r28c, Rust stable with `aarch64-linux-android`,
-  clang, cmake, make, perl, patch, curl, git. Run `scripts/fetch-native.sh` (calls
-  `scripts/build-opencode-android.sh` + `scripts/build-selfbuilt-userland.sh`). Patches live in
-  `scripts/patches/{gzip-head,wget-openssl4,wget-tmpdir,git-build-shell}.patch`; template manifest
-  `scripts/userland-map.txt`. Legacy `fetch-userland.py`/`build-userland.py` are gone.
-- **Release status:** `.16` is published as `v0.9.11-local.16` (latest published release). Do not
-  publish future releases without an explicit user request.
+- **Release status:** `.17` is published as `v0.9.11-local.17` (latest published release; previous
+  `v0.9.11-local.16`). Do not publish future releases without an explicit user request. Full
+  verification log: [VERIFICATION.md](VERIFICATION.md).
+
+## Confirmation dialog not showing / times out / Deny behavior
+
+- Dangerous `android_*` tools (`clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`,
+  `open_settings`, `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`, `sms_send`,
+  `ui_tap`, `ui_swipe`, `ui_type`) block the MCP worker while `ToolConfirmationActivity` shows
+  «Разрешить android_<name>?» / Allow once / Deny. If the dialog cannot be shown (background launch
+  restriction, locked screen, activity launch failure), the call fails with
+  `Could not show confirmation dialog for android_<name>: …` or waits until
+  `Confirmation timed out for android_<name> (no response from user)` after 90 s.
+- **Deny returns** `User denied confirmation for android_<name>` as a tool error and does not run
+  the handler. Verified on phone: `Разрешить android_vibrate?` → Deny →
+  `User denied confirmation for android_vibrate`. Allow once runs the tool; there is no persistent
+  allow. Test with a harmless tool like `android_vibrate`.
+- Tool descriptions in MCP `tools/list` append `" Requires the user to confirm in the app before
+  it runs."`; if a model never calls the tool, check `tools/list` includes that suffix and
+  `ToolConfirmation.DANGEROUS_TOOLS` contains the exact MCP name (without `android_`).
+- Do not bypass the gate for tests or "convenience"; add new side-effecting tools to
+  `ToolConfirmation.DANGEROUS_TOOLS` and verify both Allow and Deny.
+
+## Release signing fails / `adb install -r` signature mismatch
+
+- Release signing requires `keystore/release.properties`, `keystore/release.p12` and
+  `keystore/rotation.lin` (all gitignored). `app/build.gradle.kts` configures the release
+  `signingConfig` only when `release.properties` exists; otherwise Gradle produces an **unsigned**
+  release APK (no debug fallback). Run `scripts/sign-release.sh` after `assembleRelease`; it signs
+  in place with v3 only (`--v1-signing-enabled false --v2-signing-enabled false
+  --v3-signing-enabled true --lineage … --rotation-min-sdk-version 33`) and verifies with
+  `apksigner verify --print-certs`. Release cert SHA-256 is
+  `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`; lineage chains from the
+  previous debug cert `523216b34119a43b5f6bb2d85889d26158f65a35ed4a86ec80ab05aa82d5e45e`.
+- **Back up `keystore/`** (keystore, passwords, lineage, legacy debug keystore). Losing the release
+  key/passwords prevents in-place updates of installed `.17+` builds (Android rejects signature
+  changes; reinstall would lose app data). Never publish a debug-signed build.
+- `adb install -r` failed with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` / signature mismatch: the new
+  APK is signed with a different key or missing the rotation lineage. Check
+  `apksigner verify --print-certs` and that `--lineage rotation.lin` was applied; `.16`→`.17`
+  (debug → release + lineage) worked with data preserved. Never "fix" it by uninstalling.
+
+## CI / check gate failures
+
+- `.github/workflows/ci.yml` (rewritten in `.17`): triggers on `main` push/PR + dispatch,
+  `ubuntu-24.04`, JDK 21 (`setup-java` temurin), Android SDK `platforms;android-37.1` +
+  `build-tools;37.0.0` + NDK `28.2.13676358`, host deps incl. `zstd`/cmake/clang/perl/patch/curl/
+  git/file, Zig `0.17.1`, Rust stable with `aarch64-linux-android`, cache for
+  `~/.cache/opencode-local-selfbuild`, `JOBS=4 scripts/fetch-native.sh`, then
+  `android/scripts/check.sh`. Upstream relay/dev-latest/release jobs were removed.
+- Native payload step fails on CI: usually missing host dependency (`zstd` is new in `.17`), wrong
+  NDK path/version, Zig not 0.17.1, or Rust target not installed. Local `fetch-native.sh` requires
+  the same tools (see [BUILD_TEST.md](BUILD_TEST.md)).
+- `check.sh` runs `python3 scripts/translations.py ru` first (fork UI is maintained in English +
+  Russian; other locales fall back to English), then
+  `./gradlew assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`.
+  The 24 `PcSyncTests` cover path traversal/symlink escape/denied paths/skill dir and all
+  credential merge branches. Legacy upstream onboarding/live-activity app tests (18) are excluded
+  because they assume a remote-only Home — do not treat their absence/failure in the gate as a fork
+  regression until updated. `check.sh` passed locally (`BUILD SUCCESSFUL`). Lint fixes in `.17`
+  were camera/telephony `<uses-feature required=false>` and `@SuppressLint("MissingPermission")`
+  on location (runtime permission checks preserved).
 
 ## `adb install -r` loses data / asks uninstall
 
 Cause: different package id or signing key. Keep `applicationId = ai.opencode.mobilecode.local`
-(without `.debug`) and `signingConfig = signingConfigs.getByName("debug")` from the same
-`~/.android/debug.keystore`. Never uninstall/clear to "fix" install mismatch; if signature differs,
-stop and investigate.
+(without `.debug`) and sign releases with the same release key + lineage (`scripts/sign-release.sh`,
+`keystore/release.p12`). `.1`–`.16` used the debug keystore; `.17` introduced the release key with a
+v3 proof-of-rotation lineage so `.16`→`.17` updated in place. Future builds must use the same
+release key. Never uninstall/clear to "fix" install mismatch; if signature differs, stop and
+investigate.
 
 ## `gh repo create ... --push` failed with `index-pack failed` / missing object
 
@@ -128,10 +217,11 @@ Remember to keep `origin` untouched and push with `git push github main`.
 
 ## npm/npx/node missing on phone
 
-Only `libopencode_server.so` (Bun runtime), bundled self-built CLI userland/libs (`libcli_*.so` /
-`libul_*.so` / `libqjs_cli.so` / `libtcc_cli.so` in `nativeLibraryDir`, symlinked into
-`local-opencode/bin`) and Android system `sh`/toybox are executable. PC config synced from real
-machine may reference PC plugins/MCP stdio commands with absolute paths
+Only `libopencode_server.so` (zstd loader stub + compressed server payload, Bun runtime), bundled
+self-built CLI userland/libs (`libcli_loader.so` + `libcli_payloads.so`, bionic `libcli_*.so` /
+`libul_*.so`, `libqjs_cli.so`, `libtcc_cli.so` in `nativeLibraryDir` with static commands
+symlinked into `local-opencode/bin`) and Android system `sh`/toybox are executable. PC config
+synced from real machine may reference PC plugins/MCP stdio commands with absolute paths
 or `npx`/`bun x`; they may fail to load on the phone server after `location/reload` (harmless for
 chat/tools that don't depend on them). A real tool extension for phone APIs should use a Kotlin
 HTTP/MCP bridge inside the APK, not external Node packages.

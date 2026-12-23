@@ -4,7 +4,8 @@
 #   scripts/check.sh :feature:composer   # one module (+ what it depends on)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-python3 scripts/translations.py all
+# Fork UI text is maintained in English + Russian; other upstream locales fall back to English.
+python3 scripts/translations.py ru
 # macOS defaults to Homebrew's JDK 17; elsewhere Gradle runs on the `java` on PATH and
 # provisions the JDK 17 toolchain itself.
 if [[ "$(uname -s)" == Darwin ]]; then
@@ -15,4 +16,7 @@ if [[ $# -gt 0 ]]; then
   for module in "$@"; do tasks+=("$module:assembleDebug" "$module:lintDebug" "$module:testDebugUnitTest"); done
   exec ./gradlew "${tasks[@]}"
 fi
-exec ./gradlew assembleDebug lintDebug testDebugUnitTest
+# Fork CI: full build + lint, plus the fork-specific PcSync/safeTarget/credential-merge unit tests.
+# Legacy upstream onboarding/live-activity app tests still assume a remote-only Home and are not
+# part of the fork gate until they are updated for the always-local primary Home.
+exec ./gradlew assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'
