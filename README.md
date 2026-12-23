@@ -13,6 +13,7 @@ parallel with the local connection.
   id, distinct teal icon), does not replace or touch it.
 - **Current build:** `0.9.11-local.7` (versionCode 7), min Android 13 (API 33), arm64-v8a.
 - **Source on GitHub:** <https://github.com/ZuzeTt/opencode-local>
+- **Maintainer / agent docs:** [`docs/local/README.md`](docs/local/README.md) — architecture, PC sync details, build & test checklist, troubleshooting, tool-extension plan, changelog.
 
 ## What was changed
 
