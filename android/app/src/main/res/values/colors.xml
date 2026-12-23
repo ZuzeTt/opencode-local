@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Local fork: deep teal fill so the on-device build is distinct from the official app. -->
+    <color name="ic_launcher_background">#0B3B36</color>
+    <color name="launch_background">#FFFFFF</color>
+</resources>
