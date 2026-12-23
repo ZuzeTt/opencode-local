@@ -11,6 +11,8 @@
     <string name="local_server_starting_message">Setting up the on-device workspace…</string>
     <string name="local_server_connecting_message">Loading your sessions…</string>
     <string name="local_server_failed_title">Couldn’t start OpenCode on this phone</string>
+    <string name="android_accessibility_service_description">Lets OpenCode Local inspect the screen and perform taps, swipes and text input for the android_ui_* tools.</string>
+    <string name="android_notification_listener_label">OpenCode Local notifications</string>
 
     <!-- App alerts -->
     <string name="app_alert_share_failed_title">Couldn’t Add Shared Items</string>

@@ -12,7 +12,7 @@ Verbindung.
 - **Paket:** `ai.opencode.mobilecode.local` (Debug-Build: `ai.opencode.mobilecode.local.debug`)
 - **Bezeichnung:** `OpenCode Local` — wird **neben** der offiziellen OpenCode-App installiert
   (eigene Paket-ID, eigenes petrolfarbenes Icon) und ersetzt oder verändert diese nicht.
-- **Aktueller Build:** `0.9.11-local.7` (versionCode 7), mindestens Android 13 (API 33), arm64-v8a.
+- **Aktueller Build:** `0.9.11-local.9` (versionCode 9), mindestens Android 13 (API 33), arm64-v8a.
 - **Quelle auf GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Was geändert wurde
@@ -115,6 +115,16 @@ funktioniert ebenfalls).
 - Wenn der PC aus/unerreichbar ist, funktionieren der lokale Server und der Chat weiter; die Quelle
   zeigt lediglich einen Synchronisierungsfehler.
 
+## Android-Werkzeuge für den Agenten (`.9`)
+
+Die App enthält eine lokale MCP-Brücke (`AndroidMcpServer` + `AndroidTools`), die dem Modell `android_*`-Werkzeuge bereitstellt:
+
+- ohne besondere Berechtigungen: `android_device_info`, `android_clipboard_get/set`, `android_apps_list`, `android_open_url`, `android_launch_app`, `android_share_text`, `android_open_settings`, `android_media_control`, `android_vibrate`, `android_tts_speak/stop`, `android_permissions_status`;
+- mit Laufzeitberechtigungen: `android_notify`, `android_torch`, `android_contacts_search`, `android_sms_list/send`, `android_calendar_events`, `android_location`;
+- über Systemdienste: `android_notifications_list` (Benachrichtigungszugriff) und `android_ui_dump/tap/swipe/type` (Bedienungshilfen → OpenCode Local).
+
+Die Brücke lauscht nur auf `127.0.0.1` mit einem Token und wird dem lokalen Server über `OPENCODE_CONFIG_CONTENT` injiziert; die PC-Konfigurationssynchronisierung entfernt sie daher nicht. KDE Connect ist nicht enthalten. Details: [`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md).
+
 ## Build
 
 Voraussetzungen: Android SDK Platform 37/build-tools 37 (Pfad in `android/local.properties`),
@@ -125,21 +135,21 @@ JDK 21 (das `build-logic` dieses Forks verwendet `jvmToolchain(21)`; Upstream-CI
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.7 OC_VERSION_CODE=7 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.9 OC_VERSION_CODE=9 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.7-arm64.apk` (Kopie der Release-APK; Build-Ausgaben in
+- `OpenCode-Local-0.9.11-local.9-arm64.apk` (Kopie der Release-APK; Build-Ausgaben in
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `486d395324cbeee5115fdab2658ff940bf407db137f5b743f783bd0cd2bbfed3`)
+  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`)
 - Debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Installieren/Aktualisieren **an Ort und Stelle** (gleiches Paket + Signaturschlüssel; alle App-Daten
 und Sitzungen bleiben erhalten):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.7-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
 ```
 
 ## Durchgeführte Verifikation auf dem angeschlossenen Realme GT Neo 6 (Android 17)

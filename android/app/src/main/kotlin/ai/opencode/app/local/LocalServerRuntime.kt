@@ -74,6 +74,9 @@ object LocalServerRuntime {
         val logs = File(base, "logs").apply { mkdirs() }
         val logFile = File(logs, "server.log")
         val password = password(app)
+        // Start the in-app Android MCP tool bridge first; its loopback URL + Bearer token are
+        // injected into the local OpenCode server via OPENCODE_CONFIG_CONTENT below.
+        AndroidMcpServer.ensureStarted(app)
 
         fun handleFor(port: Int) = LocalServerHandle(
             url = "http://127.0.0.1:$port",
@@ -91,8 +94,21 @@ object LocalServerRuntime {
 
         val preferred = handleFor(PREFERRED_PORT)
         if (isHealthy(preferred)) {
-            running = preferred
-            return preferred
+            // A server left over from a previous app process still has the old environment
+            // (e.g. no android MCP config after an update). Restart it so it picks up the current
+            // OPENCODE_CONFIG_CONTENT/token/port and fresh native state.
+            val pid = serverPid(preferred)
+            if (pid != null && pid != android.os.Process.myPid()) {
+                runCatching { android.os.Process.killProcess(pid) }
+                val waitUntil = SystemClock.elapsedRealtime() + 1500
+                while (SystemClock.elapsedRealtime() < waitUntil && !portAvailable(PREFERRED_PORT)) {
+                    try {
+                        Thread.sleep(50)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                }
+            }
         }
 
         // 2. Start the packaged binary on the preferred port when it is free, else on any free
@@ -138,6 +154,7 @@ object LocalServerRuntime {
             put("XDG_CACHE_HOME", File(home, ".cache").path)
             put("TMPDIR", tmp.path)
             put("OPENCODE_PASSWORD", password)
+            put("OPENCODE_CONFIG_CONTENT", AndroidMcpServer.configContent())
             // Bundle Termux's Android ripgrep and its pcre2 as native libs: the server's own
             // extracted ripgrep is a glibc binary Android cannot execute.
             put("OPENCODE_RIPGREP_PATH", File(binaryDir, "librg.so").path)
@@ -191,6 +208,25 @@ object LocalServerRuntime {
             body.contains("\"version\"") && body.contains("\"pid\"")
         } catch (_: Exception) {
             false
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun serverPid(handle: LocalServerHandle): Int? {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL("${handle.url}/api/info").openConnection() as HttpURLConnection).apply {
+                connectTimeout = HEALTH_TIMEOUT_MS
+                readTimeout = HEALTH_TIMEOUT_MS
+                requestMethod = "GET"
+                setRequestProperty("Authorization", basicAuthorization(handle.username, handle.password))
+            }
+            if (connection.responseCode != 200) return null
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            Regex("\"pid\"\\s*:\\s*(\\d+)").find(body)?.groupValues?.get(1)?.toIntOrNull()
+        } catch (_: Exception) {
+            null
         } finally {
             connection?.disconnect()
         }

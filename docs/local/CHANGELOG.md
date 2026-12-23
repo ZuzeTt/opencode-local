@@ -1,5 +1,27 @@
 # Changelog — local fork
 
+## `0.9.11-local.9` (current, versionCode 9)
+
+- Added native Android agent tools via an in-app Kotlin MCP server (`AndroidMcpServer` +
+  `AndroidTools`):
+  - loopback `127.0.0.1:4097` (or next free), random per-install Bearer token, MCP legacy
+    Streamable HTTP (`POST /mcp`: initialize / tools/list / tools/call); injected into the local
+    OpenCode server with `OPENCODE_CONFIG_CONTENT` so PC sync config overwrites never remove it;
+  - old orphan local server from a previous process is restarted on cold start so it picks up the
+    new env/MCP config;
+  - 25 tools (`android_*`): device_info, clipboard_get/set, notifications_list, notify, apps_list,
+    open_url, launch_app, share_text, open_settings, media_control, vibrate, tts_speak/stop, torch,
+    contacts_search, sms_list/send, calendar_events, location, permissions_status,
+    ui_dump/tap/swipe/type;
+  - NotificationListenerService + AccessibilityService added (user enables in system settings);
+    new manifest permissions (`MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SMS`,
+    `SEND_SMS`, `READ_CALENDAR`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`), `<queries>` for
+    launcher apps and TTS.
+- Tested on phone `.9` via `adb install -r` (data preserved): model called `android_device_info`
+  (device RMX3852/realme, Android 17, battery 89%) and `android_permissions_status` successfully.
+  Build `.8` was cancelled mid-build (tool names were prefixed twice; fixed to unprefixed MCP names
+  so model sees `android_<tool>`).
+
 Versions are stamped with `OC_VERSION_NAME=0.9.11-local.N OC_VERSION_CODE=N`; Android package
 `ai.opencode.mobilecode.local` (debug: `.local.debug`), signed with local debug keystore so
 `adb install -r` preserves data. Upstream base: `anomalyco/opencode-mobile` `dev` (2026‑12‑23),

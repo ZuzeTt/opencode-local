@@ -11,7 +11,7 @@ las conexiones de API y las skills del PC**, en paralelo con la conexión local.
 - **Paquete:** `ai.opencode.mobilecode.local` (compilación de depuración: `ai.opencode.mobilecode.local.debug`)
 - **Etiqueta:** `OpenCode Local` — se instala **junto a** la app oficial de OpenCode (id de paquete
   distinto, icono verde azulado distinto), no la reemplaza ni la modifica.
-- **Compilación actual:** `0.9.11-local.7` (versionCode 7), mínimo Android 13 (API 33), arm64-v8a.
+- **Compilación actual:** `0.9.11-local.9` (versionCode 9), mínimo Android 13 (API 33), arm64-v8a.
 - **Código fuente en GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Qué se cambió
@@ -108,6 +108,16 @@ servidor).
 - Si el PC está apagado/inaccesible, el servidor local y el chat siguen funcionando; la fuente solo muestra un
   error de sincronización.
 
+## Herramientas Android para el agente (`.9`)
+
+La app incluye un puente MCP local (`AndroidMcpServer` + `AndroidTools`) que expone al modelo herramientas `android_*`:
+
+- sin permisos especiales: `android_device_info`, `android_clipboard_get/set`, `android_apps_list`, `android_open_url`, `android_launch_app`, `android_share_text`, `android_open_settings`, `android_media_control`, `android_vibrate`, `android_tts_speak/stop`, `android_permissions_status`;
+- con permisos de ejecución: `android_notify`, `android_torch`, `android_contacts_search`, `android_sms_list/send`, `android_calendar_events`, `android_location`;
+- mediante servicios del sistema: `android_notifications_list` (acceso a notificaciones) y `android_ui_dump/tap/swipe/type` (Accesibilidad → OpenCode Local).
+
+El puente escucha solo en `127.0.0.1` con un token y se inyecta en el servidor local mediante `OPENCODE_CONFIG_CONTENT`, por lo que la sincronización de configuración del PC no lo elimina. KDE Connect no está incluido. Detalles: [`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md).
+
 ## Compilación
 
 Requisitos previos: Android SDK platform 37/build-tools 37 (ruta en `android/local.properties`),
@@ -118,20 +128,20 @@ JDK 21 (el `build-logic` de este fork usa `jvmToolchain(21)`; la CI de upstream 
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.7 OC_VERSION_CODE=7 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.9 OC_VERSION_CODE=9 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.7-arm64.apk` (copia del APK de release; salidas de compilación en
+- `OpenCode-Local-0.9.11-local.9-arm64.apk` (copia del APK de release; salidas de compilación en
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `486d395324cbeee5115fdab2658ff940bf407db137f5b743f783bd0cd2bbfed3`)
+  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`)
 - depuración: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Instalar/actualizar **en el mismo lugar** (mismo paquete + clave de firma; conserva todos los datos y sesiones de la app):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.7-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
 ```
 
 ## Verificación hecha en el Realme GT Neo 6 conectado (Android 17)

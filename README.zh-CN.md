@@ -10,7 +10,7 @@ API 连接和技能**，与本地连接并行进行。
 - **包名：** `ai.opencode.mobilecode.local`（调试构建：`ai.opencode.mobilecode.local.debug`）
 - **名称：** `OpenCode Local` — 会与官方 OpenCode 应用**同时安装**（包名不同、
   图标为独有的青色），不会替换或影响官方应用。
-- **当前构建：** `0.9.11-local.7`（versionCode 7），最低 Android 13（API 33），arm64-v8a。
+- **当前构建：** `0.9.11-local.9`（versionCode 9），最低 Android 13（API 33），arm64-v8a。
 - **GitHub 源码：** <https://github.com/ZuzeTt/opencode-local>
 
 ## 改动内容
@@ -99,6 +99,16 @@ API 连接和技能**，与本地连接并行进行。
 - 仅记录计数；密钥值从不会进入日志。同步是 PC → 手机的单向传输。
 - 如果 PC 关机/无法访问，本地服务器和聊天仍可正常工作；该来源只会显示同步错误。
 
+## 给代理的 Android 工具（`.9`）
+
+应用内置本地 MCP 桥（`AndroidMcpServer` + `AndroidTools`），向模型提供 `android_*` 工具：
+
+- 无需特殊权限：`android_device_info`、`android_clipboard_get/set`、`android_apps_list`、`android_open_url`、`android_launch_app`、`android_share_text`、`android_open_settings`、`android_media_control`、`android_vibrate`、`android_tts_speak/stop`、`android_permissions_status`；
+- 需运行时权限：`android_notify`、`android_torch`、`android_contacts_search`、`android_sms_list/send`、`android_calendar_events`、`android_location`；
+- 需系统服务：`android_notifications_list`（通知使用权）和 `android_ui_dump/tap/swipe/type`（无障碍 → OpenCode Local）。
+
+该桥仅监听 `127.0.0.1` 并使用随机令牌，通过 `OPENCODE_CONFIG_CONTENT` 注入本地服务器，因此 PC 配置同步不会删除它。不包含 KDE Connect。详见 [`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md)。
+
 ## 构建
 
 前提条件：Android SDK platform 37/build-tools 37（路径位于 `android/local.properties`）、
@@ -109,20 +119,20 @@ JDK 21（本分支的 `build-logic` 使用 `jvmToolchain(21)`；上游 CI 使用
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.7 OC_VERSION_CODE=7 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.9 OC_VERSION_CODE=9 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK：
 
-- `OpenCode-Local-0.9.11-local.7-arm64.apk`（release APK 的副本；构建输出位于
+- `OpenCode-Local-0.9.11-local.9-arm64.apk`（release APK 的副本；构建输出位于
   `android/app/build/outputs/apk/release/app-release.apk`；SHA-256
-  `486d395324cbeee5115fdab2658ff940bf407db137f5b743f783bd0cd2bbfed3`）
+  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`）
 - debug：`android/app/build/outputs/apk/debug/app-debug.apk`
 
 **原地**安装/更新（相同包名 + 签名密钥；保留所有应用数据和会话）：
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.7-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
 ```
 
 ## 在已连接的 Realme GT Neo 6（Android 17）上完成的验证

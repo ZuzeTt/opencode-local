@@ -7,15 +7,15 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 ## Where everything is
 
 - Local repo: `/home/akula/Projects/opencode-mobile-local`
-- GitHub: <https://github.com/ZuzeTt/opencode-local> (public, branch `main`, remote `github`, latest
-  docs commit `ac18cba`; `origin` is upstream anomalyco/opencode-mobile — do not push there)
-- Latest release: <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.7>
-  with asset `OpenCode-Local-0.9.11-local.7-arm64.apk` (SHA-256
-  `486d395324cbeee5115fdab2658ff940bf407db137f5b743f783bd0cd2bbfed3`)
-- Local APK copy: `/home/akula/Projects/opencode-mobile-local/OpenCode-Local-0.9.11-local.7-arm64.apk`
+- GitHub: <https://github.com/ZuzeTt/opencode-local> (public, branch `main`, remote `github`; `origin`
+  is upstream anomalyco/opencode-mobile — do not push there)
+- Latest release: <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.9>
+  with asset `OpenCode-Local-0.9.11-local.9-arm64.apk` (SHA-256
+  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`)
+- Local APK copy: `/home/akula/Projects/opencode-mobile-local/OpenCode-Local-0.9.11-local.9-arm64.apk`
 - Test phone: Realme GT Neo 6 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi (last seen
   `192.168.1.215:41389`; always re-check `adb devices -l`).
-- Installed on phone: fork `ai.opencode.mobilecode.local` version `0.9.11-local.7` (targetSdk 37,
+- Installed on phone: fork `ai.opencode.mobilecode.local` version `0.9.11-local.9` (targetSdk 37,
   non-debuggable) **alongside** untouched official `ai.opencode.mobilecode` 0.9.15.
 
 ## Done / verified
@@ -64,12 +64,25 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 7. New UI strings → add English + Russian `values-ru`; update README translations current
    build/SHA, `docs/local/CHANGELOG.md`, and docs when behavior changes.
 
+## Latest feature: Android tools (`.9`)
+
+- In-app Kotlin MCP bridge (`AndroidMcpServer` + `AndroidTools`) exposes 25 `android_*` tools to
+  the local agent, injected via `OPENCODE_CONFIG_CONTENT` (survives PC config sync):
+  device_info, clipboard_get/set, notifications_list, notify, apps_list, open_url, launch_app,
+  share_text, open_settings, media_control, vibrate, tts_speak/stop, torch, contacts_search,
+  sms_list/send, calendar_events, location, permissions_status, ui_dump/tap/swipe/type.
+- Verified on phone: free model called `android_device_info` and `android_permissions_status`.
+  Runtime permissions (contacts/SMS/calendar/location) + Notification access + Accessibility service
+  are not granted/enabled yet; tools return instructions or `android_open_settings` can open the
+  relevant settings screen. KDE Connect excluded by user request.
+- Details & extension recipe: `TOOLS_EXTENSIONS.md`.
+
 ## Likely next work
 
-- Implement Android tool bridge for the agent (not yet started): Kotlin loopback MCP/HTTP server in
-  the app + config entry for local OpenCode; candidate tools & constraints in
-  `TOOLS_EXTENSIONS.md` (clipboard, notifications, open URL/app, device info, files, screenshots/UI
-  automation with permissions). Decide scope with the user first.
-- Optional smaller items: per-total progress bar in `AppSyncSheet`; docs translations into README
-  languages (docs are English only); clean up older session history on test phone only if user asks
-  (current phone has test session "Acknowledging update instructions" and active user sessions).
+- Test/confirm permission-gated tools with the user (camera torch, notifications list, accessibility
+  UI control, contacts/SMS/calendar/location) and optionally add an in-app permission setup screen.
+- Future tools not yet implemented: screen capture/MediaProjection, camera photo/audio recording,
+  shared-storage file manager via SAF/MediaStore, KDE excluded.
+- Optional smaller items: progress bar in `AppSyncSheet`; docs translations; update README
+  translations when new features/sections are added (currently README translation latest build/hash
+  needs sync with `.9`).

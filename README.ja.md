@@ -10,7 +10,7 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 - **パッケージ:** `ai.opencode.mobilecode.local` (デバッグビルド: `ai.opencode.mobilecode.local.debug`)
 - **ラベル:** `OpenCode Local` — 公式の OpenCode アプリと**並んで**インストールされ (別のパッケージ ID、別のティール色アイコン)、
   公式アプリを置き換えたり変更したりしません。
-- **現在のビルド:** `0.9.11-local.7` (versionCode 7)、Android 13 (API 33) 以上、arm64-v8a。
+- **現在のビルド:** `0.9.11-local.9` (versionCode 9)、Android 13 (API 33) 以上、arm64-v8a。
 - **GitHub のソース:** <https://github.com/ZuzeTt/opencode-local>
 
 ## 変更点
@@ -109,6 +109,16 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 - PC がオフ/到達不能でもローカルサーバーとチャットは動作し続け、ソースには同期エラーが表示される
   だけです。
 
+## エージェント向け Android ツール（`.9`）
+
+アプリにローカル MCP ブリッジ（`AndroidMcpServer` + `AndroidTools`）を内蔵し、モデルに `android_*` ツールを提供します：
+
+- 特別な権限不要：`android_device_info`、`android_clipboard_get/set`、`android_apps_list`、`android_open_url`、`android_launch_app`、`android_share_text`、`android_open_settings`、`android_media_control`、`android_vibrate`、`android_tts_speak/stop`、`android_permissions_status`；
+- 実行時権限が必要：`android_notify`、`android_torch`、`android_contacts_search`、`android_sms_list/send`、`android_calendar_events`、`android_location`；
+- システムサービスが必要：`android_notifications_list`（通知アクセス）と `android_ui_dump/tap/swipe/type`（ユーザー補助 → OpenCode Local）。
+
+ブリッジは `127.0.0.1` のみでランダムトークン付きで待ち受け、`OPENCODE_CONFIG_CONTENT` でローカルサーバーに注入されるため、PC 設定同期でも削除されません。KDE Connect は未対応です。詳細：[`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md)。
+
 ## ビルド
 
 前提条件: Android SDK platform 37/build-tools 37 (`android/local.properties` にパス)、
@@ -119,20 +129,20 @@ JDK 21 (このフォークの `build-logic` は `jvmToolchain(21)` を使用; �
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.7 OC_VERSION_CODE=7 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.9 OC_VERSION_CODE=9 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK:
 
-- `OpenCode-Local-0.9.11-local.7-arm64.apk` (リリース APK のコピー; ビルド出力は
+- `OpenCode-Local-0.9.11-local.9-arm64.apk` (リリース APK のコピー; ビルド出力は
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `486d395324cbeee5115fdab2658ff940bf407db137f5b743f783bd0cd2bbfed3`)
+  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 **所定の位置に**インストール/更新します (同じパッケージ + 署名キー; すべてのアプリデータとセッションを保持):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.7-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
 ```
 
 ## 接続済み Realme GT Neo 6 (Android 17) で実施した検証

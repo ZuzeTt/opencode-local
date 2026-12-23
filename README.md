@@ -1,4 +1,4 @@
-# OpenCode Local — standalone OpenCode for Android + background PC sync
+# OpenCode Local — standalone OpenCode for Android + background PC sync + Android tools
 
 **English** | [Русский](README.ru.md) | [Español](README.es.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [中文](README.zh-CN.md) | [日本語](README.ja.md)
 
@@ -6,14 +6,16 @@ A fork of the official [OpenCode Mobile](https://github.com/anomalyco/opencode-m
 that runs the full OpenCode server **on the phone itself**, instead of using the phone as a remote
 for a computer. If a PC with OpenCode is paired too, the app keeps the local phone server as the
 primary backend and **pulls the PC's configs, API connections and skills in the background**, in
-parallel with the local connection.
+parallel with the local connection. It also exposes **Android phone tools** to the local agent
+through an in-app MCP bridge (device info, clipboard, notifications, media, apps, settings,
+contacts/SMS/calendar/location, accessibility UI control).
 
 - **Package:** `ai.opencode.mobilecode.local` (debug build: `ai.opencode.mobilecode.local.debug`)
 - **Label:** `OpenCode Local` — installs **alongside** the official OpenCode app (distinct package
   id, distinct teal icon), does not replace or touch it.
-- **Current build:** `0.9.11-local.7` (versionCode 7), min Android 13 (API 33), arm64-v8a.
+- **Current build:** `0.9.11-local.9` (versionCode 9), min Android 13 (API 33), arm64-v8a.
 - **Source on GitHub:** <https://github.com/ZuzeTt/opencode-local>
-- **Maintainer / agent docs:** [`docs/local/README.md`](docs/local/README.md) — architecture, PC sync details, build & test checklist, troubleshooting, tool-extension plan, changelog.
+- **Maintainer / agent docs:** [`docs/local/README.md`](docs/local/README.md) — architecture, PC sync details, build & test checklist, troubleshooting, Android tools, changelog.
 
 ## What was changed
 
@@ -30,8 +32,11 @@ parallel with the local connection.
 | `.../app/AppFeature.kt`, `AppFeaturePairing.kt`, `AppFeatureResonance.kt` | On `Action.Task` starts the local server and saved-PC syncs in parallel; pairing/add-server over the local Home is intercepted as a sync-source pairing instead of switching away from the phone; first-run computer onboarding stays hidden. |
 | `.../app/AppSyncSheet.kt`, `AppView.kt` | Sync-with-PC sheet: source list, status/counts, Sync now, Forget, Connect a PC; local boot/error screen. |
 | `feature/settings/SettingsView.kt`, `SettingsFeature.kt`; `feature/drawer/HomeFeature*.kt` | Settings → **Синхронизация с ПК** row routes to the sync sheet. |
+| `.../app/local/AndroidMcpServer.kt` | In-app loopback MCP server (legacy Streamable HTTP JSON-RPC on `127.0.0.1:4097`, Bearer token) exposing Android tools; injected into local OpenCode via `OPENCODE_CONFIG_CONTENT` (survives PC config sync). |
+| `.../app/local/AndroidTools.kt` | 25 `android_*` tools: device_info, clipboard get/set, notifications list/notify, apps_list, open_url, launch_app, share_text, open_settings, media_control, vibrate, tts speak/stop, torch, contacts search, SMS list/send, calendar events, location, permissions_status, UI dump/tap/swipe/type. |
+| `.../app/local/AndroidNotificationListener.kt`, `AndroidAccessibilityService.kt`, `res/xml/accessibility_service_config.xml` | Optional Notification access + Accessibility service backing notification list and UI automation tools. |
 | `.../app/MainActivity.kt` | Starts the foreground service on app start. |
-| `.../app/res/values*/strings.xml`, `colors.xml` | English + Russian sync/local-server strings, app name `OpenCode Local`, teal launcher background. |
+| `.../app/res/values*/strings.xml`, `colors.xml` | English + Russian sync/local-server/tool-service strings, app name `OpenCode Local`, teal launcher background. |
 
 Everything else (sessions UI, transcript, SSE streaming, models, connections, permissions, files,
 voice, etc.) is the upstream official Android app.
@@ -64,8 +69,21 @@ voice, etc.) is the upstream official Android app.
    - Typing `/connect` in the composer opens Connections directly.
    - Keys and sessions are stored only in the app's private data directory on the phone.
 
-4. Tools run inside the app's private workspace (`files/local-opencode/workspace`); the bundled
-   Android `rg` is used for grep/glob.
+4. Built-in agent tools run inside the app's private workspace (`files/local-opencode/workspace`);
+   the bundled Android `rg` is used for grep/glob. On top of them, the fork registers an **Android
+   MCP server** (`android`) that gives the model `android_*` phone tools:
+   - no special permission: `android_device_info`, `android_clipboard_get/set`, `android_apps_list`,
+     `android_open_url`, `android_launch_app`, `android_share_text`, `android_open_settings`,
+     `android_media_control`, `android_vibrate`, `android_tts_speak/stop`,
+     `android_permissions_status`;
+   - runtime-permission gated: `android_notify` (notifications), `android_torch` (camera),
+     `android_contacts_search` (contacts), `android_sms_list/send`, `android_calendar_events`,
+     `android_location`;
+   - service gated: `android_notifications_list` (Notification access), `android_ui_dump/tap/swipe/type`
+     (Accessibility service — enable Settings → Accessibility → OpenCode Local).
+   Missing permissions return a readable error with settings guidance; `android_open_settings` can
+   open the needed settings screen. KDE Connect tools are intentionally excluded. Details:
+   [`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md).
 
 ## Background sync from a PC
 
@@ -117,20 +135,20 @@ JDK 21 (this fork's `build-logic` uses `jvmToolchain(21)`; upstream CI uses 17).
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.7 OC_VERSION_CODE=7 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.9 OC_VERSION_CODE=9 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.7-arm64.apk` (copy of the release APK; build outputs in
+- `OpenCode-Local-0.9.11-local.9-arm64.apk` (copy of the release APK; build outputs in
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `486d395324cbeee5115fdab2658ff940bf407db137f5b743f783bd0cd2bbfed3`)
+  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Install/update **in place** (same package + signing key; preserves all app data and sessions):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.7-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
 ```
 
 ## Verification done on the connected Realme GT Neo 6 (Android 17)
@@ -159,7 +177,12 @@ adb install -r OpenCode-Local-0.9.11-local.7-arm64.apk
     sync completes in roughly 10–15 s over the tunnel with live progress (`Файлы конфигурации:
     49 из 57`, then `Навыки…`, `Подключения…`, `Применение настроек…`) and finishes with
     `Синхронизировано: файлов 57, навыков 10, подключений 6`.
-- The final build (`.7`, non-debuggable) is installed alongside the untouched official app
+- Android tools (`.9`): installed in place preserving data; in chat the free model invoked
+  `android_device_info` (reply: phone RMX3852/realme, Android 17, battery 89%) and
+  `android_permissions_status` (listed granted POST_NOTIFICATIONS/CAMERA, missing contacts/SMS/
+  calendar/location, listener/accessibility not yet enabled). Permission-gated tools return
+  guidance until the user grants/enables them.
+- The final build (`.9`, non-debuggable) is installed alongside the untouched official app
   (`ai.opencode.mobilecode`, 0.9.15); all app data and sessions were preserved across every
   in-place update.
 

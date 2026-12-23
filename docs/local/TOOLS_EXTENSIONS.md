@@ -1,76 +1,115 @@
-# Agent tools in OpenCode Local — current and how to add more
+# Android tools for the agent (implemented in `0.9.11-local.9`)
 
-## Already available inside the phone app
+## Architecture: in-app MCP bridge
 
-On-device OpenCode 2.6.7 server gives the agent:
+The fork ships an in-process **MCP (Model Context Protocol) server** written in Kotlin:
 
-- `bash` — runs Android `/system/bin/sh` (toybox commands: ls, cat, grep, sed, find, etc.) inside
-  the app sandbox / private workspace. Verified on phone (`echo local-ok > note.txt`, `cat`).
-- File tools (`read`, `write`, `edit`, `apply_patch`-style) on the private workspace.
-- `grep` / `glob` using bundled Android ripgrep (`librg.so` + `libpcre2-8.so`); verified.
-- Web search/fetch via OpenCode providers (configured by PC config/API keys or free defaults).
-- Skills (`.config/opencode/skills/...`), agents/commands, subagents, MCP client.
-- Terminal/shell tools are limited by Android sandbox: no root, no Termux, no `npx`/`python` by
-  default.
+- `local/AndroidMcpServer.kt` — tiny HTTP server bound to `127.0.0.1:4097` (or next free loopback
+  port), protected by a per-install random `Authorization: Bearer <token>` stored in
+  `shared_prefs/local_android_mcp.xml`. Speaks MCP legacy Streamable HTTP (JSON-RPC 2.0 over
+  `POST /mcp`: `initialize`, `notifications/initialized` → 202, `tools/list`, `tools/call`; `GET`
+  returns 405), verified against OpenCode's MCP client.
+- `local/AndroidTools.kt` — tool definitions (`definitions`) + handlers; `ToolOutcome(text, isError)`.
+- `local/AndroidNotificationListener.kt` — NotificationListenerService reference for active
+  notifications.
+- `local/AndroidAccessibilityService.kt` + `res/xml/accessibility_service_config.xml` — gesture /
+  window-tree access for `android_ui_*`.
+- `LocalServerRuntime.ensureStarted` starts `AndroidMcpServer` before spawning
+  `libopencode_server.so` and passes its config document through the environment variable
+  **`OPENCODE_CONFIG_CONTENT`** (OpenCode virtual config source). The injected entry is:
+  ```json
+  {"mcp":{"servers":{"android":{
+    "type":"remote","url":"http://127.0.0.1:4097/mcp",
+    "headers":{"Authorization":"Bearer <token>"},
+    "oauth":false,"protocol":"legacy","codemode":false,
+    "timeout":{"startup":15000,"catalog":15000,"execution":60000}
+  }}}}
+  ```
+  Because this is a config document merged above the user's files, PC sync overwriting
+  `~/.config/opencode/opencode.json` never removes the Android MCP server.
+- On a cold app process start, an old orphaned local server on 4096 is killed and respawned so it
+  picks up the current `OPENCODE_CONFIG_CONTENT`/token/port.
+- OpenCode namespaces MCP tool names with the server name (`android`), so MCP tool `device_info`
+  appears to the model as **`android_device_info`**. All tools below are listed in UI/chat with the
+  `android_` prefix.
+- The local server connects to the bridge on each location boot; `/api/mcp` shows `android` as
+  `connected`. Existing user MCP servers from synced PC config remain alongside it.
 
-Workspace: `files/local-opencode/workspace` (private app storage). Shared phone storage is not
-currently exposed to the agent.
+## Tool list (MCP names; model sees `android_<name>`)
 
-## Ways to add custom tools
+No dangerous permission needed:
+- `device_info` → `android_device_info` — model/Android/SDK/ABIs, battery %/charging/temp, screen on,
+  network transports, volumes, storage free/total, uptime, locale/timezone, display size/density.
+- `clipboard_get` / `clipboard_set` → `android_clipboard_get` / `android_clipboard_set` — read/write
+  clipboard text (Android may restrict clipboard reads when app is not foreground).
+- `apps_list` → `android_apps_list` — launchable apps (package + label), filter/limit (uses `<queries>`
+  MAIN/LAUNCHER visibility).
+- `open_url` → `android_open_url` — ACTION_VIEW.
+- `launch_app` → `android_launch_app` — launch by package name.
+- `share_text` → `android_share_text` — share sheet or direct package.
+- `open_settings` → `android_open_settings` — app_details, app_notifications, notification_listener,
+  accessibility, wifi, bluetooth, location, sound, display, battery, storage, nfc, language, date,
+  device_info, settings.
+- `media_control` → `android_media_control` — play/pause/toggle/next/previous/volume_up/volume_down/
+  mute/unmute/set_volume on music/ring/notification/alarm/call stream (MODIFY_AUDIO_SETTINGS).
+- `vibrate` → `android_vibrate` — vibration one-shot (VIBRATE).
+- `tts_speak` / `tts_stop` → `android_tts_speak` / `android_tts_stop` — Android TextToSpeech.
+- `permissions_status` → `android_permissions_status` — granted runtime perms + listener/accessibility
+  state.
 
-### 1. OpenCode plugin/tool files (JS/TS) — quickest for logic/HTTP
-OpenCode supports plugins/tools in config (`.config/opencode/tool/*.ts|js` or plugin directories).
-The bundled server has a Bun/JS host (bionic build includes TS/script plugin support; verify per
-binary build). Files are just copied by PC sync under config dir. Good for: HTTP integrations,
-file/data utilities, calling a local Android bridge. Limited: JS inside Bun cannot call Android
-Java APIs directly (no JNI bridge to app process), only files/network/processes allowed in app
-sandbox.
+Permission-gated:
+- `notify` → `android_notify` — local notification (POST_NOTIFICATIONS on Android 13+).
+- `notifications_list` → `android_notifications_list` — active notifications via Notification access
+  (user enables Settings → Notifications → Device & app notifications → OpenCode Local).
+- `torch` → `android_torch` — camera flashlight (CAMERA runtime permission).
+- `contacts_search` → `android_contacts_search` — READ_CONTACTS.
+- `sms_list` / `sms_send` → `android_sms_list` / `android_sms_send` — READ_SMS / SEND_SMS.
+- `calendar_events` → `android_calendar_events` — READ_CALENDAR.
+- `location` → `android_location` — ACCESS_FINE_LOCATION or ACCESS_COARSE_LOCATION (last known /
+  single update up to 8 s).
+- `ui_dump` / `ui_tap` / `ui_swipe` / `ui_type` → `android_ui_*` — requires user to enable
+  **Settings → Accessibility → OpenCode Local** (accessibility service). They read the active window
+  tree (text/desc/id/clickable/editable/bounds), dispatch tap/swipe gestures and set text on the
+  focused editable node.
 
-### 2. Local MCP server in Kotlin inside the app (recommended for Android tools)
-Add an in-app loopback MCP endpoint (Streamable HTTP/SSE) in the app process, bound to
-`127.0.0.1:<port>`, protected by a random per-install bearer token. Generate/merge into the local
-OpenCode config (`~/.config/opencode/opencode.json` under local HOME) an `mcp` entry pointing to
-it. OpenCode server already speaks MCP (its `/api/mcp` and config support remote/streamable HTTP
-MCP servers). This avoids needing Node or native binaries for tools and keeps tool code in Kotlin
-with access to Android APIs and permissions.
+Missing runtime permissions return a readable tool error with instructions (Settings → Apps →
+OpenCode Local → Permissions, or `adb shell pm grant ai.opencode.mobilecode.local <permission>`), not
+a crash. Notification listener / accessibility need manual system-settings toggles; the agent can
+open those screens via `android_open_settings`.
 
-Rough implementation sketch:
-- Add `local/AndroidMcpServer.kt` using a tiny HTTP server (Ktor/OkHttp/NanoHTTPD or raw
-  `ServerSocket`) exposing `POST /mcp` JSON-RPC (`initialize`, `tools/list`, `tools/call`), SSE if
-  required by OpenCode's remote MCP client. Bind loopback only, random token in app prefs.
-- Register in `LocalServerRuntime` startup: after server ready, write/merge config
-  `mcp.android-local = { type: "remote", url: "http://127.0.0.1:<port>/mcp", headers: { Authorization: "Bearer ..." } }`
-  (check current OpenCode v2 remote MCP config shape in docs/API before coding).
-- Or expose plain HTTP endpoints and wrap them with 1–2 simple JS tool files; MCP is cleaner for
-  dynamic tool schemas and permissions.
+Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SMS`, `SEND_SMS`,
+`READ_CALENDAR`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`; `<queries>` for launcher apps and
+`TTS_SERVICE`; services `AndroidNotificationListener` and `AndroidAccessibilityService` (protected by
+`BIND_*` permissions).
 
-Candidate tools (each needs Android permission + UI consent where applicable):
-- clipboard read/write; notifications list/post; battery/network/device info; volume/media control;
-- open URL / launch app / share Intent / add calendar event; read contacts/SMS (runtime perms);
-- workspace/shared files via SAF/MediaStore; take photo (CameraX), screenshot/record
-  (MediaProjection, foreground service with explicit user confirmation);
-- UI automation via AccessibilityService (tap/swipe/type/read screen) — powerful but needs user to
-  enable accessibility service in system settings;
-- location (foreground/background permission), sensors, torch, vibration;
-- call/answer via Telecom (hard, permissions), KDE Connect integration? (no public API; skip).
+## Verified on phone (`.9`, Realme GT Neo 6)
 
-Android constraints: `MediaProjection` and Accessibility require explicit user action; background
-execution subject to Doze/foreground service; scoped storage for shared files; no root; SELinux
-blocks executing downloaded binaries (use jniLibs `lib*.so` or Kotlin/JS).
+Installed in place with `adb install -r` (data/sessions preserved, package 0.9.11-local.9):
+- Chat prompt “Call the android_device_info tool…” → OpenCode invoked `Android device info`, reply:
+  “Модель телефона: RMX3852 (realme), Android 17, заряд батареи: 89%.”
+- Chat prompt “Call android_permissions_status…” → invoked tool and listed granted
+  POST_NOTIFICATIONS/CAMERA, missing READ_CONTACTS/READ_SMS/SEND_SMS/READ_CALENDAR/location, and
+  accessibility/notification-listener disabled — confirming tool discovery and JSON results.
+- Other permission-gated tools were not exercised against user's private data; code paths compile
+  and return permission/open-settings guidance.
 
-### 3. Native arm64 binaries as `lib*.so`
-If a CLI tool has an Android/bionic arm64 build (like Termux ripgrep), bundle as
-`jniLibs/arm64-v8a/lib<name>.so`, set executable bit at runtime (packaged libs are executable), add
-its directory to `PATH` / reference absolute path via tool wrapper. Size matters: APK >135 MB
-already due to opencode server.
+## Not implemented (deliberately / future)
 
-### 4. PC-side tools via MCP
-MCP servers configured in PC `opencode.json` get copied by sync as text; remote HTTP/SSE MCP
-servers work from phone directly (network permitting). Local stdio MCP servers with `npx`/Python
-won't run on phone unless ported/bundled.
+- KDE Connect integration — excluded by user request ("кроме kde").
+- Screen capture / MediaProjection recording (needs per-session consent Activity + mediaProjection
+  FGS type) — not yet.
+- Camera photo/audio recording, shared-storage file manager (scoped storage/SAF), telephony calls,
+  Bluetooth/NFC toggles, app force-stop/uninstall — not yet.
+- Runtime permission UI inside the app: currently use system app settings or adb `pm grant`.
+- If visuals needed, add per-tool progress/struct content; current results are text/JSON MCP content.
 
-## Current status
+## Adding a new tool
 
-No Android-specific MCP bridge has been implemented yet. The next feature step agreed in chat:
-implement a Kotlin MCP/HTTP bridge in the fork for phone tools, starting with a small set (e.g.
-clipboard, notifications, open URL/app, device info, files) plus permission handling.
+1. Add a `ToolDefinition("<name>", "<desc>", schema { … }) { context, args -> … }` entry in
+   `AndroidTools.definitions` (MCP name **without** `android_`; namespace adds it).
+2. Implement handler in `AndroidTools`; return a string (JSON/text) or throw `ToolException`.
+3. Add manifest permission/service/query if needed; handle runtime permission via
+   `requirePermission(context, Manifest.permission.X, "X")`.
+4. Tools are discovered dynamically via MCP `tools/list`; no config changes needed. Rebuild release,
+   `adb install -r`, and test via a chat prompt (free model tool calling works).
+5. Update `docs/local/TOOLS_EXTENSIONS.md`, `CHANGELOG.md`, README translations/current build & SHA.

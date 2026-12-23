@@ -128,4 +128,7 @@
     <string name="sync_progress_skills">Навыки: %1$d из %2$d</string>
     <string name="sync_progress_credentials">Подключения: %1$d из %2$d</string>
     <string name="sync_progress_applying">Применение настроек…</string>
+    <string name="local_server_failed_title">Не удалось запустить OpenCode на телефоне</string>
+    <string name="android_accessibility_service_description">Позволяет OpenCode Local читать экран и выполнять нажатия, свайпы и ввод текста для инструментов android_ui_*.</string>
+    <string name="android_notification_listener_label">Уведомления OpenCode Local</string>
 </resources>

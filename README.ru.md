@@ -11,7 +11,7 @@
 - **Пакет:** `ai.opencode.mobilecode.local` (debug-сборка: `ai.opencode.mobilecode.local.debug`)
 - **Название:** `OpenCode Local` — устанавливается **рядом** с официальным приложением OpenCode
   (отдельный id пакета, отдельная бирюзовая иконка), не заменяет его и не трогает.
-- **Текущая сборка:** `0.9.11-local.7` (versionCode 7), мин. Android 13 (API 33), arm64-v8a.
+- **Текущая сборка:** `0.9.11-local.9` (versionCode 9), мин. Android 13 (API 33), arm64-v8a.
 - **Исходники на GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Что было изменено
@@ -106,6 +106,16 @@ QR-код или вставьте ссылку (ручной ввод адрес
 - Если ПК выключен/недоступен, локальный сервер и чат продолжают работать; источник просто показывает
   ошибку синхронизации.
 
+## Android-инструменты для агента (`.9`)
+
+В приложение встроен локальный MCP-мост (`AndroidMcpServer` + `AndroidTools`), который добавляет модели инструменты `android_*`:
+
+- без специальных разрешений: `android_device_info`, `android_clipboard_get/set`, `android_apps_list`, `android_open_url`, `android_launch_app`, `android_share_text`, `android_open_settings`, `android_media_control`, `android_vibrate`, `android_tts_speak/stop`, `android_permissions_status`;
+- с runtime-разрешениями: `android_notify`, `android_torch`, `android_contacts_search`, `android_sms_list/send`, `android_calendar_events`, `android_location`;
+- через системные сервисы: `android_notifications_list` (доступ к уведомлениям) и `android_ui_dump/tap/swipe/type` (Специальные возможности → OpenCode Local).
+
+Мост слушает только `127.0.0.1` с токеном и передаётся локальному серверу через `OPENCODE_CONFIG_CONTENT`, поэтому синхронизация конфигов с ПК его не удаляет. KDE Connect не поддерживается. Подробности: [`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md).
+
 ## Сборка
 
 Требования: Android SDK platform 37/build-tools 37 (путь в `android/local.properties`),
@@ -116,20 +126,20 @@ JDK 21 (`build-logic` этого форка использует `jvmToolchain(2
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.7 OC_VERSION_CODE=7 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.9 OC_VERSION_CODE=9 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK:
 
-- `OpenCode-Local-0.9.11-local.7-arm64.apk` (копия release-APK; результаты сборки в
+- `OpenCode-Local-0.9.11-local.9-arm64.apk` (копия release-APK; результаты сборки в
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `486d395324cbeee5115fdab2658ff940bf407db137f5b743f783bd0cd2bbfed3`)
+  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Установка/обновление **поверх** (тот же пакет + ключ подписи; сохраняются все данные приложения и сессии):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.7-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
 ```
 
 ## Проверка, выполненная на подключённом Realme GT Neo 6 (Android 17)
