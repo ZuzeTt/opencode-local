@@ -10,7 +10,7 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 - **パッケージ:** `ai.opencode.mobilecode.local` (デバッグビルド: `ai.opencode.mobilecode.local.debug`)
 - **ラベル:** `OpenCode Local` — 公式の OpenCode アプリと**並んで**インストールされ (別のパッケージ ID、別のティール色アイコン)、
   公式アプリを置き換えたり変更したりしません。
-- **現在のビルド:** `0.9.11-local.15` (versionCode 15)、Android 13 (API 33) 以上、arm64-v8a。
+- **現在のビルド:** `0.9.11-local.16` (versionCode 16、GitHub の最新リリース)、Android 13 (API 33) 以上、arm64-v8a。
 - **GitHub のソース:** <https://github.com/ZuzeTt/opencode-local>
 
 ## 変更点
@@ -20,7 +20,7 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 | `android/build-logic/.../OpenCodePlugins.kt` | `jvmToolchain(21)` により、JDK 17 を要求せず、ローカルに存在する JDK 21 でビルドできるようにしました。 |
 | `android/app/build.gradle.kts` | application id を `ai.opencode.mobilecode.local` に、事前ビルド済みネイティブライブラリ用に `useLegacyPackaging` + `keepDebugSymbols`、リリースはローカル debug keystore で署名。 |
 | `android/app/src/main/AndroidManifest.xml` | `extractNativeLibs`、フォアグラウンドサービスの権限、`LocalServerService` (`specialUse`)。 |
-| `android/app/src/main/jniLibs/arm64-v8a/` | 同梱の `libopencode_server.so` (OpenCode 2.6.7 のネイティブ aarch64 ビルド)、`librg.so` (Termux ripgrep 16.0.0)、`libpcre2-8.so`。 |
+| `android/app/src/main/jniLibs/arm64-v8a/` | すべての CLI/ランタイムペイロードを `scripts/fetch-native.sh` でソースから自前ビルド: `libopencode_server.so` (OpenCode 2.6.7)、`libcli_*.so`/`libul_*.so` (GNU ユーザーランド + ネットワークツール)、`libqjs_cli.so` (QuickJS-NG 0.18 の static-PIE)、`librg.so` (ripgrep 16.0.0 bionic)、`libtcc_cli.so`/`libtcc_wrap.so` (TinyCC 0.9.28)。 |
 | `.../app/local/LocalServerRuntime.kt` | 同梱サーバーを loopback 上で起動/再利用、プライベートな HOME/XDG/workspace ディレクトリ、インストールごとのランダムな Basic-auth パスワード、ヘルスチェック `/api/info`。 |
 | `.../app/local/LocalServerService.kt` | バックグラウンド作業中もアプリのプロセス/サーバーを維持するフォアグラウンドサービス (`specialUse`)。 |
 | `.../app/sync/PcSync.kt` | ペアリング済み PC サーバーの HTTP API からローカルサーバーへ設定ファイル、ユーザースキル、保存済みプロバイダー認証情報を取り込み、リアルタイム進捗コールバック、並列ダウンロード (8 ワーカー)、サイズ/種類/ディレクトリによる除外、全体タイムアウトを実装し、その後ローカルサーバーを再読み込み。 |
@@ -122,43 +122,50 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 ## エージェント向けスクリプトランタイム（`.10`、JNI + CLI、Termux 不要）
 
 - **JNI 経由の Python 3.14**（Chaquopy、プロセス内 CPython）：`android_python_run` はタイムアウト付きでコードを実行し stdout/stderr/エラーを JSON で返します。`android_python_info` はランタイム情報を返します。作業ディレクトリはエージェントの workspace で、グローバル変数は呼び出し間で保持されません。
-- **CLI 経由の QuickJS-NG 0.18**（`jniLibs` の `libqjs_cli.so` + `libqjs.so`、`PATH` の `qjs` シンボリックリンク）：`android_js_run` で JavaScript を実行でき、エージェントの shell から `qjs script.js` や `qjs -e 'print(1+1)'` を直接呼べます。`android_runtimes_status` は両方を報告します。
+- **CLI 経由の QuickJS-NG 0.18**（自前ビルドの単一 static-PIE `libqjs_cli.so` を `jniLibs` に格納、`PATH` の `qjs` シンボリックリンク。`libqjs.so` なし）：`android_js_run` で JavaScript を実行でき、エージェントの shell から `qjs script.js` や `qjs -e 'print(1+1)'` を直接呼べます。`android_runtimes_status` は両方を報告します。
 - ハイブリッド方式：ネイティブ拡張が必要なランタイムは JNI/Chaquopy、軽量な単体インタプリタは `nativeLibraryDir` の CLI 実行ファイルとして配置し `PATH` に追加。Termux アプリは不要です。
 
 - **Python パッケージングと C コンパイラ（`.11`）**：`pip` 26.3.1、`setuptools` 84.2.1、`ensurepip` シムを内蔵。`android_python_pip` で pip を実行でき（`install …` は `<workspace>/.pydeps` に導入し、`python_run` が自動で import、pure-Python wheel に対応）、TinyCC 0.9.28（`tcc`）は `PATH` にあり、`android_c_run` が `tcc -run` でメモリ上で C をコンパイル・実行します。`tcc -c`/`tcc -o` はファイルを生成しますが、Android の W^X によりアプリ領域の新規リンク済みバイナリの直接実行は拒否されます。
 
-- **GNU CLI ユーザーランド（`.12`）**：bash 5.3、GNU coreutils 9.12、sed、gawk、findutils、tar、xz、zstd、diffutils、jq、git 2.98（https ヘルパー付き）、curl、wget、grep、gzip、bzip2 を `PATH` に追加（Termux bionic バイナリを `jniLibs` に格納）。ランタイム pip は既定で `--only-binary=:all:` を付けるようになり、Android の build-isolation クラッシュを回避。ビルド済み wheel が動作し、`pip install numpy`（2.6.0rc1 android_arm64_v8a）と import を確認済み。
+- **GNU CLI ユーザーランド（`.12`）**：bash 5.3、GNU coreutils 9.12、sed、gawk、findutils、tar、xz、zstd、diffutils、jq、git 2.98（https ヘルパー付き）、curl、wget、grep、gzip、bzip2 を `PATH` に追加。（当初は Termux bionic パッケージを `jniLibs` に格納していましたが、`.16` 以降はすべてソースから自前ビルド。）ランタイム pip は既定で `--only-binary=:all:` を付けるようになり、Android の build-isolation クラッシュを回避。ビルド済み wheel が動作し、`pip install numpy`（2.6.0rc1 android_arm64_v8a）と import を確認済み。
 
-- **ランタイム修正（`.13`）**：ローカル git remote（push/clone/fetch）と tar の圧縮器が動作（Termux の `/bin/sh` パスを `/system/bin/sh` にパッチし、git-upload-pack/receive-pack の symlink を追加）；`python_run` が完全なツール環境を継承（GNU ユーザーランド入り PATH、LD_LIBRARY_PATH、tcc/git/SSL 変数）；dnspython は Android の DNS を自動設定；freezegun が動作（タイムアウトフックは未パッチのクロックを使い、ユーザーコードのみをトレース）。PyJWT HS256 は動作、RS256 は引き続き `cryptography` が必要（cp314 Android wheel は未提供）。
+- **ランタイム修正（`.13`）**：ローカル git remote（push/clone/fetch）と tar の圧縮器が動作（旧 Termux バイナリの `/bin/sh` パスを `/system/bin/sh` にパッチし、git-upload-pack/receive-pack の symlink を追加；`.16` の自前ビルドバイナリは `/system/bin/sh` をビルド時に埋め込み済み）；`python_run` が完全なツール環境を継承（GNU ユーザーランド入り PATH、LD_LIBRARY_PATH、tcc/git/SSL 変数）；dnspython は Android の DNS を自動設定；freezegun が動作（タイムアウトフックは未パッチのクロックを使い、ユーザーコードのみをトレース）。PyJWT HS256 は動作、RS256 は引き続き `cryptography` が必要（cp314 Android wheel は未提供）。
 
 - **添付画像をファイルとして保存（`.14`）**：ローカルサーバーを `OPENCODE_FLAGS=media_blob` で起動するため、添付した写真/メディアは重複排除された blob ストア（`~/.local/share/opencode/blobs/<hash>`）に保存され、モデルのコンテキストに読み取り専用パス（“The attached file … is also saved at …”）が示されます。エージェントはファイルツールで開けます。赤いテスト画像で検証：モデルが色を認識し、正確な blob パスを報告しました。
 
 - **OpenCode を自前ビルドして APK を軽量化（`.15`）**：`libopencode_server.so` を上流 OpenCode 2.6.7 ソース + bionic パッチから自前ビルド（headless、Rune Web アーカイブなし、内蔵 ripgrep なし、不要な TUI ネイティブライブラリなし）に変更。バイナリ 199.2 MB → 159.0 MB、APK 153 MB → 約 127 MB。`scripts/build-opencode-android.sh` で再現可能、`scripts/fetch-native.sh` が既定で使用。zstd ローダーも試したが、Android 17 の W^X/SELinux が memfd/アプリ領域のバイナリ実行を拒否（Permission denied）するため、自前ビルドのみで停止。
 
+- **残りの同梱バイナリもすべて自前ビルド（`.16`、リリース）**：`scripts/build-selfbuilt-userland.sh` が同梱の CLI ツール/ライブラリをすべてソースからビルドし、`scripts/fetch-native.sh` は Termux deb のダウンロードの代わりにこれを呼び出します。Zig 0.17.1 による static musl PIE: bash 5.3、coreutils 9.12 multicall (101 アプレット)、sed 4.10、gawk 5.4.2、findutils 4.11、xargs、tar 1.35、xz 5.8.5 + xzdec、zstd 1.6.0、diffutils 3.12 (diff/diff3/sdiff/cmp)、grep 3.12 (PCRE2 なし)、gzip 1.15、bzip2 1.0.8、jq 1.8.2 + oniguruma 6.9.10、単一 static-PIE の QuickJS-NG 0.18 `qjs`。NDK r28c bionic: zlib 1.3.1、OpenSSL 4.1.1、libcurl 8.24.0、curl、wget 1.25.0、git 2.98.0 (+ `git-remote-http`、`git-sh-i18n--envsubst`)、TinyCC 0.9.28 (`libtcc_cli.so` + ラッパー。`libtcc1.a` も自前ビルド)、ripgrep 16.0.0 (Rust、PCRE2 なし)。不要になった `libpcre2-8.so`、`libqjs.so`、`libtcc.so` を削除；TCC `-run`、ファイルリンクと共有ライブラリ、静的ツール、qjs、curl/wget の HTTPS、ローカル git push/clone を実機で検証済み。static musl PIE のユーティリティは QuickJS を除いてすべて `-flto` でビルドし、LTO による静的セット全体の削減は約 443 KB。QuickJS は LTO を付けないまま（LTO 付きだと約 26 KB 大きくなる）。APK `132,922,008` → `128,688,189` bytes（`.15`: `132,922,008`）。また musl の `reallocarray(0)` バグを修正し、GNU grep/sed の regexp が動作するようにしました。
+
 ## ビルド
 
 前提条件: Android SDK platform 37/build-tools 37 (`android/local.properties` にパス)、
 JDK 21 (このフォークの `build-logic` は `jvmToolchain(21)` を使用; 上流 CI は 17)。
+自前ビルドのネイティブペイロードを再ビルドするには: Zig 0.17.x、Android NDK r28c、
+`aarch64-linux-android` ターゲット対応の Rust stable、clang、cmake、make、perl、patch、curl
+(`scripts/build-selfbuilt-userland.sh` を参照)。Chaquopy/CPython と AndroidX/WebRTC の
+ネイティブライブラリは引き続き Maven 依存のままです; CLI/ランタイムのペイロードはすべてソースからビルドします。
 
 ```sh
-# Prebuilt arm64 native payloads are not committed to git (server binary is 191 MB):
+# Native payloads are not committed to git; fetch-native.sh builds them all from source:
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.15 OC_VERSION_CODE=15 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.16 OC_VERSION_CODE=16 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK:
 
-- `OpenCode-Local-0.9.11-local.15-arm64.apk` (リリース APK のコピー; ビルド出力は
-  `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`)
+- `OpenCode-Local-0.9.11-local.16-arm64.apk` (128,688,189 bytes; SHA-256
+  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`; ビルド出力は
+  `android/app/build/outputs/apk/release/app-release.apk`; 前回のリリース
+  `v0.9.11-local.15` の SHA-256 は `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 **所定の位置に**インストール/更新します (同じパッケージ + 署名キー; すべてのアプリデータとセッションを保持):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.16-arm64.apk
 ```
 
 ## 接続済み Realme GT Neo 6 (Android 17) で実施した検証
@@ -187,19 +194,32 @@ adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
     経由で約 10–15 秒で完了し、ライブ進捗 (`Файлы конфигурации: 49 из 57`、その後 `Навыки…`、
     `Подключения…`、`Применение настроек…`) を表示して
     `Синхронизировано: файлов 57, навыков 10, подключений 6` で終了する。
-- 最終ビルド (`.10`、non-debuggable) は未変更の公式アプリ (`ai.opencode.mobilecode`、0.9.15) と並んで
+- 残りのバイナリをすべて自前ビルド（`.16`）：データ保持のままインプレースでインストール（既存セッションも維持）。
+  `android_c_run` が `C=42` を出力；shell の `tcc` がリンク済み実行ファイルと共有ライブラリをコンパイル
+  （`tcc -run` も動作）；`qjs -e 'print(42)'` → 42；bash/sed/awk/tar/xz/zstd/diff/grep/jq のバージョンを
+  出力；gzip/bzip2/xz/zstd の往復展開と diff が動作；curl HTTPS → HTTP 200、wget が example.com を取得；
+  git のローカル init/commit/push/clone/log が動作し、HTTPS の `git ls-remote` が GitHub の HEAD を返した。
+  電話上で `grep -E` と `sed s///` の動作を確認（APK 内のバイナリを含む）。
+  APK 128,688,189 bytes、SHA-256 は上記のとおり。
+- 最終ビルド (`.16`、non-debuggable) は未変更の公式アプリ (`ai.opencode.mobilecode`、0.9.15) と並んで
   インストールされ; すべてのアプリデータとセッションは、すべてのインプレース更新を通じて保持されました。
 
 ## 来歴 / ライセンス
 
 - モバイルアプリのソース: [anomalyco/opencode-mobile](https://github.com/anomalyco/opencode-mobile)、MIT、
   クローン時のコミット `dev` (2026‑12‑23)。
-- `libopencode_server.so`: 上流 OpenCode 2.6.7 のソースを Android bionic aarch64 向けにネイティブ
-  ビルドしたもの、[bd-loser/opencode-bionic](https://github.com/bd-loser/opencode-bionic) (MIT)、
-  リリース `v2.6.7`、`jniLibs` に配置されたバイナリの SHA-256:
-  `e803f8a0a9ab1359a8cebf047eddb2508425bff4419eabfb4f579dcea8f89dbb`。
-- `librg.so` (ripgrep 16.0.0) と `libpcre2-8.so` (pcre2 10.50) は Termux aarch64 パッケージ由来
-  (MIT/BSD ライセンス)。
+- `libopencode_server.so`: 上流 OpenCode 2.6.7 のソース + [bd-loser/opencode-bionic](https://github.com/bd-loser/opencode-bionic)
+  v2.6.7 の Android パッチを、`scripts/build-opencode-android.sh` で headless に自前ビルド
+  （MIT；bionic bun-termux ランタイム）。
+- 自前ビルドの CLI/ランタイムペイロード（すべて `scripts/build-selfbuilt-userland.sh` 経由）: bash (GPL-3.0)、
+  GNU coreutils/sed/gawk/findutils/tar/diffutils/grep/gzip/wget (GPL)、xz (0BSD/LGPL)、zstd
+  (BSD/GPL)、bzip2 (BSD 系)、jq (MIT) と oniguruma (BSD)、QuickJS-NG (MIT)、ripgrep (MIT/
+  Unlicense、Rust bionic、PCRE2 なし)、OpenSSL 4.1.1 (Apache-2.0)、zlib (zlib)、pcre2 (BSD、wget に
+  静的リンク)、libcurl/curl (curl)、TinyCC 0.9.28 (LGPL-2.1)、git 2.98.0 (GPL-2.0)。
+  TCC の sysroot C ヘッダーと Android CRT オブジェクトは Termux の `ndk-sysroot` パッケージ
+  (Android NDK ヘッダー) 由来で、`tcc`、`libtcc1.a`、ラッパーは自前ビルドです。
+- Chaquopy/CPython 3.14、AndroidX、WebRTC/Jingle (`libpython3.14.so`、`libjingle_peerconnection_so.so`
+  など) は Gradle 依存のサードパーティ Maven 成果物のままで、ここでは再ビルドしません。
 - OpenCode 本体: <https://github.com/anomalyco/opencode>、MIT。
 
 ## 既知の制限

@@ -10,7 +10,7 @@ import kotlinx.serialization.json.put
 /**
  * CLI runtimes that live in nativeLibraryDir (and are therefore executable under Android's
  * W^X rules) but are invoked as ordinary command-line programs, not through JNI. The current
- * runtime is QuickJS-NG (`qjs`), shipped as libqjs_cli.so + libqjs.so by scripts/fetch-native.sh.
+ * runtime is QuickJS-NG (`qjs`), shipped as the self-built static-PIE libqjs_cli.so.
  *
  * A symlink `qjs` is created in local-opencode/bin (added to PATH for the local OpenCode server),
  * so the agent's bash/shell tool can run `qjs script.js` or `qjs -e 'print(1+1)'` directly.

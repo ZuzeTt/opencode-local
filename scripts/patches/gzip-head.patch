@@ -1,0 +1,142 @@
+--- a/gzip.h
++++ b/gzip.h
+@@ -117,11 +117,11 @@
+ #define tab_suffix window
+ #ifndef MAXSEG_64K
+ #  define tab_prefix prev    /* hash link (see deflate.c) */
+-#  define head (prev+WSIZE)  /* hash head (see deflate.c) */
++#  define gzip_head (prev+WSIZE)  /* hash head (see deflate.c) */
+    EXTERN(ush, tab_prefix);  /* prefix code (see unlzw.c) */
+ #else
+ #  define tab_prefix0 prev
+-#  define head tab_prefix1
++#  define gzip_head tab_prefix1
+    EXTERN(ush, tab_prefix0); /* prefix for even codes */
+    EXTERN(ush, tab_prefix1); /* prefix for odd  codes */
+ #endif
+--- a/deflate.c
++++ b/deflate.c
+@@ -103,14 +103,14 @@
+    /* For portability to 16 bit machines, do not use values above 15. */
+ #endif
+ 
+-/* To save space (see unlzw.c), we overlay prev+head with tab_prefix and
++/* To save space (see unlzw.c), we overlay prev+gzip_head with tab_prefix and
+  * window with tab_suffix. Check that we can do this:
+  */
+ #if (WSIZE<<1) > (1<<BITS)
+    error: cannot overlay window with tab_suffix and prev with tab_prefix0
+ #endif
+ #if HASH_BITS > BITS-1
+-   error: cannot overlay head with tab_prefix1
++   error: cannot overlay gzip_head with tab_prefix1
+ #endif
+ 
+ #define HASH_SIZE (unsigned)(1<<HASH_BITS)
+@@ -161,7 +161,7 @@
+  * An index in this array is thus a window index modulo 32K.
+  */
+ 
+-/* DECLARE(Pos, head, 1<<HASH_BITS); */
++/* DECLARE(Pos, gzip_head, 1<<HASH_BITS); */
+ /* Heads of the hash chains or NIL. */
+ 
+ static ulg window_size = (ulg)2*WSIZE;
+@@ -281,7 +281,7 @@
+ #define UPDATE_HASH(h,c) (h = (((h)<<H_SHIFT) ^ (c)) & HASH_MASK)
+ 
+ /* ===========================================================================
+- * Insert string s in the dictionary and set match_head to the previous head
++ * Insert string s in the dictionary and set match_head to the previous gzip_head
+  * of the hash chain (the most recent string with same hash key). Return
+  * the previous length of the hash chain.
+  * IN  assertion: all calls to INSERT_STRING are made with consecutive
+@@ -290,8 +290,8 @@
+  */
+ #define INSERT_STRING(s, match_head) \
+    (UPDATE_HASH(ins_h, window[(s) + MIN_MATCH-1]), \
+-    prev[(s) & WMASK] = match_head = head[ins_h], \
+-    head[ins_h] = (s))
++    prev[(s) & WMASK] = match_head = gzip_head[ins_h], \
++    gzip_head[ins_h] = (s))
+ 
+ /* ===========================================================================
+  * Initialize the "longest match" routines for a new file
+@@ -306,9 +306,9 @@
+ 
+     /* Initialize the hash table. */
+ #if defined MAXSEG_64K && HASH_BITS == 15
+-    for (j = 0;  j < HASH_SIZE; j++) head[j] = NIL;
++    for (j = 0;  j < HASH_SIZE; j++) gzip_head[j] = NIL;
+ #else
+-    memzero((char*)head, HASH_SIZE*sizeof(*head));
++    memzero((char*)gzip_head, HASH_SIZE*sizeof(*gzip_head));
+ #endif
+     /* prev will be initialized on the fly */
+ 
+@@ -358,7 +358,7 @@
+  * return its length. Matches shorter or equal to prev_length are discarded,
+  * in which case the result is equal to prev_length and match_start is
+  * garbage.
+- * IN assertions: cur_match is the head of the hash chain for the current
++ * IN assertions: cur_match is the gzip_head of the hash chain for the current
+  *   string (strstart) and its distance is <= MAX_DIST, and prev_length >= 1
+  */
+ #ifndef ASMV
+@@ -555,8 +555,8 @@
+         block_start -= (long) WSIZE;
+ 
+         for (n = 0; n < HASH_SIZE; n++) {
+-            m = head[n];
+-            head[n] = (Pos)(m >= WSIZE ? m-WSIZE : NIL);
++            m = gzip_head[n];
++            gzip_head[n] = (Pos)(m >= WSIZE ? m-WSIZE : NIL);
+         }
+         for (n = 0; n < WSIZE; n++) {
+             m = prev[n];
+@@ -632,14 +632,14 @@
+ static off_t
+ deflate_fast ()
+ {
+-    IPos hash_head; /* head of the hash chain */
++    IPos hash_head; /* gzip_head of the hash chain */
+     int flush = 0;  /* set if current block must be flushed, 2=>and padded  */
+     unsigned match_length = 0;  /* length of best match */
+ 
+     prev_length = MIN_MATCH-1;
+     while (lookahead != 0) {
+         /* Insert the string window[strstart .. strstart+2] in the
+-         * dictionary, and set hash_head to the head of the hash chain:
++         * dictionary, and set hash_head to the gzip_head of the hash chain:
+          */
+         INSERT_STRING(strstart, hash_head);
+ 
+@@ -721,7 +721,7 @@
+ off_t
+ gzip_deflate (int pack_level)
+ {
+-    IPos hash_head;          /* head of hash chain */
++    IPos hash_head;          /* gzip_head of hash chain */
+     IPos prev_match;         /* previous match */
+     int flush = 0;           /* set if current block must be flushed */
+     int match_available = 0; /* set if previous match exists */
+@@ -734,7 +734,7 @@
+     /* Process the input block. */
+     while (lookahead != 0) {
+         /* Insert the string window[strstart .. strstart+2] in the
+-         * dictionary, and set hash_head to the head of the hash chain:
++         * dictionary, and set hash_head to the gzip_head of the hash chain:
+          */
+         INSERT_STRING(strstart, hash_head);
+ 
+--- a/unlzh.c
++++ b/unlzh.c
+@@ -61,7 +61,7 @@
+ /* static ush left[2 * NC - 1]; */
+ /* static ush right[2 * NC - 1]; */
+ #define left  prev
+-#define right head
++#define right gzip_head
+ #if NC > (1<<(BITS-2))
+     error cannot overlay left+right and prev
+ #endif

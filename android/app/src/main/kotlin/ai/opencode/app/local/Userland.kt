@@ -10,9 +10,10 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.add
 
 /**
- * GNU-style CLI userland bundled from Termux bionic packages: bash, GNU coreutils (multicall),
- * sed, gawk/awk, findutils, tar, xz, zstd, diffutils, jq, git (https helper), curl, wget, grep,
- * gzip, bzip2.
+ * GNU-style CLI userland self-built from source: bash, GNU coreutils (multicall), sed, gawk/awk,
+ * findutils, tar, xz, zstd, diffutils, jq, git (https helper), curl, wget, grep, gzip, bzip2.
+ * Static musl PIE tools are used for local commands; network tools link against self-built
+ * OpenSSL/libcurl (bionic shared libraries) so Android DNS works.
  *
  * Executables and shared libraries live in nativeLibraryDir as `libcli_*.so` / `libul_*.so`
  * (Android's W^X requires executable code from the APK). `ensureInstalled` reads

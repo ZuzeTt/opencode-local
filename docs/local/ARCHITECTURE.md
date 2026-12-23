@@ -43,10 +43,10 @@ connect the UI to loopback", and adds an optional PC pull-sync path.
 | `MainActivity.kt` | `onStart()` calls `LocalServerService.start(this)` (wrapped in `runCatching`; `Action.Task` is the fallback starter). |
 | `ai/opencode/feature/settings/...` | `SettingsView` adds row «Синхронизация с ПК» / "Sync with PC" sending `SettingsDelegate.OpenSync`; `SettingsFeature.SettingsDelegate.OpenSync` added. |
 | `ai/opencode/feature/drawer/HomeFeature*.kt` | `HomeFeature.DelegateAction.SyncRequested` added and wired from `SettingsDelegate.OpenSync`; AppFeature opens the sheet. Existing `AddServerRequested` from drawer/server switcher still opens Resonance, which now becomes sync-pairing when local Home is active. |
-| `app/build.gradle.kts` | `applicationId = "ai.opencode.mobilecode.local"`, `packaging.jniLibs.useLegacyPackaging = true`, `keepDebugSymbols` for the three prebuilt libs, release signed with local debug keystore. |
+| `app/build.gradle.kts` | `applicationId = "ai.opencode.mobilecode.local"`, `packaging.jniLibs.useLegacyPackaging = true`, `keepDebugSymbols` for bundled native libs, release signed with local debug keystore. |
 | `app/src/main/AndroidManifest.xml` | `android:extractNativeLibs="true"`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` permissions, `LocalServerService` declaration. Debug app id suffix `.debug`, label `OpenCode Local Dev`. |
 | `build-logic/.../OpenCodePlugins.kt` | `jvmToolchain(21)` (upstream uses 17) so local builds work with JDK 21/25 daemon. |
-| `app/src/main/jniLibs/arm64-v8a/` (gitignored) | `libopencode_server.so` 191 MB (OpenCode 2.6.7 bionic arm64, from `bd-loser/opencode-bionic` v2.6.7), `librg.so` 4.8 MB (Termux ripgrep 16.0.0), `libpcre2-8.so` 465 KB (Termux pcre2 10.50). Fetched by `scripts/fetch-native.sh`. |
+| `app/src/main/jniLibs/arm64-v8a/` (gitignored) | Self-built payloads from `scripts/fetch-native.sh` (`.16`): `libopencode_server.so` 158.99 MB (OpenCode 2.6.7 bionic arm64, self-built from source + bionic patches), `librg.so` ~3.5 MB (self-built ripgrep 16.0.0 Rust bionic, **no PCRE2**), `libqjs_cli.so` (self-built QuickJS-NG 0.18.0 static-PIE), `libtcc_cli.so` + `libtcc_wrap.so` + `assets/toolchains/tcc-runtime.zip` (self-built TinyCC 0.9.28; no `libtcc.so`), `libcli_*.so` (self-built static musl PIE GNU userland + git) and `libul_*.so` (`libul_libcrypto.so`/`libul_libssl.so` OpenSSL 4.1.1, `libul_libcurl.so` libcurl 8.24.0 — bionic dynamic network libs). Removed in `.16`: `libpcre2-8.so`, `libqjs.so`, `libtcc.so`. |
 
 ## Server process environment
 
@@ -68,8 +68,10 @@ SHELL=/system/bin/sh TERM=dumb NO_COLOR=1 LANG=C.UTF-8
 ```
 
 - Why `OPENCODE_RIPGREP_PATH`: the server's own extracted ripgrep is a glibc binary
-  (`/lib/ld-linux-aarch64.so.1`) that Android cannot execute; Termux's bionic `rg` + pcre2 are
-  packaged as `librg.so` / `libpcre2-8.so` in `jniLibs`.
+  (`/lib/ld-linux-aarch64.so.1`) that Android cannot execute; the bundled bionic `rg` is packaged as
+  `librg.so` in `jniLibs`. Since `.16` it is **self-built from Rust source** (ripgrep 16.0.0,
+  `aarch64-linux-android`, no PCRE2; `NEEDED` only `libdl`/`libc`), so `libpcre2-8.so` is no longer
+  shipped (legacy Termux pcre2 removed).
 - Server logs: `<filesDir>/local-opencode/logs/server.log` (stdout+stderr; truncated per fresh start).
 - OpenCode runtime logs/DB/config: `files/local-opencode/home/`:
   - `.config/opencode/` — configs, skills, agents, commands synced from a PC
@@ -124,4 +126,14 @@ SHELL=/system/bin/sh TERM=dumb NO_COLOR=1 LANG=C.UTF-8
   `POST /api/location/reload` to make the local server re-read config/skills.
 - On Android 10+ executing binaries from app data is blocked; only `nativeLibraryDir` (`lib*.so`
   via `jniLibs` + `useLegacyPackaging`/`extractNativeLibs`) or system binaries work. This is why
-  the three native payloads live in `jniLibs` and why `rg` had to be replaced.
+  all bundled native payloads live in `jniLibs` and why `rg` had to be replaced.
+- Userland split (`.16`): most CLI tools (bash/coreutils/sed/gzip/tar/xz/zstd/diff/grep/jq/gawk/
+  bzip2/findutils, and QuickJS CLI without LTO) are self-built **static musl PIE** executables
+  (Zig 0.17.1, LTO enabled for all except QuickJS) packaged as
+  `libcli_*.so`; network tools that need Android DNS/bionic sockets (curl, wget, git + curl/git
+  helpers) are built with **NDK r28c bionic dynamic** against bundled `libul_libssl.so` /
+  `libul_libcrypto.so` (OpenSSL 4.1.1) / `libul_libcurl.so` (libcurl 8.24.0), with zlib 1.3.1 and
+  pcre2 10.50 linked statically. TinyCC (`libtcc_cli.so` + wrapper + extracted runtime zip) provides
+  in-memory `tcc -run` and object/shared-lib compilation; linked executables in app storage cannot
+  be exec'd on Android 17 (W^X), so `android_c_run`/`tcc -run` are used. See
+  `BUILD_TEST.md` for `scripts/build-selfbuilt-userland.sh` and patches.

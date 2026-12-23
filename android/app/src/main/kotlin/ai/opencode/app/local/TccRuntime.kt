@@ -10,10 +10,10 @@ import kotlinx.serialization.json.put
 /**
  * TinyCC (tcc) C compiler runtime bundled for arm64 Android.
  *
- * Binaries (`libtcc_cli.so`, `libtcc.so`, `libtcc_wrap.so`) come from Termux's tcc package plus a
- * small launcher compiled with the NDK. The compiler's internal headers/libtcc1.a and an
- * aarch64 ndk-sysroot subset (C headers + crt objects/stubs) are unpacked from
- * assets/toolchains/tcc-runtime.zip into filesDir on first use.
+ * `libtcc_cli.so` is self-built TinyCC 0.9.28 from source with the NDK (bionic), and
+ * `libtcc_wrap.so` is a small launcher compiled from scripts/tccwrap.c. The compiler's
+ * self-built internal headers/libtcc1.a plus an aarch64 sysroot subset (C headers + crt
+ * objects/stubs) are unpacked from assets/toolchains/tcc-runtime.zip into filesDir on first use.
  *
  * `runC` compiles and executes C source in memory using `tcc -run`, avoiding Android's W^X block
  * on executing freshly linked ELF files from app storage. The `tcc` command in PATH is a symlink
@@ -22,7 +22,7 @@ import kotlinx.serialization.json.put
  */
 object TccRuntime {
     private const val ASSET = "toolchains/tcc-runtime.zip"
-    private const val MARKER = ".ready-v1"
+    private const val MARKER = ".ready-v2"
     private const val MAX_OUTPUT_CHARS = 65536
     private val lock = Any()
 

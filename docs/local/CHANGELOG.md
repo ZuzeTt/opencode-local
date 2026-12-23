@@ -1,6 +1,61 @@
 # Changelog — local fork
 
-## `0.9.11-local.15` (current, versionCode 15)
+## `0.9.11-local.16` (latest published, versionCode 16)
+
+- **All remaining CLI/runtime binaries are now self-built from source** (in `.15` only
+  `libopencode_server.so` was self-built; it remains self-built at 158,992,648 bytes):
+  - **static musl PIE (Zig 0.17.1)**: zstd 1.6.0, sed 4.10, gzip 1.15 (with `gzip-head.patch`,
+    `head`→`gzip_head`), diffutils 3.12 (`diff`/`diff3`/`sdiff`/`cmp`), grep 3.12 (no PCRE2),
+    findutils 4.11 (`find`/`xargs`), tar 1.35, gawk 5.4.2, bzip2 1.0.8, xz 5.8.5 (+`xzdec`),
+    coreutils 9.12 multicall (101 applets), bash 5.3 (`-std=gnu17`), jq 1.8.2 + oniguruma 6.9.10,
+    QuickJS-NG 0.18.0 `libqjs_cli.so` (single static-PIE; `libqjs.so` removed).
+  - **NDK r28c bionic dynamic network tools/libs**: zlib 1.3.1 static, OpenSSL 4.1.1
+    (`libul_libcrypto.so`, `libul_libssl.so`), pcre2 10.50 static (for wget), libcurl 8.24.0
+    (`libul_libcurl.so`), `curl`, `wget` 1.25.0 (`wget-openssl4.patch`, `wget-tmpdir.patch`),
+    git 2.98.0 (`libcli_git.so` + `git-remote-http` + `git-sh-i18n--envsubst`; `NO_RUST`,
+    `NO_PTHREADS`, `NO_GECOS_IN_PWENT`, `SHELL_PATH=/system/bin/sh`, `SHELL=/bin/bash`, and
+    `git-build-shell.patch` for `Makefile`/`shared.mak` build-time shell).
+  - **ripgrep 16.0.0** Rust bionic `librg.so`, no PCRE2, NEEDED only `libdl`/`libc`.
+  - **TinyCC 0.9.28** (commit `0f004a0`): `libtcc_cli.so` bionic dynamic (NDK clang, 291 K);
+    self-built `libtcc1.a` + backtrace objects from host cross-TCC; `libtcc_wrap.so` from
+    `scripts/tccwrap.c`; runtime zip `assets/toolchains/tcc-runtime.zip` = Termux
+    `ndk-sysroot_30_aarch64.deb` headers/CRT + self-built TinyCC internals;
+    `TccRuntime.MARKER = .ready-v2` refreshes the unpacked runtime. `tcc -run`, file link and shared
+    object verified; `libtcc.so` removed.
+  - Removed legacy libs: `libpcre2-8.so`, `libtcc.so`, `libqjs.so`.
+- **Build system**: new `scripts/build-selfbuilt-userland.sh` (complete self-build + packaging) and
+  patches `scripts/patches/{gzip-head,wget-openssl4,wget-tmpdir,git-build-shell}.patch`; manifest
+  template `scripts/userland-map.txt` (135 BIN + 2 GIT + 3 LIB); `scripts/fetch-native.sh` now calls
+  `build-opencode-android.sh` and `build-selfbuilt-userland.sh`; old `scripts/fetch-userland.py`
+  and `scripts/build-userland.py` deleted. Requirements: Zig 0.17.x, NDK r28c, Rust stable with
+  `aarch64-linux-android` target, clang, cmake, make, perl, patch, curl, git. Chaquopy/CPython 3.14,
+  AndroidX and WebRTC/Jingle native libs remain third-party Maven artifacts.
+- **Fixes**: earlier git segfault on Android caused by `pw_gecos == NULL` fixed with
+  `NO_GECOS_IN_PWENT`; TCC rebuilt as bionic dynamic with self-built internals + refreshed runtime
+  zip (marker `.ready-v2`). Static musl GNU tools also patch gnulib `xmalloc.c` so zero-sized
+  `xreallocarray`/`xnmalloc` calls allocate one byte: musl returns `NULL` from
+  `reallocarray(NULL, 0, …)` unlike glibc, which made `grep`/`sed` regexes fail with
+  `memory exhausted`. Re-verified `grep -E`, `grep` alternation notes and `sed s///` on the phone.
+- **LTO for static musl tools**: `scripts/build-selfbuilt-userland.sh` passes `-flto` in
+  `CFLAGS`/`LDFLAGS` for the Zig 0.17.1 static musl PIE set; QuickJS is built without LTO (LTO makes
+  it ~26 KB larger). Measured saving across the static set: ~443 KB (443,136 bytes). Final `.16` APK:
+  128,688,189 bytes (SHA-256 `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`);
+  the LTO binaries were verified on the phone (`grep -E`, `sed s///`, `bash` from the APK).
+- APK: `132,922,008` → `128,688,189` bytes (~123 MB), SHA-256
+  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`; built locally, installed on
+  Realme GT Neo 6 (Android 17) via `adb install -r` preserving data/sessions.
+- Verified on phone: `android_c_run` C=42; shell `tcc` compiles linked executable and shared
+  library (`tcc -run` too); `qjs -e 'print(42)'` → 42; bash/sed/awk/tar/xz/zstd/diff/grep/jq
+  versions print; gzip/bzip2/xz/zstd round-trip + `diff` work; `curl` HTTPS HTTP=200; `wget
+  example.com`; git local init/commit/push/clone/log and
+  `git ls-remote https://github.com/git/git.git HEAD` work. zstd loader remains blocked by Android
+  17 W^X/SELinux (not shipped).
+- **Status: published as release `v0.9.11-local.16`** (latest published; APK `OpenCode-Local-0.9.11-local.16-arm64.apk`,
+  128,688,189 bytes, SHA-256 `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`).
+  Previous release: `v0.9.11-local.15` (commit `f2381a4`, APK SHA-256
+  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`).
+
+## `0.9.11-local.15` (previous published, versionCode 15)
 
 - App weight reduction via self-building the bundled OpenCode server from source:
   - cloned upstream OpenCode v2.6.7 + `bd-loser/opencode-bionic` config/patches, built with host

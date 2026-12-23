@@ -11,7 +11,7 @@ las conexiones de API y las skills del PC**, en paralelo con la conexión local.
 - **Paquete:** `ai.opencode.mobilecode.local` (compilación de depuración: `ai.opencode.mobilecode.local.debug`)
 - **Etiqueta:** `OpenCode Local` — se instala **junto a** la app oficial de OpenCode (id de paquete
   distinto, icono verde azulado distinto), no la reemplaza ni la modifica.
-- **Compilación actual:** `0.9.11-local.15` (versionCode 15), mínimo Android 13 (API 33), arm64-v8a.
+- **Compilación actual:** `0.9.11-local.16` (versionCode 16, release publicada), mínimo Android 13 (API 33), arm64-v8a.
 - **Código fuente en GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Qué se cambió
@@ -21,7 +21,7 @@ las conexiones de API y las skills del PC**, en paralelo con la conexión local.
 | `android/build-logic/.../OpenCodePlugins.kt` | `jvmToolchain(21)` para que la compilación funcione con el JDK 21 disponible localmente en lugar de requerir JDK 17. |
 | `android/app/build.gradle.kts` | Id de aplicación `ai.opencode.mobilecode.local`, `useLegacyPackaging` + `keepDebugSymbols` para las librerías nativas precompiladas, release firmado con el keystore de depuración local. |
 | `android/app/src/main/AndroidManifest.xml` | `extractNativeLibs`, permisos de servicio en primer plano, `LocalServerService` (`specialUse`). |
-| `android/app/src/main/jniLibs/arm64-v8a/` | `libopencode_server.so` incluido (compilación nativa aarch64 de OpenCode 2.6.7), `librg.so` (ripgrep 16.0.0 de Termux), `libpcre2-8.so`. |
+| `android/app/src/main/jniLibs/arm64-v8a/` | Todos los payloads CLI/runtime auto-compilados desde fuentes mediante `scripts/fetch-native.sh`: `libopencode_server.so` (OpenCode 2.6.7), `libcli_*.so`/`libul_*.so` (userland GNU + herramientas de red), `libqjs_cli.so` (QuickJS-NG 0.18 static-PIE), `librg.so` (ripgrep 16.0.0 bionic), `libtcc_cli.so`/`libtcc_wrap.so` (TinyCC 0.9.28). |
 | `.../app/local/LocalServerRuntime.kt` | Inicia/reutiliza el servidor incluido en loopback, directorios privados HOME/XDG/workspace, contraseña Basic-auth aleatoria por instalación, comprobación de estado `/api/info`. |
 | `.../app/local/LocalServerService.kt` | Servicio en primer plano (`specialUse`) que mantiene vivo el proceso/servidor de la app mientras trabaja en segundo plano. |
 | `.../app/sync/PcSync.kt` | Descarga archivos de configuración, skills de usuario y credenciales de proveedores almacenadas desde la API HTTP de un servidor de PC emparejado hacia el servidor local, con callbacks de progreso en vivo, descargas paralelas (8 trabajadores), filtrado por tamaño/tipo/directorio, un tiempo de espera global y luego recarga el servidor local. |
@@ -121,43 +121,50 @@ El puente escucha solo en `127.0.0.1` con un token y se inyecta en el servidor l
 ## Runtimes de scripting para el agente (`.10`, JNI + CLI, sin Termux)
 
 - **Python 3.14 vía JNI** (Chaquopy, CPython en el proceso): `android_python_run` ejecuta código con timeout y devuelve JSON con stdout/stderr/error; `android_python_info` muestra datos del runtime. El directorio de trabajo es el workspace del agente; las variables globales no persisten entre llamadas.
-- **QuickJS-NG 0.18 vía CLI** (`libqjs_cli.so` + `libqjs.so` en `jniLibs`, symlink `qjs` en `PATH`): `android_js_run` ejecuta JavaScript y el shell del agente puede llamar directamente a `qjs script.js` o `qjs -e 'print(1+1)'`. `android_runtimes_status` informa ambos runtimes.
+- **QuickJS-NG 0.18 vía CLI** (`libqjs_cli.so`, static-PIE auto-compilado, en `jniLibs`; symlink `qjs` en `PATH`): `android_js_run` ejecuta JavaScript y el shell del agente puede llamar directamente a `qjs script.js` o `qjs -e 'print(1+1)'`. `android_runtimes_status` informa ambos runtimes.
 - Enfoque híbrido: runtimes con extensiones nativas por JNI/Chaquopy; intérpretes autónomos ligeros como ejecutables CLI en `nativeLibraryDir` y `PATH`. No requiere la app Termux.
 
 - **Empaquetado de Python y compilador C (`.11`)**: incluye `pip` 26.3.1, `setuptools` 84.2.1 y un shim `ensurepip`; `android_python_pip` ejecuta pip (`install …` instala en `<workspace>/.pydeps`, importado automáticamente por `python_run`; funcionan las ruedas pure-Python). TinyCC 0.9.28 (`tcc`) está en `PATH` y `android_c_run` compila y ejecuta C en memoria con `tcc -run`; `tcc -c`/`tcc -o` generan archivos, pero W^X de Android bloquea ejecutar binarios recién enlazados desde el almacenamiento de la app.
 
-- **Userland CLI GNU (`.12`)**: bash 5.3, GNU coreutils 9.12, sed, gawk, findutils, tar, xz, zstd, diffutils, jq, git 2.98 (con helper https), curl, wget, grep, gzip y bzip2 están en `PATH` (binarios bionic de Termux en `jniLibs`). El pip de runtime añade ahora `--only-binary=:all:` por defecto, evitando el fallo de build-isolation en Android; las ruedas precompiladas funcionan: verificado `pip install numpy` (2.6.0rc1 android_arm64_v8a) e importación.
+- **Userland CLI GNU (`.12`)**: bash 5.3, GNU coreutils 9.12, sed, gawk, findutils, tar, xz, zstd, diffutils, jq, git 2.98 (con helper https), curl, wget, grep, gzip y bzip2 están en `PATH`. (Al principio se añadieron desde paquetes bionic de Termux; desde `.16` todos están auto-compilados desde fuentes.) El pip de runtime añade `--only-binary=:all:` por defecto, evitando el fallo de build-isolation en Android; las ruedas precompiladas funcionan: verificado `pip install numpy` (2.6.0rc1 android_arm64_v8a) e importación.
 
-- **Correcciones de runtime (`.13`)**: funcionan los remotos git locales (push/clone/fetch) y los compresores de tar (ruta Termux `/bin/sh` parcheada a `/system/bin/sh`, symlinks git-upload-pack/receive-pack); `python_run` hereda el entorno completo de herramientas (PATH con userland GNU, LD_LIBRARY_PATH, vars tcc/git/SSL); dnspython se configura automáticamente con los DNS de Android; freezegun funciona (el hook de timeout usa un reloj sin parchear y solo traza código de usuario). PyJWT HS256 funciona; RS256 aún requiere `cryptography` (sin wheel Android cp314 todavía).
+- **Correcciones de runtime (`.13`)**: funcionan los remotos git locales (push/clone/fetch) y los compresores de tar (la ruta heredada `/bin/sh` de Termux se parcheó a `/system/bin/sh`; symlinks git-upload-pack/receive-pack; los binarios auto-compilados de `.16` ya fijan `/system/bin/sh` directamente); `python_run` hereda el entorno completo de herramientas (PATH con userland GNU, LD_LIBRARY_PATH, vars tcc/git/SSL); dnspython se configura automáticamente con los DNS de Android; freezegun funciona (el hook de timeout usa un reloj sin parchear y solo traza código de usuario). PyJWT HS256 funciona; RS256 aún requiere `cryptography` (sin wheel Android cp314 todavía).
 
 - **Imágenes adjuntas como archivos (`.14`)**: el servidor local se inicia con `OPENCODE_FLAGS=media_blob`, así que las fotos/media adjuntas se guardan en el almacén de blobs deduplicado (`~/.local/share/opencode/blobs/<hash>`) y el contexto del modelo indica la ruta guardada de solo lectura («The attached file … is also saved at …»), permitiendo al agente abrirlas con herramientas de archivos. Verificado con una imagen roja de prueba: el modelo vio el color e informó la ruta exacta del blob.
 
 - **OpenCode auto-compilado y APK más ligero (`.15`)**: `libopencode_server.so` ahora se compila desde el código fuente de OpenCode 2.6.7 + parches bionic (headless, sin archivo Rune Web, sin ripgrep embebido ni librerías TUI nativas innecesarias): binario 199,2 MB → 159,0 MB, APK 153 MB → ~127 MB. Reproducible con `scripts/build-opencode-android.sh`; `scripts/fetch-native.sh` lo usa por defecto. Se intentó un cargador zstd, pero W^X/SELinux de Android 17 bloquea ejecutar binarios desde memfd/almacenamiento de la app (`Permission denied`); nos quedamos en la auto-compilación.
 
+- **Todos los binarios incluidos auto-compilados (`.16`, release)**: `scripts/build-selfbuilt-userland.sh` compila desde fuentes cada herramienta/librería CLI incluida y `scripts/fetch-native.sh` lo llama en lugar de descargar debs de Termux. Static musl PIE vía Zig 0.17.1: bash 5.3, coreutils 9.12 multicall (101 applets), sed 4.10, gawk 5.4.2, findutils 4.11, xargs, tar 1.35, xz 5.8.5 + xzdec, zstd 1.6.0, diffutils 3.12 (diff/diff3/sdiff/cmp), grep 3.12 (sin PCRE2), gzip 1.15, bzip2 1.0.8, jq 1.8.2 + oniguruma 6.9.10 y un único QuickJS-NG 0.18 `qjs` static-PIE. Las utilidades estáticas musl PIE (todas excepto QuickJS) se compilaron con `-flto`; QuickJS se dejó sin LTO (con LTO resulta ~26 KB más grande). LTO ahorró ~443 KB en el conjunto estático, y el APK final mide `128,688,189` bytes (`.15`: `132,922,008`). NDK r28c bionic: zlib 1.3.1, OpenSSL 4.1.1, libcurl 8.24.0, curl, wget 1.25.0, git 2.98.0 (+ `git-remote-http`, `git-sh-i18n--envsubst`), TinyCC 0.9.28 (`libtcc_cli.so` + wrapper; su `libtcc1.a` también es auto-compilada) y ripgrep 16.0.0 (Rust, sin PCRE2). Se eliminaron los obsoletos `libpcre2-8.so`, `libqjs.so` y `libtcc.so`; se corrigió el bug musl de `reallocarray(0)` para regexp en GNU grep/sed; se verificaron en el teléfono `tcc -run`, enlazado de archivos y objetos compartidos, herramientas estáticas, qjs, curl/wget HTTPS y push/clone local de git. APK `132,922,008` → `128,688,189` bytes.
+
 ## Compilación
 
 Requisitos previos: Android SDK platform 37/build-tools 37 (ruta en `android/local.properties`),
-JDK 21 (el `build-logic` de este fork usa `jvmToolchain(21)`; la CI de upstream usa 17).
+JDK 21 (el `build-logic` de este fork usa `jvmToolchain(21)`; la CI de upstream usa 17). Para
+recompilar los payloads nativos auto-compilados: Zig 0.17.x, Android NDK r28c, Rust stable con el
+target `aarch64-linux-android`, clang, cmake, make, perl, patch y curl (ver
+`scripts/build-selfbuilt-userland.sh`). Chaquopy/CPython y las librerías nativas AndroidX/WebRTC
+siguen siendo dependencias Maven; todos los payloads CLI/runtime se compilan desde fuentes.
 
 ```sh
-# Prebuilt arm64 native payloads are not committed to git (server binary is 191 MB):
+# Los payloads nativos no se suben a git; fetch-native.sh los compila todos desde fuentes:
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.15 OC_VERSION_CODE=15 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.16 OC_VERSION_CODE=16 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.15-arm64.apk` (copia del APK de release; salidas de compilación en
-  `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`)
+- `OpenCode-Local-0.9.11-local.16-arm64.apk` (release `.16`; 128,688,189 bytes;
+  SHA-256 `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`; salida de compilación en
+  `android/app/build/outputs/apk/release/app-release.apk`; la release anterior es
+  `v0.9.11-local.15` con SHA-256 `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`)
 - depuración: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Instalar/actualizar **en el mismo lugar** (mismo paquete + clave de firma; conserva todos los datos y sesiones de la app):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.16-arm64.apk
 ```
 
 ## Verificación hecha en el Realme GT Neo 6 conectado (Android 17)
@@ -186,7 +193,15 @@ adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
     la sincronización se completa en aproximadamente 10–15 s por el túnel con progreso en vivo (`Файлы конфигурации:
     49 из 57`, luego `Навыки…`, `Подключения…`, `Применение настроек…`) y termina con
     `Синхронизировано: файлов 57, навыков 10, подключений 6`.
-- La compilación final (`.7`, no depurable) está instalada junto a la app oficial sin modificar
+- Todos los binarios restantes auto-compilados (`.16`): instalado en el mismo lugar conservando los datos
+  (la sesión existente sobrevivió). `android_c_run` imprimió `C=42`; el shell `tcc` compiló un ejecutable
+  enlazado y un objeto compartido (y `tcc -run` funcionó); `qjs -e 'print(42)'` → 42; se imprimieron las
+  versiones de bash/sed/awk/tar/xz/zstd/diff/grep/jq; funcionaron los round-trips de gzip/bzip2/xz/zstd y
+  diff; `grep -E` y `sed 's///'` sustituyeron correctamente (también con los binarios extraídos del APK);
+  curl HTTPS → HTTP 200, wget descargó example.com; git init/commit/push/clone/log local funcionó, y
+  `git ls-remote` por HTTPS devolvió el HEAD de GitHub. APK 128,688,189 bytes, SHA-256
+  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`.
+- La compilación final (`.16`, no depurable) está instalada junto a la app oficial sin modificar
   (`ai.opencode.mobilecode`, 0.9.15); todos los datos y sesiones de la app se conservaron en cada
   actualización en el mismo lugar.
 
@@ -194,12 +209,19 @@ adb install -r OpenCode-Local-0.9.11-local.15-arm64.apk
 
 - Código fuente de la app móvil: [anomalyco/opencode-mobile](https://github.com/anomalyco/opencode-mobile), MIT,
   commit `dev` en el momento del clonado (2026‑12‑23).
-- `libopencode_server.so`: código fuente de OpenCode 2.6.7 de upstream compilado de forma nativa para Android bionic
-  aarch64 por [bd-loser/opencode-bionic](https://github.com/bd-loser/opencode-bionic) (MIT), release
-  `v2.6.7`, SHA-256 del binario colocado en `jniLibs`:
-  `e803f8a0a9ab1359a8cebf047eddb2508425bff4419eabfb4f579dcea8f89dbb`.
-- `librg.so` (ripgrep 16.0.0) y `libpcre2-8.so` (pcre2 10.50) de paquetes aarch64 de Termux
-  (licencias MIT/BSD).
+- `libopencode_server.so`: código fuente de OpenCode 2.6.7 de upstream + parches Android de
+  [bd-loser/opencode-bionic](https://github.com/bd-loser/opencode-bionic) v2.6.7, auto-compilado headless
+  mediante `scripts/build-opencode-android.sh` (MIT; runtime bun-termux bionic).
+- Payloads CLI/runtime auto-compilados (todos mediante `scripts/build-selfbuilt-userland.sh`): bash (GPL-3.0),
+  GNU coreutils/sed/gawk/findutils/tar/diffutils/grep/gzip/wget (GPL), xz (0BSD/LGPL), zstd
+  (BSD/GPL), bzip2 (BSD-like), jq (MIT) con oniguruma (BSD), QuickJS-NG (MIT), ripgrep (MIT/
+  Unlicense, Rust bionic, sin PCRE2), OpenSSL 4.1.1 (Apache-2.0), zlib (zlib), pcre2 (BSD, enlazada
+  estáticamente dentro de wget), libcurl/curl (curl), TinyCC 0.9.28 (LGPL-2.1), git 2.98.0 (GPL-2.0).
+  Las cabeceras C del sysroot y los objetos CRT de Android para TCC provienen del paquete
+  `ndk-sysroot` de Termux (cabeceras del Android NDK), mientras que `tcc`, `libtcc1.a` y el wrapper
+  son auto-compilados.
+- Chaquopy/CPython 3.14, AndroidX y WebRTC/Jingle (`libpython3.14.so`, `libjingle_peerconnection_so.so`,
+  etc.) siguen siendo artefactos Maven de terceros de las dependencias de Gradle y no se recompilan aquí.
 - OpenCode en sí: <https://github.com/anomalyco/opencode>, MIT.
 
 ## Limitaciones conocidas
