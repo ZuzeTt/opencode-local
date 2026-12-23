@@ -11,7 +11,7 @@ las conexiones de API y las skills del PC**, en paralelo con la conexión local.
 - **Paquete:** `ai.opencode.mobilecode.local` (compilación de depuración: `ai.opencode.mobilecode.local.debug`)
 - **Etiqueta:** `OpenCode Local` — se instala **junto a** la app oficial de OpenCode (id de paquete
   distinto, icono verde azulado distinto), no la reemplaza ni la modifica.
-- **Compilación actual:** `0.9.11-local.9` (versionCode 9), mínimo Android 13 (API 33), arm64-v8a.
+- **Compilación actual:** `0.9.11-local.10` (versionCode 10), mínimo Android 13 (API 33), arm64-v8a.
 - **Código fuente en GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Qué se cambió
@@ -118,6 +118,12 @@ La app incluye un puente MCP local (`AndroidMcpServer` + `AndroidTools`) que exp
 
 El puente escucha solo en `127.0.0.1` con un token y se inyecta en el servidor local mediante `OPENCODE_CONFIG_CONTENT`, por lo que la sincronización de configuración del PC no lo elimina. KDE Connect no está incluido. Detalles: [`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md).
 
+## Runtimes de scripting para el agente (`.10`, JNI + CLI, sin Termux)
+
+- **Python 3.14 vía JNI** (Chaquopy, CPython en el proceso): `android_python_run` ejecuta código con timeout y devuelve JSON con stdout/stderr/error; `android_python_info` muestra datos del runtime. El directorio de trabajo es el workspace del agente; las variables globales no persisten entre llamadas.
+- **QuickJS-NG 0.18 vía CLI** (`libqjs_cli.so` + `libqjs.so` en `jniLibs`, symlink `qjs` en `PATH`): `android_js_run` ejecuta JavaScript y el shell del agente puede llamar directamente a `qjs script.js` o `qjs -e 'print(1+1)'`. `android_runtimes_status` informa ambos runtimes.
+- Enfoque híbrido: runtimes con extensiones nativas por JNI/Chaquopy; intérpretes autónomos ligeros como ejecutables CLI en `nativeLibraryDir` y `PATH`. No requiere la app Termux.
+
 ## Compilación
 
 Requisitos previos: Android SDK platform 37/build-tools 37 (ruta en `android/local.properties`),
@@ -128,20 +134,20 @@ JDK 21 (el `build-logic` de este fork usa `jvmToolchain(21)`; la CI de upstream 
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.9 OC_VERSION_CODE=9 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.10 OC_VERSION_CODE=10 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.9-arm64.apk` (copia del APK de release; salidas de compilación en
+- `OpenCode-Local-0.9.11-local.10-arm64.apk` (copia del APK de release; salidas de compilación en
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`)
+  `a95723b15c321a9b8e4201c6a78b097acb26c0ef4f1d03f3664a1b249e07b546`)
 - depuración: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Instalar/actualizar **en el mismo lugar** (mismo paquete + clave de firma; conserva todos los datos y sesiones de la app):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.10-arm64.apk
 ```
 
 ## Verificación hecha en el Realme GT Neo 6 conectado (Android 17)

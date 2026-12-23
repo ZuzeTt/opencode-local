@@ -126,7 +126,11 @@ object LocalServerRuntime {
 
         runCatching { logFile.writeText("") }
 
+        // CLI runtimes (QuickJS-NG): expose nativeLibraryDir executables as friendly command names
+        // (base/bin/qjs) and put that directory first in PATH for the agent's shell tools.
+        CliRuntimes.ensureWrappers(app)
         val path = listOf(
+            CliRuntimes.binDir(app),
             binaryDir.path,
             "/system/bin",
             "/system/xbin",

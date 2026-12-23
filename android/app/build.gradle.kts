@@ -22,6 +22,10 @@ android {
         versionName = providers.environmentVariable("OC_VERSION_NAME").orNull
             ?: ("0.1.0" + (providers.environmentVariable("OC_VERSION_SUFFIX").orNull?.let { "-$it" } ?: ""))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            // The fork is arm64-only (bundled OpenCode server payloads are arm64-v8a).
+            abiFilters += listOf("arm64-v8a")
+        }
     }
     // The release bundle is built unsigned; android-release.yml signs it with the Play upload key.
     buildTypes {
@@ -57,7 +61,7 @@ android {
         jniLibs {
             useLegacyPackaging = true
             // Prebuilt executables/libraries: keep them byte-for-byte (they are already stripped).
-            keepDebugSymbols += listOf("**/libopencode_server.so", "**/librg.so", "**/libpcre2-8.so")
+            keepDebugSymbols += listOf("**/libopencode_server.so", "**/librg.so", "**/libpcre2-8.so", "**/libqjs_cli.so", "**/libqjs.so")
         }
     }
     androidResources {

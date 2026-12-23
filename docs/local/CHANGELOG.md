@@ -1,6 +1,20 @@
 # Changelog — local fork
 
-## `0.9.11-local.9` (current, versionCode 9)
+## `0.9.11-local.10` (current, versionCode 10)
+
+- Added hybrid scripting runtimes for the agent (no Termux app/environment required):
+  - **JNI**: embedded CPython 3.14 via Chaquopy (in-process), exposed as `android_python_run`
+    (code + timeout, captured stdout/stderr JSON, workspace cwd, trace-based timeout) and
+    `android_python_info`; worker module `app/src/main/python/opencode_python.py`.
+  - **CLI**: QuickJS-NG 0.18.0 (`libqjs_cli.so` + `libqjs.so` from Termux bionic debs) placed in
+    `jniLibs/arm64-v8a`, exposed in `PATH` as `qjs` via symlink in `local-opencode/bin` (created by
+    `CliRuntimes`), plus MCP tool `android_js_run`; `android_runtimes_status` reports both runtimes.
+  - Chaquopy is applied by `opencode.android.application` convention plugin (shares build-logic
+    classloader with AGP); `abiFilters` is now arm64-v8a only, removing ~15 MB of unused
+    x86/x86_64/armeabi-v7a libjingle libs from the APK.
+  - `scripts/fetch-native.sh` downloads/verifies QuickJS-NG alongside opencode/rg/pcre2.
+
+## `0.9.11-local.9` (versionCode 9)
 
 - Added native Android agent tools via an in-app Kotlin MCP server (`AndroidMcpServer` +
   `AndroidTools`):

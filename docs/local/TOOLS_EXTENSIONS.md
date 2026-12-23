@@ -1,4 +1,4 @@
-# Android tools for the agent (implemented in `0.9.11-local.9`)
+# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`)
 
 ## Architecture: in-app MCP bridge
 
@@ -10,6 +10,14 @@ The fork ships an in-process **MCP (Model Context Protocol) server** written in 
   `POST /mcp`: `initialize`, `notifications/initialized` → 202, `tools/list`, `tools/call`; `GET`
   returns 405), verified against OpenCode's MCP client.
 - `local/AndroidTools.kt` — tool definitions (`definitions`) + handlers; `ToolOutcome(text, isError)`.
+- `local/PythonRuntime.kt` + `src/main/python/opencode_python.py` — embedded CPython via Chaquopy (JNI,
+  in-process) with stdout/stderr capture and a trace-based timeout; powers `python_run` / `python_info`.
+- `local/CliRuntimes.kt` — CLI runtimes extracted to `nativeLibraryDir` and symlinked into
+  `local-opencode/bin` (first in `PATH`): currently QuickJS-NG (`libqjs_cli.so` + `libqjs.so`, wrapper
+  `qjs`). Powers `js_run` and `jq`-style `qjs -e '…'` calls from the agent's shell. `runtimes_status`
+  reports both. Hybrid rationale: JNI for runtimes that need packaged native extensions (Python via
+  Chaquopy); CLI executables for lightweight standalone interpreters (QuickJS), which Android's W^X
+  rule allows from `nativeLibraryDir`.
 - `local/AndroidNotificationListener.kt` — NotificationListenerService reference for active
   notifications.
 - `local/AndroidAccessibilityService.kt` + `res/xml/accessibility_service_config.xml` — gesture /
@@ -56,6 +64,13 @@ No dangerous permission needed:
 - `tts_speak` / `tts_stop` → `android_tts_speak` / `android_tts_stop` — Android TextToSpeech.
 - `permissions_status` → `android_permissions_status` — granted runtime perms + listener/accessibility
   state.
+- `python_run` → `android_python_run` — run Python 3.14 code in the embedded CPython (JNI); args
+  `code`, optional `timeout_ms` (1–120 s); returns JSON `{ok, stdout, stderr, duration_ms, error?}`;
+  cwd is the OpenCode workspace, fresh globals each call, output clipped at 64 KB.
+- `python_info` → `android_python_info` — embedded Python version/paths/packaged distributions.
+- `js_run` → `android_js_run` — run JS via the QuickJS-NG CLI executable (`qjs -e code`); returns JSON
+  `{ok, exit_code, stdout, stderr, duration_ms, error?}`; cwd is the workspace.
+- `runtimes_status` → `android_runtimes_status` — reports Python JNI + QuickJS CLI availability/version/path.
 
 Permission-gated:
 - `notify` → `android_notify` — local notification (POST_NOTIFICATIONS on Android 13+).
@@ -81,6 +96,20 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
 `READ_CALENDAR`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`; `<queries>` for launcher apps and
 `TTS_SERVICE`; services `AndroidNotificationListener` and `AndroidAccessibilityService` (protected by
 `BIND_*` permissions).
+
+## Verified scripting runtimes on phone (`.10`, Realme GT Neo 6)
+
+Installed in place with `adb install -r` (data/sessions preserved, version `0.9.11-local.10`, APK
+133 MB):
+- Chat prompt calling `android_python_run` with `import sys; print(sys.version); print(6*7)` and
+  `android_js_run` with `print(21+21)` → model reported Python 3.14.8 / 42 and JS / 42; UI shows
+  “Использовано: Android python run, Android js run”.
+- Prompt calling `android_runtimes_status` + shell `qjs -e 'print(21+21)'` → status showed
+  “Python — CPython через Chaquopy (in-process JNI)” and “qjs — доступен: версия 0.18.0, в PATH”;
+  shell output 42 (CLI runtime truly executed through the PATH symlink).
+- `.10` details: Chaquopy 17.2.0, Python 3.14.8; QuickJS-NG 0.18.0 from Termux bionic deb;
+  `abiFilters = arm64-v8a` dropped ~15 MB of unused ABI jingle libs while Python+QuickJS added
+  ~13.5 MB compressed, net APK 135 → 133 MB.
 
 ## Verified on phone (`.9`, Realme GT Neo 6)
 

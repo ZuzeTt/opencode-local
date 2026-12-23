@@ -11,7 +11,7 @@
 - **Пакет:** `ai.opencode.mobilecode.local` (debug-сборка: `ai.opencode.mobilecode.local.debug`)
 - **Название:** `OpenCode Local` — устанавливается **рядом** с официальным приложением OpenCode
   (отдельный id пакета, отдельная бирюзовая иконка), не заменяет его и не трогает.
-- **Текущая сборка:** `0.9.11-local.9` (versionCode 9), мин. Android 13 (API 33), arm64-v8a.
+- **Текущая сборка:** `0.9.11-local.10` (versionCode 10), мин. Android 13 (API 33), arm64-v8a.
 - **Исходники на GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Что было изменено
@@ -116,6 +116,12 @@ QR-код или вставьте ссылку (ручной ввод адрес
 
 Мост слушает только `127.0.0.1` с токеном и передаётся локальному серверу через `OPENCODE_CONFIG_CONTENT`, поэтому синхронизация конфигов с ПК его не удаляет. KDE Connect не поддерживается. Подробности: [`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md).
 
+## Скриптовые рантаймы для агента (`.10`, JNI + CLI, без Termux)
+
+- **Python 3.14 через JNI** (Chaquopy, CPython в процессе приложения): `android_python_run` выполняет код с таймаутом и возвращает JSON с stdout/stderr/ошибкой; `android_python_info` показывает сведения о рантайме. Рабочая директория — workspace агента, глобальные переменные не сохраняются между вызовами.
+- **QuickJS-NG 0.18 через CLI** (`libqjs_cli.so` + `libqjs.so` в `jniLibs`, симлинк `qjs` в `PATH`): `android_js_run` выполняет JavaScript, а shell агента может напрямую вызывать `qjs script.js` или `qjs -e 'print(1+1)'`. `android_runtimes_status` показывает оба рантайма.
+- Гибридный подход: рантаймы с нативными расширениями — через JNI/Chaquopy, лёгкие автономные интерпретаторы — как CLI-бинарники в `nativeLibraryDir` и `PATH`. Termux-приложение не требуется.
+
 ## Сборка
 
 Требования: Android SDK platform 37/build-tools 37 (путь в `android/local.properties`),
@@ -126,20 +132,20 @@ JDK 21 (`build-logic` этого форка использует `jvmToolchain(2
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.9 OC_VERSION_CODE=9 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.10 OC_VERSION_CODE=10 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK:
 
-- `OpenCode-Local-0.9.11-local.9-arm64.apk` (копия release-APK; результаты сборки в
+- `OpenCode-Local-0.9.11-local.10-arm64.apk` (копия release-APK; результаты сборки в
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`)
+  `a95723b15c321a9b8e4201c6a78b097acb26c0ef4f1d03f3664a1b249e07b546`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Установка/обновление **поверх** (тот же пакет + ключ подписи; сохраняются все данные приложения и сессии):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.10-arm64.apk
 ```
 
 ## Проверка, выполненная на подключённом Realme GT Neo 6 (Android 17)

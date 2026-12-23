@@ -9,12 +9,12 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 | [PC_SYNC.md](PC_SYNC.md) | The PC → phone background sync engine: endpoints, pruning rules, parallel I/O, progress, timeout, triggers, security, test results, how to extend it. |
 | [BUILD_TEST.md](BUILD_TEST.md) | Build prerequisites (JDK 21 / SDK 37), fetching native payloads, release builds, in-place installs on the real phone, test checklist, GitHub publishing. |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix for the problems already hit (slow sync, huge binaries, project boot storms, 16 KB warning, shallow-clone push failure, etc.). |
-| [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (25 tools), permissions, verification, how to add more. |
+| [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (29 tools) + hybrid JNI/CLI scripting runtimes (Python 3.14, QuickJS-NG), permissions, verification, how to add more. |
 | [CHANGELOG.md](CHANGELOG.md) | Every local build `0.9.11-local` → `.7` and what was verified. |
 
 ## Current state (as of 2026‑12‑23)
 
-- Local fork build: **`0.9.11-local.9`** (versionCode 9), installed on the user's Realme GT Neo 6
+- Local fork build: **`0.9.11-local.10`** (versionCode 10), installed on the user's Realme GT Neo 6
   (Android 17, arm64-v8a) **alongside** the untouched official app `ai.opencode.mobilecode`
   (0.9.15). Includes the in-app Android MCP tool bridge (`android_*` tools).
 - Bundled server: OpenCode **2.6.7** native bionic aarch64 (`libopencode_server.so`), running on
@@ -23,7 +23,7 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
   10 skills, 6 credentials) syncs in ~10–15 s over the `opencode pair --remote` OpenTunnel with
   live progress. Phone stays fully usable when the PC is off.
 - GitHub: <https://github.com/ZuzeTt/opencode-local> (`main` branch, orphan single-commit history
-  because the local clone was shallow/filtered; release `v0.9.11-local.9` carries the APK).
+  because the local clone was shallow/filtered; release `v0.9.11-local.10` carries the APK).
 - README is translated: `README.md` (English, language switcher),
   `README.ru.md`, `README.es.md`, `README.de.md`, `README.fr.md`, `README.zh-CN.md`,
   `README.ja.md`.

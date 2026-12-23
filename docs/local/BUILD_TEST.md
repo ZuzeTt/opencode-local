@@ -29,15 +29,19 @@ It downloads and verifies:
   `e803f8a0a9ab1359a8cebf047eddb2508425bff4419eabfb4f579dcea8f89dbb`.
 - `librg.so` — Termux `ripgrep_16.0.0_aarch64.deb` → `bin/rg`.
 - `libpcre2-8.so` — Termux `pcre2_10.50_aarch64.deb` → `lib/libpcre2-8.so`.
+- `libqjs_cli.so` + `libqjs.so` — Termux `quickjs-ng_0.18.0_aarch64.deb` → `bin/qjs` and
+  `lib/libqjs.so` (CLI JavaScript runtime; SHA-256 verified by the script).
 Destination: `android/app/src/main/jniLibs/arm64-v8a/`. Also add `libandroidx...`? No — other
-native libs come from Maven dependencies; only these three are prebuilt local executables.
+native libs come from Maven dependencies; only these prebuilt local payloads are local binaries.
+Python 3.14 is embedded through the Chaquopy Gradle plugin (build machine needs `python3.14` on
+PATH, or configure `buildPython` in `OpenCodePlugins.kt`).
 
 ## Build
 
 ```sh
 cd android
 ANDROID_HOME=/mnt/disk_sdb3/Android-Studio/Sdk JAVA_HOME=/usr/lib/jvm/openjdk-25 \
-  OC_VERSION_NAME=0.9.11-local.7 OC_VERSION_CODE=7 \
+  OC_VERSION_NAME=0.9.11-local.10 OC_VERSION_CODE=10 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ```
 Release build = R8 minified, signed with the local debug keystore (`signingConfig =

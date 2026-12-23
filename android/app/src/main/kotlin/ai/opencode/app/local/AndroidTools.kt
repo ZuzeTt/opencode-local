@@ -304,6 +304,36 @@ object AndroidTools {
                 put("text", stringProp("Text to enter"))
             },
         ) { context, args -> uiType(args.reqStr("text")) },
+
+        ToolDefinition(
+            "python_run",
+            "Run Python 3 code with the embedded CPython runtime (JNI, in-process). The working directory is the OpenCode workspace; stdout, stderr and errors are returned as JSON. State is not persisted between calls. Timeout is enforced by a Python trace hook (best effort: long C calls may overrun).",
+            schema(required = listOf("code")) {
+                put("code", stringProp("Python source code to execute"))
+                put("timeout_ms", intProp("Timeout in milliseconds (default 30000, max 120000)", 1000, 120000))
+            },
+        ) { context, args -> PythonRuntime.run(context, args.reqStr("code"), (args.int("timeout_ms") ?: 30000).coerceIn(1000, 120000)) },
+
+        ToolDefinition(
+            "python_info",
+            "Get information about the embedded Python runtime (version, implementation, path, packaged distributions).",
+            schema(),
+        ) { context, _ -> PythonRuntime.info(context) },
+
+        ToolDefinition(
+            "js_run",
+            "Run JavaScript code with the QuickJS-NG CLI runtime (separate executable in nativeLibraryDir). Returns exit code, stdout and stderr as JSON. The working directory is the OpenCode workspace.",
+            schema(required = listOf("code")) {
+                put("code", stringProp("JavaScript source code to evaluate (qjs -e)"))
+                put("timeout_ms", intProp("Timeout in milliseconds (default 30000, max 120000)", 500, 120000))
+            },
+        ) { context, args -> CliRuntimes.runJs(context, args.reqStr("code"), (args.int("timeout_ms") ?: 30000).coerceIn(500, 120000)) },
+
+        ToolDefinition(
+            "runtimes_status",
+            "Describe scripting runtimes available to the agent: Python via JNI (python_run) and CLI runtimes placed in PATH (qjs/QuickJS-NG).",
+            schema(),
+        ) { context, _ -> CliRuntimes.status(context) },
     )
 
     fun call(context: Context, name: String, args: JsonObject): ToolOutcome {

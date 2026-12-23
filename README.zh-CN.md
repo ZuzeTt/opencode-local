@@ -10,7 +10,7 @@ API 连接和技能**，与本地连接并行进行。
 - **包名：** `ai.opencode.mobilecode.local`（调试构建：`ai.opencode.mobilecode.local.debug`）
 - **名称：** `OpenCode Local` — 会与官方 OpenCode 应用**同时安装**（包名不同、
   图标为独有的青色），不会替换或影响官方应用。
-- **当前构建：** `0.9.11-local.9`（versionCode 9），最低 Android 13（API 33），arm64-v8a。
+- **当前构建：** `0.9.11-local.10`（versionCode 10），最低 Android 13（API 33），arm64-v8a。
 - **GitHub 源码：** <https://github.com/ZuzeTt/opencode-local>
 
 ## 改动内容
@@ -109,6 +109,12 @@ API 连接和技能**，与本地连接并行进行。
 
 该桥仅监听 `127.0.0.1` 并使用随机令牌，通过 `OPENCODE_CONFIG_CONTENT` 注入本地服务器，因此 PC 配置同步不会删除它。不包含 KDE Connect。详见 [`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md)。
 
+## 代理的脚本运行时（`.10`，JNI + CLI，无需 Termux）
+
+- **通过 JNI 的 Python 3.14**（Chaquopy，进程内 CPython）：`android_python_run` 带超时执行代码并返回含 stdout/stderr/错误的 JSON；`android_python_info` 返回运行时信息。工作目录为代理 workspace，每次调用的全局变量不保留。
+- **通过 CLI 的 QuickJS-NG 0.18**（`jniLibs` 中的 `libqjs_cli.so` + `libqjs.so`，`PATH` 中的 `qjs` 符号链接）：`android_js_run` 执行 JavaScript，代理 shell 也可直接运行 `qjs script.js` 或 `qjs -e 'print(1+1)'`。`android_runtimes_status` 报告两种运行时。
+- 混合方案：需要原生扩展的运行时走 JNI/Chaquopy；轻量独立解释器作为 CLI 可执行文件放在 `nativeLibraryDir` 并加入 `PATH`。无需 Termux 应用。
+
 ## 构建
 
 前提条件：Android SDK platform 37/build-tools 37（路径位于 `android/local.properties`）、
@@ -119,20 +125,20 @@ JDK 21（本分支的 `build-logic` 使用 `jvmToolchain(21)`；上游 CI 使用
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.9 OC_VERSION_CODE=9 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.10 OC_VERSION_CODE=10 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK：
 
-- `OpenCode-Local-0.9.11-local.9-arm64.apk`（release APK 的副本；构建输出位于
+- `OpenCode-Local-0.9.11-local.10-arm64.apk`（release APK 的副本；构建输出位于
   `android/app/build/outputs/apk/release/app-release.apk`；SHA-256
-  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`）
+  `a95723b15c321a9b8e4201c6a78b097acb26c0ef4f1d03f3664a1b249e07b546`）
 - debug：`android/app/build/outputs/apk/debug/app-debug.apk`
 
 **原地**安装/更新（相同包名 + 签名密钥；保留所有应用数据和会话）：
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.10-arm64.apk
 ```
 
 ## 在已连接的 Realme GT Neo 6（Android 17）上完成的验证
@@ -159,7 +165,7 @@ adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
     同步通过隧道大约 10–15 秒完成，带实时进度（`Файлы конфигурации:`
     49 из 57，随后 `Навыки…`、`Подключения…`、`Применение настроек…`），并以
     `Синхронизировано: файлов 57, навыков 10, подключений 6` 结束。
-- 最终构建（`.7`，不可调试）与未改动的官方应用（`ai.opencode.mobilecode`，0.9.15）
+- 最终构建（`.10`，不可调试）与未改动的官方应用（`ai.opencode.mobilecode`，0.9.15）
   同时安装；每次原地更新后所有应用数据和会话都得以保留。
 
 ## 来源 / 许可证

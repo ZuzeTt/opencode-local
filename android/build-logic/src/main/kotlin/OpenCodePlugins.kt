@@ -1,4 +1,5 @@
 import com.android.build.api.dsl.ApplicationExtension
+import com.chaquo.python.ChaquopyExtension
 import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.dsl.LibraryExtension
 import org.gradle.api.JavaVersion
@@ -104,11 +105,19 @@ class OpenCodeFeaturePlugin : Plugin<Project> {
 class OpenCodeApplicationPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply("com.android.application")
+        // Applied here (not in :app's plugins block) so Chaquopy shares the build-logic classloader
+        // with AGP; its Variant types are not visible across isolated plugin classloaders.
+        pluginManager.apply("com.chaquo.python")
         pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
         pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
         extensions.configure<ApplicationExtension> {
             configureCommon()
             defaultConfig.targetSdk = OpenCodeBuild.TARGET_SDK
+        }
+        extensions.configure<ChaquopyExtension> {
+            defaultConfig {
+                version = "3.14"
+            }
         }
         configureKotlin()
         addCommonDependencies()

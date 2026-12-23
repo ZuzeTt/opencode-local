@@ -10,7 +10,7 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 - **パッケージ:** `ai.opencode.mobilecode.local` (デバッグビルド: `ai.opencode.mobilecode.local.debug`)
 - **ラベル:** `OpenCode Local` — 公式の OpenCode アプリと**並んで**インストールされ (別のパッケージ ID、別のティール色アイコン)、
   公式アプリを置き換えたり変更したりしません。
-- **現在のビルド:** `0.9.11-local.9` (versionCode 9)、Android 13 (API 33) 以上、arm64-v8a。
+- **現在のビルド:** `0.9.11-local.10` (versionCode 10)、Android 13 (API 33) 以上、arm64-v8a。
 - **GitHub のソース:** <https://github.com/ZuzeTt/opencode-local>
 
 ## 変更点
@@ -119,6 +119,12 @@ OpenCode を載せた PC もペアリングしている場合、アプリは電�
 
 ブリッジは `127.0.0.1` のみでランダムトークン付きで待ち受け、`OPENCODE_CONFIG_CONTENT` でローカルサーバーに注入されるため、PC 設定同期でも削除されません。KDE Connect は未対応です。詳細：[`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md)。
 
+## エージェント向けスクリプトランタイム（`.10`、JNI + CLI、Termux 不要）
+
+- **JNI 経由の Python 3.14**（Chaquopy、プロセス内 CPython）：`android_python_run` はタイムアウト付きでコードを実行し stdout/stderr/エラーを JSON で返します。`android_python_info` はランタイム情報を返します。作業ディレクトリはエージェントの workspace で、グローバル変数は呼び出し間で保持されません。
+- **CLI 経由の QuickJS-NG 0.18**（`jniLibs` の `libqjs_cli.so` + `libqjs.so`、`PATH` の `qjs` シンボリックリンク）：`android_js_run` で JavaScript を実行でき、エージェントの shell から `qjs script.js` や `qjs -e 'print(1+1)'` を直接呼べます。`android_runtimes_status` は両方を報告します。
+- ハイブリッド方式：ネイティブ拡張が必要なランタイムは JNI/Chaquopy、軽量な単体インタプリタは `nativeLibraryDir` の CLI 実行ファイルとして配置し `PATH` に追加。Termux アプリは不要です。
+
 ## ビルド
 
 前提条件: Android SDK platform 37/build-tools 37 (`android/local.properties` にパス)、
@@ -129,20 +135,20 @@ JDK 21 (このフォークの `build-logic` は `jvmToolchain(21)` を使用; �
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.9 OC_VERSION_CODE=9 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.10 OC_VERSION_CODE=10 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK:
 
-- `OpenCode-Local-0.9.11-local.9-arm64.apk` (リリース APK のコピー; ビルド出力は
+- `OpenCode-Local-0.9.11-local.10-arm64.apk` (リリース APK のコピー; ビルド出力は
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `c66c72361d16fd73102d1c2f18ceb4c4bf57047197ce5a50ff408a927fce9618`)
+  `a95723b15c321a9b8e4201c6a78b097acb26c0ef4f1d03f3664a1b249e07b546`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 **所定の位置に**インストール/更新します (同じパッケージ + 署名キー; すべてのアプリデータとセッションを保持):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.10-arm64.apk
 ```
 
 ## 接続済み Realme GT Neo 6 (Android 17) で実施した検証
@@ -171,7 +177,7 @@ adb install -r OpenCode-Local-0.9.11-local.9-arm64.apk
     経由で約 10–15 秒で完了し、ライブ進捗 (`Файлы конфигурации: 49 из 57`、その後 `Навыки…`、
     `Подключения…`、`Применение настроек…`) を表示して
     `Синхронизировано: файлов 57, навыков 10, подключений 6` で終了する。
-- 最終ビルド (`.7`、non-debuggable) は未変更の公式アプリ (`ai.opencode.mobilecode`、0.9.15) と並んで
+- 最終ビルド (`.10`、non-debuggable) は未変更の公式アプリ (`ai.opencode.mobilecode`、0.9.15) と並んで
   インストールされ; すべてのアプリデータとセッションは、すべてのインプレース更新を通じて保持されました。
 
 ## 来歴 / ライセンス
