@@ -201,11 +201,21 @@ def pip_run(args, workspace, home, tmp, timeout_ms=120000):
     if not argv:
         return json.dumps({"ok": False, "stdout": "", "stderr": "", "error": "Empty pip arguments; example: install requests"})
     target = _pydeps_dir(workspace) if workspace else None
-    if argv[0] == "install" and target:
-        os.makedirs(target, exist_ok=True)
-        has_target = any(a == "--target" or a == "-t" or a.startswith("--target=") for a in argv)
-        if not has_target:
-            argv.extend(["--target", target])
+    if argv[0] == "install":
+        # Android's embedded runtime cannot build source distributions: pip's build isolation
+        # subprocess (app_process64) crashes, and native extensions need Android/bionic wheels.
+        # Only prebuilt wheels (pure Python at runtime) are supported.
+        has_binary_policy = any(
+            a == "--only-binary" or a.startswith("--only-binary=") or
+            a == "--no-binary" or a.startswith("--no-binary=") for a in argv
+        )
+        if not has_binary_policy:
+            argv.append("--only-binary=:all:")
+        if target:
+            os.makedirs(target, exist_ok=True)
+            has_target = any(a == "--target" or a == "-t" or a.startswith("--target=") for a in argv)
+            if not has_target:
+                argv.extend(["--target", target])
     old_cwd = None
     try:
         old_cwd = os.getcwd()
@@ -254,6 +264,30 @@ def pip_run(args, workspace, home, tmp, timeout_ms=120000):
     if time.monotonic() > deadline:
         result["ok"] = False
         result["error"] = "pip exceeded timeout of %.0f s" % timeout_s
+    combined = (out.getvalue() + "\n" + err.getvalue()).lower()
+    source_build = (
+        "failed building wheel" in combined
+        or "installing build dependencies" in combined
+        or "building wheel for" in combined
+        or "subprocess-exited-with-error" in combined
+    )
+    no_wheel = (
+        "could not find a version that satisfies" in combined
+        or "no matching distribution" in combined
+        or "no matching distributions" in combined
+    )
+    if exit_code != 0 and (source_build or no_wheel):
+        hint = (
+            "Runtime pip only installs prebuilt wheels; source builds are disabled on Android "
+            "(pip's build-isolation subprocess cannot run). Pure-Python wheels (py3-none-any) and "
+            "packages with Android/bionic wheels (cp314 ... android_arm64_v8a, e.g. numpy) install "
+            "normally. If no compatible Android wheel exists for this package/version, bundle it "
+            "at build time via Chaquopy's pip block or use a pure-Python alternative."
+        )
+        result["ok"] = False
+        result["hint"] = hint
+        if not result.get("error"):
+            result["error"] = hint
     if error_text:
         result["ok"] = False
         result["error"] = _clip(error_text)

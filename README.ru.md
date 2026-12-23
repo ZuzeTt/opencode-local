@@ -11,7 +11,7 @@
 - **Пакет:** `ai.opencode.mobilecode.local` (debug-сборка: `ai.opencode.mobilecode.local.debug`)
 - **Название:** `OpenCode Local` — устанавливается **рядом** с официальным приложением OpenCode
   (отдельный id пакета, отдельная бирюзовая иконка), не заменяет его и не трогает.
-- **Текущая сборка:** `0.9.11-local.11` (versionCode 11), мин. Android 13 (API 33), arm64-v8a.
+- **Текущая сборка:** `0.9.11-local.12` (versionCode 12), мин. Android 13 (API 33), arm64-v8a.
 - **Исходники на GitHub:** <https://github.com/ZuzeTt/opencode-local>
 
 ## Что было изменено
@@ -124,6 +124,8 @@ QR-код или вставьте ссылку (ручной ввод адрес
 
 - **Упаковка Python и C-компилятор (`.11`)**: встроены `pip` 26.3.1, `setuptools` 84.2.1 и шим `ensurepip`; `android_python_pip` запускает pip (`install …` ставит в `<workspace>/.pydeps`, откуда `python_run` импортирует автоматически; pure-Python колёса работают). TinyCC 0.9.28 (`tcc`) доступен в `PATH`, а `android_c_run` компилирует и запускает C в памяти через `tcc -run`; `tcc -c`/`tcc -o` создают файлы, но Android W^X запрещает запуск только что слинкованных бинарников из памяти приложения — для запуска используйте `tcc -run` / `android_c_run`.
 
+- **GNU CLI userland (`.12`)**: `bash` 5.3, GNU coreutils 9.12, sed, gawk, findutils, tar, xz, zstd, diffutils, jq, git 2.98 (с https-хелпером), curl, wget, grep, gzip, bzip2 доступны в `PATH` (bionic-бинарники Termux в `jniLibs`). Runtime pip теперь по умолчанию добавляет `--only-binary=:all:`, что убирает падение build-isolation на Android; готовые колёса ставятся — проверено `pip install numpy` (2.6.0rc1 android_arm64_v8a) и импорт.
+
 ## Сборка
 
 Требования: Android SDK platform 37/build-tools 37 (путь в `android/local.properties`),
@@ -134,20 +136,20 @@ JDK 21 (`build-logic` этого форка использует `jvmToolchain(2
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.11 OC_VERSION_CODE=11 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.12 OC_VERSION_CODE=12 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK:
 
-- `OpenCode-Local-0.9.11-local.11-arm64.apk` (копия release-APK; результаты сборки в
+- `OpenCode-Local-0.9.11-local.12-arm64.apk` (копия release-APK; результаты сборки в
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `6d3569ceb3ad42c210308ffd38c6161904f7a76085cf5d25746703decefeb55c`)
+  `f2f576759ccc328d4cefe8303c7cdd31d1b0810c0009d8c84abdd8cefb9dfd64`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Установка/обновление **поверх** (тот же пакет + ключ подписи; сохраняются все данные приложения и сессии):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.11-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.12-arm64.apk
 ```
 
 ## Проверка, выполненная на подключённом Realme GT Neo 6 (Android 17)

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Downloads the prebuilt arm64-v8a native payloads this fork bundles into the APK:
+# Downloads/assembles the arm64-v8a native payloads this fork bundles into the APK:
 #   libopencode_server.so  - OpenCode 2.6.7 native Android (bionic aarch64) build
 #   librg.so               - Termux ripgrep 16.0.0 (Android-compatible)
 #   libpcre2-8.so          - Termux pcre2 10.50 runtime dependency of rg
 #   libqjs_cli.so/libqjs.so - Termux quickjs-ng 0.18.0 CLI runtime + its shared library
 #   libtcc_cli.so/libtcc.so/libtcc_wrap.so - Termux tinycc 0.9.28 C compiler + launcher
 #   assets/toolchains/tcc-runtime.zip - tcc internal libs + ndk-sysroot headers/crt (generated)
+#   libcli_*.so / libul_*.so + assets/toolchains/userland-map.txt - GNU CLI userland (generated)
 # They are excluded from git because libopencode_server.so (191 MB) exceeds GitHub's 100 MB
 # per-file limit. Run from the repository root or anywhere: scripts/fetch-native.sh
 set -euo pipefail
@@ -17,7 +18,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$DEST"
 
-echo "[1/5] OpenCode server 2.6.7 (bionic aarch64)…"
+echo "[1/6] OpenCode server 2.6.7 (bionic aarch64)…"
 curl -fsSL --retry 3 -o "$TMP/opencode.deb" \
   "https://github.com/bd-loser/opencode-bionic/releases/download/v2.6.7/opencode_2.6.7_aarch64.deb"
 mkdir -p "$TMP/opencode"
@@ -31,7 +32,7 @@ if [ "$ACTUAL_SERVER" != "$EXPECTED_SERVER" ]; then
   exit 1
 fi
 
-echo "[2/5] ripgrep 16.0.0 (Termux aarch64)…"
+echo "[2/6] ripgrep 16.0.0 (Termux aarch64)…"
 curl -fsSL --retry 3 -o "$TMP/rg.deb" \
   "https://packages.termux.dev/apt/termux-main/pool/main/r/ripgrep/ripgrep_16.0.0_aarch64.deb"
 mkdir -p "$TMP/rg"
@@ -39,7 +40,7 @@ mkdir -p "$TMP/rg"
 cp "$TMP/rg/data/data/com.termux/files/usr/bin/rg" "$DEST/librg.so"
 chmod 755 "$DEST/librg.so"
 
-echo "[3/5] pcre2 10.50 runtime (Termux aarch64)…"
+echo "[3/6] pcre2 10.50 runtime (Termux aarch64)…"
 curl -fsSL --retry 3 -o "$TMP/pcre2.deb" \
   "https://packages.termux.dev/apt/termux-main/pool/main/p/pcre2/pcre2_10.50_aarch64.deb"
 mkdir -p "$TMP/pcre2"
@@ -47,7 +48,7 @@ mkdir -p "$TMP/pcre2"
 cp "$TMP/pcre2/data/data/com.termux/files/usr/lib/libpcre2-8.so" "$DEST/libpcre2-8.so"
 chmod 644 "$DEST/libpcre2-8.so"
 
-echo "[4/5] quickjs-ng 0.18.0 CLI runtime (Termux aarch64)…"
+echo "[4/6] quickjs-ng 0.18.0 CLI runtime (Termux aarch64)…"
 curl -fsSL --retry 3 -o "$TMP/qjs.deb" \
   "https://packages.termux.dev/apt/termux-main/pool/main/q/quickjs-ng/quickjs-ng_0.18.0_aarch64.deb"
 mkdir -p "$TMP/qjs"
@@ -69,7 +70,7 @@ if [ "$ACTUAL_QJS_LIB" != "$EXPECTED_QJS_LIB" ]; then
   exit 1
 fi
 
-echo "[5/5] tinycc 0.9.28 + ndk-sysroot headers (Termux aarch64)…"
+echo "[5/6] tinycc 0.9.28 + ndk-sysroot headers (Termux aarch64)…"
 curl -fsSL --retry 3 -o "$TMP/tcc.deb" \
   "https://packages.termux.dev/apt/termux-main/pool/main/t/tcc/tcc_1:0.9.28~p20261118_aarch64.deb"
 mkdir -p "$TMP/tcc"
@@ -140,6 +141,9 @@ if [ -n "$NDK_CLANG" ]; then
 else
   echo "  warning: NDK clang not found; libtcc_wrap.so (shell tcc wrapper) was not built" >&2
 fi
+
+echo "[6/6] GNU CLI userland: bash, coreutils, sed, gawk, findutils, tar, xz, zstd, diffutils, jq, git, curl, wget…"
+python3 "$ROOT/scripts/fetch-userland.py" "$DEST" "$ROOT/android/app/src/main/assets/toolchains" "$ROOT" "$ROOT/scripts/build-userland.py"
 
 echo "Done. Native payloads are in $DEST"
 ls -lh "$DEST"

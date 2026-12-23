@@ -331,7 +331,7 @@ object AndroidTools {
 
         ToolDefinition(
             "python_pip",
-            "Run pip inside the embedded Python runtime. 'install ...' automatically targets <workspace>/.pydeps, which subsequent python_run calls import from. Pure-Python wheels work; native extension wheels built for other platforms are not loadable on Android/bionic. Examples: args='--version', args='list', args='install requests', args='install openpyxl --no-deps'.",
+            "Run pip inside the embedded Python runtime. 'install ...' automatically targets <workspace>/.pydeps, which subsequent python_run calls import from. Source builds are disabled (--only-binary=:all: is added by default) because pip's build-isolation subprocess cannot run on Android. Prebuilt wheels install normally: pure-Python wheels and packages with Android/bionic wheels (verified: numpy 2.6.0rc1 cp314 android_arm64_v8a installs and imports). If a package has no compatible Android wheel, pip fails fast; bundle it at build time via Chaquopy's pip block. Examples: args='--version', args='list', args='install requests', args='install numpy'.",
             schema(required = listOf("args")) {
                 put("args", stringProp("Arguments passed to pip, e.g. 'install requests' or '--version'"))
                 put("timeout_ms", intProp("Timeout in milliseconds (default 120000, max 300000)", 5000, 300000))

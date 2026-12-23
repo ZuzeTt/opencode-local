@@ -66,7 +66,7 @@ object CliRuntimes {
         val process = ProcessBuilder(binary.path, "-e", code)
             .directory(workspace(context))
             .apply {
-                environment()["LD_LIBRARY_PATH"] = nativeDir(context).path
+                environment()["LD_LIBRARY_PATH"] = Userland.libraryPath(context)
                 environment()["HOME"] = File(baseDir(context), "home").apply { mkdirs() }.path
                 environment()["TMPDIR"] = File(baseDir(context), "tmp").apply { mkdirs() }.path
             }
@@ -100,6 +100,7 @@ object CliRuntimes {
         val binary = qjsBinary(context)
         val version = if (binary.isFile) runQjsVersion(context, binary) else null
         return buildJsonObject {
+            put("userland", Userland.status(context))
             put("python_jni", buildJsonObject {
                 put("tool", "python_run")
                 put("runtime", "CPython via Chaquopy (in-process JNI)")
@@ -127,7 +128,7 @@ object CliRuntimes {
     private fun runQjsVersion(context: Context, binary: File): String? = runCatching {
         val process = ProcessBuilder(binary.path, "--version")
             .directory(workspace(context))
-            .apply { environment()["LD_LIBRARY_PATH"] = nativeDir(context).path }
+            .apply { environment()["LD_LIBRARY_PATH"] = Userland.libraryPath(context) }
             .redirectErrorStream(true)
             .start()
         val text = process.inputStream.bufferedReader().use { it.readText() }.trim()
