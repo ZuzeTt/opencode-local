@@ -13,7 +13,7 @@ contacts/SMS/calendar/location, accessibility UI control).
 - **Package:** `ai.opencode.mobilecode.local` (debug build: `ai.opencode.mobilecode.local.debug`)
 - **Label:** `OpenCode Local` — installs **alongside** the official OpenCode app (distinct package
   id, distinct teal icon), does not replace or touch it.
-- **Current build:** `0.9.11-local.10` (versionCode 10), min Android 13 (API 33), arm64-v8a.
+- **Current build:** `0.9.11-local.11` (versionCode 11), min Android 13 (API 33), arm64-v8a.
 - **Source on GitHub:** <https://github.com/ZuzeTt/opencode-local>
 - **Maintainer / agent docs:** [`docs/local/README.md`](docs/local/README.md) — architecture, PC sync details, build & test checklist, troubleshooting, Android tools, changelog.
 
@@ -33,7 +33,7 @@ contacts/SMS/calendar/location, accessibility UI control).
 | `.../app/AppSyncSheet.kt`, `AppView.kt` | Sync-with-PC sheet: source list, status/counts, Sync now, Forget, Connect a PC; local boot/error screen. |
 | `feature/settings/SettingsView.kt`, `SettingsFeature.kt`; `feature/drawer/HomeFeature*.kt` | Settings → **Синхронизация с ПК** row routes to the sync sheet. |
 | `.../app/local/AndroidMcpServer.kt` | In-app loopback MCP server (legacy Streamable HTTP JSON-RPC on `127.0.0.1:4097`, Bearer token) exposing Android tools; injected into local OpenCode via `OPENCODE_CONFIG_CONTENT` (survives PC config sync). |
-| `.../app/local/AndroidTools.kt` | 29 `android_*` tools: device_info, clipboard get/set, notifications list/notify, apps_list, open_url, launch_app, share_text, open_settings, media_control, vibrate, tts speak/stop, torch, contacts search, SMS list/send, calendar events, location, permissions_status, UI dump/tap/swipe/type, Python run/info, JS run, runtimes status. |
+| `.../app/local/AndroidTools.kt` | 31 `android_*` tools: device_info, clipboard get/set, notifications list/notify, apps_list, open_url, launch_app, share_text, open_settings, media_control, vibrate, tts speak/stop, torch, contacts search, SMS list/send, calendar events, location, permissions_status, UI dump/tap/swipe/type, Python run/info/pip, JS run, C run, runtimes status. |
 | `.../app/local/PythonRuntime.kt`, `.../src/main/python/opencode_python.py` | Embedded CPython 3.14 via Chaquopy (JNI, in-process) with captured stdout/stderr and timeout for `android_python_run` / `android_python_info`. |
 | `.../app/local/CliRuntimes.kt` | CLI runtime support: QuickJS-NG (`libqjs_cli.so` + `libqjs.so` in `jniLibs/arm64-v8a`) exposed as `qjs` in `PATH` via symlink in `local-opencode/bin`; `android_js_run` / `android_runtimes_status`. |
 | `.../app/local/AndroidNotificationListener.kt`, `AndroidAccessibilityService.kt`, `res/xml/accessibility_service_config.xml` | Optional Notification access + Accessibility service backing notification list and UI automation tools. |
@@ -138,6 +138,8 @@ the QR code or paste the link (manual address/server password also works).
 - If the PC is off/unreachable, the local server and chat keep working; the source just shows a
   sync error.
 
+- **Python packaging & C compiler (`.11`)**: embedded `pip` 26.3.1, `setuptools` 84.2.1 and an `ensurepip` shim; `android_python_pip` runs pip (`install …` goes to `<workspace>/.pydeps`, imported automatically by `python_run`; pure-Python wheels work). TinyCC 0.9.28 (`tcc`) is in `PATH` and `android_c_run` compiles/runs C in memory via `tcc -run`; `tcc -c`/`tcc -o` create artifacts, but Android W^X blocks executing newly linked binaries from app storage.
+
 ## Build
 
 Prerequisites: Android SDK platform 37/build-tools 37 (path in `android/local.properties`),
@@ -148,20 +150,20 @@ JDK 21 (this fork's `build-logic` uses `jvmToolchain(21)`; upstream CI uses 17).
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.10 OC_VERSION_CODE=10 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.11 OC_VERSION_CODE=11 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs:
 
-- `OpenCode-Local-0.9.11-local.10-arm64.apk` (copy of the release APK; build outputs in
+- `OpenCode-Local-0.9.11-local.11-arm64.apk` (copy of the release APK; build outputs in
   `android/app/build/outputs/apk/release/app-release.apk`; SHA-256
-  `a95723b15c321a9b8e4201c6a78b097acb26c0ef4f1d03f3664a1b249e07b546`)
+  `6d3569ceb3ad42c210308ffd38c6161904f7a76085cf5d25746703decefeb55c`)
 - debug: `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Install/update **in place** (same package + signing key; preserves all app data and sessions):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.10-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.11-arm64.apk
 ```
 
 ## Verification done on the connected Realme GT Neo 6 (Android 17)
@@ -199,7 +201,12 @@ adb install -r OpenCode-Local-0.9.11-local.10-arm64.apk
   `android_python_run` (CPython 3.14.8 printed 42), `android_js_run` (QuickJS printed 42),
   `android_runtimes_status` (Python JNI + qjs 0.18.0 in PATH) and ran shell
   `qjs -e 'print(21+21)'` → 42.
-- The final build (`.10`, non-debuggable) is installed alongside the untouched official app
+- Python packaging & TinyCC (`.11`): installed in place preserving data; verified `pip 26.3.1`,
+  `setuptools 84.2.1`, `ensurepip 26.3.1`; `android_python_pip install six` → `.pydeps`, then
+  `android_python_run` imported `six 1.17.0`; `android_python_pip --version` printed the pip
+  version; `android_c_run` printed `C=42`; shell `tcc -run t.c` printed `T=42`; `tcc -o t t.c`
+  compiled successfully while `./t` was blocked by Android W^X (use `tcc -run`/`android_c_run`).
+- The final build (`.11`, non-debuggable) is installed alongside the untouched official app
   (`ai.opencode.mobilecode`, 0.9.15); all app data and sessions were preserved across every
   in-place update.
 

@@ -10,7 +10,7 @@ API 连接和技能**，与本地连接并行进行。
 - **包名：** `ai.opencode.mobilecode.local`（调试构建：`ai.opencode.mobilecode.local.debug`）
 - **名称：** `OpenCode Local` — 会与官方 OpenCode 应用**同时安装**（包名不同、
   图标为独有的青色），不会替换或影响官方应用。
-- **当前构建：** `0.9.11-local.10`（versionCode 10），最低 Android 13（API 33），arm64-v8a。
+- **当前构建：** `0.9.11-local.11`（versionCode 11），最低 Android 13（API 33），arm64-v8a。
 - **GitHub 源码：** <https://github.com/ZuzeTt/opencode-local>
 
 ## 改动内容
@@ -115,6 +115,8 @@ API 连接和技能**，与本地连接并行进行。
 - **通过 CLI 的 QuickJS-NG 0.18**（`jniLibs` 中的 `libqjs_cli.so` + `libqjs.so`，`PATH` 中的 `qjs` 符号链接）：`android_js_run` 执行 JavaScript，代理 shell 也可直接运行 `qjs script.js` 或 `qjs -e 'print(1+1)'`。`android_runtimes_status` 报告两种运行时。
 - 混合方案：需要原生扩展的运行时走 JNI/Chaquopy；轻量独立解释器作为 CLI 可执行文件放在 `nativeLibraryDir` 并加入 `PATH`。无需 Termux 应用。
 
+- **Python 打包与 C 编译器（`.11`）**：内置 `pip` 26.3.1、`setuptools` 84.2.1 和 `ensurepip` 兼容层；`android_python_pip` 运行 pip（`install …` 安装到 `<workspace>/.pydeps`，`python_run` 自动导入；纯 Python wheel 可用）。TinyCC 0.9.28（`tcc`）已加入 `PATH`，`android_c_run` 通过 `tcc -run` 在内存中编译运行 C；`tcc -c`/`tcc -o` 可生成文件，但 Android W^X 禁止直接执行刚链接到应用存储中的二进制文件。
+
 ## 构建
 
 前提条件：Android SDK platform 37/build-tools 37（路径位于 `android/local.properties`）、
@@ -125,20 +127,20 @@ JDK 21（本分支的 `build-logic` 使用 `jvmToolchain(21)`；上游 CI 使用
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.10 OC_VERSION_CODE=10 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.11 OC_VERSION_CODE=11 ./gradlew :app:assembleRelease -x lint
 ```
 
 APK：
 
-- `OpenCode-Local-0.9.11-local.10-arm64.apk`（release APK 的副本；构建输出位于
+- `OpenCode-Local-0.9.11-local.11-arm64.apk`（release APK 的副本；构建输出位于
   `android/app/build/outputs/apk/release/app-release.apk`；SHA-256
-  `a95723b15c321a9b8e4201c6a78b097acb26c0ef4f1d03f3664a1b249e07b546`）
+  `6d3569ceb3ad42c210308ffd38c6161904f7a76085cf5d25746703decefeb55c`）
 - debug：`android/app/build/outputs/apk/debug/app-debug.apk`
 
 **原地**安装/更新（相同包名 + 签名密钥；保留所有应用数据和会话）：
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.10-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.11-arm64.apk
 ```
 
 ## 在已连接的 Realme GT Neo 6（Android 17）上完成的验证

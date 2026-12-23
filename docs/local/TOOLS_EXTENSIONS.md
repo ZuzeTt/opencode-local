@@ -1,4 +1,4 @@
-# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`)
+# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.11`)
 
 ## Architecture: in-app MCP bridge
 
@@ -70,7 +70,19 @@ No dangerous permission needed:
 - `python_info` → `android_python_info` — embedded Python version/paths/packaged distributions.
 - `js_run` → `android_js_run` — run JS via the QuickJS-NG CLI executable (`qjs -e code`); returns JSON
   `{ok, exit_code, stdout, stderr, duration_ms, error?}`; cwd is the workspace.
-- `runtimes_status` → `android_runtimes_status` — reports Python JNI + QuickJS CLI availability/version/path.
+- `runtimes_status` → `android_runtimes_status` — reports Python JNI + QuickJS CLI + TinyCC availability/version/path.
+- `python_pip` → `android_python_pip` — run pip in the embedded Python runtime; `install ...` auto-targets
+  `workspace/.pydeps` (added to `sys.path` for subsequent `python_run` calls); pure-Python wheels
+  work, native wheels for other platforms are not loadable on Android/bionic.
+- `c_run` → `android_c_run` — compile and run C source with TinyCC (`tcc -run`, in memory) on arm64
+  bionic with bundled ndk-sysroot headers + `libc`/`libm`/`libdl`; returns JSON with exit_code,
+  stdout, stderr, duration.
+- **TinyCC CLI runtime**: `tcc` 0.9.28 in `PATH` (symlink to `libtcc_wrap.so`); use `tcc -run file.c`
+  to compile+run in memory, `tcc -c file.c` for object files, `tcc -o prog file.c` to link. Linked
+  binaries written under app storage cannot be exec'd directly (Android W^X); use `tcc -run` or
+  `android_c_run` to run C.
+- **Python packaging**: `pip` 26.3.1 + `setuptools` 84.2.1 are embedded via Chaquopy pip; a small
+  `ensurepip` shim exposes `version()`/`bootstrap()` (no bundled wheels to install).
 
 Permission-gated:
 - `notify` → `android_notify` — local notification (POST_NOTIFICATIONS on Android 13+).
@@ -96,6 +108,20 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
 `READ_CALENDAR`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`; `<queries>` for launcher apps and
 `TTS_SERVICE`; services `AndroidNotificationListener` and `AndroidAccessibilityService` (protected by
 `BIND_*` permissions).
+
+## Verified scripting runtimes on phone (`.11`, Realme GT Neo 6)
+
+Installed in place with `adb install -r` (data/sessions preserved, version `0.9.11-local.11`, APK
+140 MB / 146,181,712 bytes):
+- `android_python_run`: `importlib.metadata.version('pip')` → 26.3.1, `setuptools` → 84.2.1,
+  `ensurepip.version()` → 26.3.1.
+- `android_python_pip --version` → stdout `pip 26.3.1 from .../chaquopy/AssetFinder/requirements/pip
+  (python 3.14)`; `android_python_pip install six` → installed to `.pydeps`; `python_run` imported
+  `six 1.17.0` from `workspace/.pydeps/six.py`.
+- `android_c_run` with `#include <stdio.h> … printf("C=%d\n", 40+2)` → stdout `C=42`, exit 0.
+- Shell with model: `tcc -run t.c` → `T=42`; `tcc -o t t.c` linked without compiler errors, but
+  `./t` → `/system/bin/sh: ./t: Permission denied` (Android W^X; expected).
+- Earlier `.10` checks (Python 3.14.8 + QuickJS 0.18.0 + qjs in PATH) still pass.
 
 ## Verified scripting runtimes on phone (`.10`, Realme GT Neo 6)
 

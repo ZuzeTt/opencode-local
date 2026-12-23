@@ -330,8 +330,31 @@ object AndroidTools {
         ) { context, args -> CliRuntimes.runJs(context, args.reqStr("code"), (args.int("timeout_ms") ?: 30000).coerceIn(500, 120000)) },
 
         ToolDefinition(
+            "python_pip",
+            "Run pip inside the embedded Python runtime. 'install ...' automatically targets <workspace>/.pydeps, which subsequent python_run calls import from. Pure-Python wheels work; native extension wheels built for other platforms are not loadable on Android/bionic. Examples: args='--version', args='list', args='install requests', args='install openpyxl --no-deps'.",
+            schema(required = listOf("args")) {
+                put("args", stringProp("Arguments passed to pip, e.g. 'install requests' or '--version'"))
+                put("timeout_ms", intProp("Timeout in milliseconds (default 120000, max 300000)", 5000, 300000))
+            },
+        ) { context, args -> PythonRuntime.pip(context, args.reqStr("args"), (args.int("timeout_ms") ?: 120000).coerceIn(5000, 300000)) },
+
+        ToolDefinition(
+            "c_run",
+            "Compile and run C source code with TinyCC (tcc, arm64 Android/bionic) in memory via 'tcc -run'. Uses bundled ndk-sysroot C headers and libc/libm/libdl; workspace is the cwd. Returns JSON with exit_code, stdout, stderr and duration.",
+            schema(required = listOf("code")) {
+                put("code", stringProp("C source code to compile and run"))
+                put("args", buildJsonObject {
+                    put("type", "array")
+                    put("description", "Optional program arguments passed to the executable (argv[1..])")
+                    put("items", buildJsonObject { put("type", "string") })
+                })
+                put("timeout_ms", intProp("Timeout in milliseconds (default 30000, max 120000)", 500, 120000))
+            },
+        ) { context, args -> TccRuntime.runC(context, args.reqStr("code"), args.strList("args"), (args.int("timeout_ms") ?: 30000).coerceIn(500, 120000)) },
+
+        ToolDefinition(
             "runtimes_status",
-            "Describe scripting runtimes available to the agent: Python via JNI (python_run) and CLI runtimes placed in PATH (qjs/QuickJS-NG).",
+            "Describe scripting runtimes available to the agent: Python via JNI (python_run, python_pip) and CLI runtimes placed in PATH (qjs/QuickJS-NG, tcc/TinyCC).",
             schema(),
         ) { context, _ -> CliRuntimes.status(context) },
     )
@@ -1125,6 +1148,11 @@ object AndroidTools {
         int(key) ?: throw ToolException("Missing required integer argument: $key")
 
     private fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
+
+    private fun JsonObject.strList(key: String): List<String> {
+        val array = this[key] as? JsonArray ?: return emptyList()
+        return array.mapNotNull { (it as? JsonPrimitive)?.takeIf { primitive -> primitive.isString }?.content }
+    }
 
     private fun hasPermission(context: Context, permission: String): Boolean =
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED

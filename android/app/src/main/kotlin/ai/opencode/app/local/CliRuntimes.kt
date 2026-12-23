@@ -32,14 +32,23 @@ object CliRuntimes {
         val binary = qjsBinary(context)
         if (!binary.isFile) return
         check(binary.setExecutable(true, false) || binary.canExecute())
-        val wrapper = File(binDir, "qjs")
+        linkCommand(File(binDir, "qjs"), binary)
+        if (TccRuntime.isExtracted(context)) {
+            val tccWrapper = TccRuntime.wrapper(context)
+            if (tccWrapper.isFile) {
+                tccWrapper.setExecutable(true, false)
+                linkCommand(File(binDir, "tcc"), tccWrapper)
+            }
+        }
+    }
+
+    private fun linkCommand(wrapper: File, target: File) {
         try {
             java.nio.file.Files.deleteIfExists(wrapper.toPath())
-            java.nio.file.Files.createSymbolicLink(wrapper.toPath(), binary.toPath())
+            java.nio.file.Files.createSymbolicLink(wrapper.toPath(), target.toPath())
         } catch (_: Exception) {
-            // Fall back to a shell wrapper if symlinks are unavailable.
             runCatching {
-                wrapper.writeText("#!/system/bin/sh\nexec \"${binary.path}\" \"$@\"\n")
+                wrapper.writeText("#!/system/bin/sh\nexec \"${target.path}\" \"$@\"\n")
                 wrapper.setExecutable(true, false)
             }
         }
@@ -96,6 +105,14 @@ object CliRuntimes {
                 put("runtime", "CPython via Chaquopy (in-process JNI)")
             })
             put("cli", buildJsonObject {
+                put("tcc", buildJsonObject {
+                    val binary = TccRuntime.nativeBinary(context)
+                    put("available", binary.isFile)
+                    put("runtime_extracted", TccRuntime.isExtracted(context))
+                    put("wrapper", File(binDir(context), "tcc").path)
+                    put("in_path", true)
+                    TccRuntime.version(context)?.let { put("version", it) }
+                })
                 put("qjs", buildJsonObject {
                     put("available", binary.isFile)
                     put("binary", binary.path)

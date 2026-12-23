@@ -13,6 +13,7 @@ import io
 import json
 import os
 import platform
+import shlex
 import sys
 import time
 import traceback
@@ -40,6 +41,18 @@ def _format_exception(error):
     return "".join(parts).strip()
 
 
+def _pydeps_dir(workspace):
+    return os.path.join(workspace, ".pydeps") if workspace else None
+
+
+def _add_pydeps(workspace):
+    pydeps = _pydeps_dir(workspace)
+    if pydeps and os.path.isdir(pydeps) and pydeps not in sys.path:
+        sys.path.insert(0, pydeps)
+        return pydeps
+    return None
+
+
 def run(code, workspace, home, tmp, timeout_ms=30000):
     """Execute `code` with stdout/stderr captured and return a JSON result string."""
     timeout_s = max(0.5, min(float(timeout_ms or 30000) / 1000.0, 300.0))
@@ -64,7 +77,9 @@ def run(code, workspace, home, tmp, timeout_ms=30000):
                 pass
 
     added_workspace = False
+    added_pydeps = None
     if workspace:
+        added_pydeps = _add_pydeps(workspace)
         if workspace not in sys.path:
             sys.path.insert(0, workspace)
             added_workspace = True
@@ -108,6 +123,11 @@ def run(code, workspace, home, tmp, timeout_ms=30000):
                 os.chdir(old_cwd)
             except Exception:
                 pass
+        if added_pydeps:
+            try:
+                sys.path.remove(added_pydeps)
+            except ValueError:
+                pass
         if added_workspace:
             try:
                 sys.path.remove(workspace)
@@ -135,6 +155,13 @@ def info():
         packages = sorted({dist.metadata.get("Name") or "" for dist in metadata.distributions()} - {""})
     except Exception:
         pass
+    ensurepip_version = None
+    try:
+        import ensurepip
+
+        ensurepip_version = ensurepip.version()
+    except Exception:
+        pass
     result = {
         "implementation": platform.python_implementation(),
         "version": sys.version,
@@ -144,6 +171,90 @@ def info():
         "executable": sys.executable,
         "prefix": sys.prefix,
         "packages": packages,
+        "ensurepip_version": ensurepip_version,
         "max_output_chars": MAX_OUTPUT_CHARS,
     }
+    return json.dumps(result, ensure_ascii=False)
+
+
+def pip_run(args, workspace, home, tmp, timeout_ms=120000):
+    """Run pip in-process. `install` defaults to --target <workspace>/.pydeps."""
+    started = time.monotonic()
+    out = io.StringIO()
+    err = io.StringIO()
+    timeout_s = max(5.0, min(float(timeout_ms or 120000) / 1000.0, 300.0))
+    deadline = started + timeout_s
+    for key, value in (("HOME", home), ("TMPDIR", tmp)):
+        if value:
+            os.environ[key] = value
+            try:
+                os.makedirs(value, exist_ok=True)
+            except Exception:
+                pass
+    if isinstance(args, str):
+        try:
+            argv = shlex.split(args)
+        except ValueError as exc:
+            return json.dumps({"ok": False, "stdout": "", "stderr": "", "error": "Invalid pip arguments: %s" % exc})
+    else:
+        argv = list(args or [])
+    if not argv:
+        return json.dumps({"ok": False, "stdout": "", "stderr": "", "error": "Empty pip arguments; example: install requests"})
+    target = _pydeps_dir(workspace) if workspace else None
+    if argv[0] == "install" and target:
+        os.makedirs(target, exist_ok=True)
+        has_target = any(a == "--target" or a == "-t" or a.startswith("--target=") for a in argv)
+        if not has_target:
+            argv.extend(["--target", target])
+    old_cwd = None
+    try:
+        old_cwd = os.getcwd()
+    except Exception:
+        pass
+    exit_code = 0
+    error_text = None
+    try:
+        if workspace:
+            os.chdir(workspace)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            from pip._internal.cli.main import main as pip_main
+
+            try:
+                rc = pip_main(argv)
+                if isinstance(rc, int):
+                    exit_code = rc
+            except SystemExit as exc:
+                code = exc.code
+                if code is None:
+                    exit_code = 0
+                elif isinstance(code, int):
+                    exit_code = code
+                else:
+                    error_text = str(code)
+                    exit_code = 1
+    except BaseException as exc:  # noqa: BLE001
+        exit_code = 1
+        error_text = "%s: %s" % (type(exc).__name__, exc)
+    finally:
+        if old_cwd:
+            try:
+                os.chdir(old_cwd)
+            except Exception:
+                pass
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+    result = {
+        "ok": exit_code == 0 and error_text is None,
+        "exit_code": exit_code,
+        "args": argv,
+        "target": target if argv and argv[0] == "install" else None,
+        "stdout": _clip(out.getvalue()),
+        "stderr": _clip(err.getvalue()),
+        "duration_ms": elapsed_ms,
+    }
+    if time.monotonic() > deadline:
+        result["ok"] = False
+        result["error"] = "pip exceeded timeout of %.0f s" % timeout_s
+    if error_text:
+        result["ok"] = False
+        result["error"] = _clip(error_text)
     return json.dumps(result, ensure_ascii=False)

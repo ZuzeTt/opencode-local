@@ -117,6 +117,11 @@ class OpenCodeApplicationPlugin : Plugin<Project> {
         extensions.configure<ChaquopyExtension> {
             defaultConfig {
                 version = "3.14"
+                pip {
+                    // Runtime packaging tools for the agent (pure Python; no native extensions).
+                    install("pip")
+                    install("setuptools")
+                }
             }
         }
         configureKotlin()

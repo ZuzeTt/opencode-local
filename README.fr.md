@@ -12,7 +12,7 @@ connexion locale.
 - **Paquet :** `ai.opencode.mobilecode.local` (build debug : `ai.opencode.mobilecode.local.debug`)
 - **Libellé :** `OpenCode Local` — s'installe **à côté** de l'application officielle OpenCode
   (identifiant de paquet distinct, icône turquoise distincte), ne la remplace pas et ne la touche pas.
-- **Build actuel :** `0.9.11-local.10` (versionCode 10), Android 13 minimum (API 33), arm64-v8a.
+- **Build actuel :** `0.9.11-local.11` (versionCode 11), Android 13 minimum (API 33), arm64-v8a.
 - **Source sur GitHub :** <https://github.com/ZuzeTt/opencode-local>
 
 ## Ce qui a été modifié
@@ -123,6 +123,8 @@ Le pont n'écoute que sur `127.0.0.1` avec un jeton et est injecté dans le serv
 - **QuickJS-NG 0.18 via CLI** (`libqjs_cli.so` + `libqjs.so` dans `jniLibs`, lien symbolique `qjs` dans `PATH`) : `android_js_run` exécute du JavaScript et le shell de l'agent peut appeler `qjs script.js` ou `qjs -e 'print(1+1)'`. `android_runtimes_status` décrit les deux runtimes.
 - Approche hybride : runtimes avec extensions natives via JNI/Chaquopy ; interpréteurs autonomes légers comme exécutables CLI dans `nativeLibraryDir` et `PATH`. L'application Termux n'est pas nécessaire.
 
+- **Packaging Python et compilateur C (`.11`)** : `pip` 26.3.1, `setuptools` 84.2.1 et un shim `ensurepip` sont intégrés ; `android_python_pip` lance pip (`install …` installe dans `<workspace>/.pydeps`, importé automatiquement par `python_run` ; les wheels pure-Python fonctionnent). TinyCC 0.9.28 (`tcc`) est dans `PATH` et `android_c_run` compile/exécute du C en mémoire via `tcc -run` ; `tcc -c`/`tcc -o` produisent des fichiers, mais W^X d'Android empêche d'exécuter un binaire fraîchement lié depuis le stockage de l'app.
+
 ## Compilation
 
 Prérequis : Android SDK platform 37/build-tools 37 (chemin dans `android/local.properties`),
@@ -133,20 +135,20 @@ JDK 21 (le `build-logic` de ce fork utilise `jvmToolchain(21)` ; la CI amont uti
 scripts/fetch-native.sh
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.10 OC_VERSION_CODE=10 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.11 OC_VERSION_CODE=11 ./gradlew :app:assembleRelease -x lint
 ```
 
 APKs :
 
-- `OpenCode-Local-0.9.11-local.10-arm64.apk` (copie de l'APK release ; sorties de build dans
+- `OpenCode-Local-0.9.11-local.11-arm64.apk` (copie de l'APK release ; sorties de build dans
   `android/app/build/outputs/apk/release/app-release.apk` ; SHA-256
-  `a95723b15c321a9b8e4201c6a78b097acb26c0ef4f1d03f3664a1b249e07b546`)
+  `6d3569ceb3ad42c210308ffd38c6161904f7a76085cf5d25746703decefeb55c`)
 - debug : `android/app/build/outputs/apk/debug/app-debug.apk`
 
 Installer/mettre à jour **sur place** (même paquet + clé de signature ; préserve toutes les données de l'app et les sessions) :
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.10-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.11-arm64.apk
 ```
 
 ## Vérification effectuée sur le Realme GT Neo 6 connecté (Android 17)

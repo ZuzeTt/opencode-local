@@ -3,6 +3,7 @@ node_modules/
 
 # Large prebuilt native payloads (not stored in git; fetch with scripts/fetch-native.sh)
 android/app/src/main/jniLibs/
+android/app/src/main/assets/toolchains/
 
 # Built APKs (published as GitHub Release assets instead)
 OpenCode-Local-*.apk

@@ -91,6 +91,34 @@ object PythonRuntime {
         }
     }
 
+    fun pip(context: Context, args: String, timeoutMs: Int): String {
+        ensureStarted(context)
+        val module = Python.getInstance().getModule("opencode_python")
+        val future = executor.submit<String> {
+            module.callAttr(
+                "pip_run",
+                args,
+                workspace(context).path,
+                home(context).path,
+                tmp(context).path,
+                timeoutMs,
+            ).toString()
+        }
+        return try {
+            future.get(timeoutMs + 5000L, TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            future.cancel(true)
+            """{"ok":false,"stdout":"","stderr":"","error":"pip timed out after ${timeoutMs} ms"}"""
+        } catch (error: java.util.concurrent.ExecutionException) {
+            val cause = error.cause ?: error
+            val message = (cause.message ?: cause.javaClass.simpleName)
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+            """{"ok":false,"stdout":"","stderr":"","error":"pip bridge failed: $message"}"""
+        }
+    }
+
     fun info(context: Context): String {
         ensureStarted(context)
         val module = Python.getInstance().getModule("opencode_python")

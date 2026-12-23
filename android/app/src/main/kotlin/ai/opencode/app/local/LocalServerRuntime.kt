@@ -126,8 +126,9 @@ object LocalServerRuntime {
 
         runCatching { logFile.writeText("") }
 
-        // CLI runtimes (QuickJS-NG): expose nativeLibraryDir executables as friendly command names
-        // (base/bin/qjs) and put that directory first in PATH for the agent's shell tools.
+        // CLI runtimes: expose nativeLibraryDir executables as friendly command names
+        // (base/bin/qjs, base/bin/tcc) and put that directory first in PATH for the agent's shell.
+        runCatching { TccRuntime.ensureExtracted(app) }
         CliRuntimes.ensureWrappers(app)
         val path = listOf(
             CliRuntimes.binDir(app),
@@ -162,6 +163,8 @@ object LocalServerRuntime {
             // Bundle Termux's Android ripgrep and its pcre2 as native libs: the server's own
             // extracted ripgrep is a glibc binary Android cannot execute.
             put("OPENCODE_RIPGREP_PATH", File(binaryDir, "librg.so").path)
+            put("OPENCODE_TCC_RUNTIME", TccRuntime.runtimeDir(app).path)
+            put("OPENCODE_TCC_BIN", TccRuntime.nativeBinary(app).path)
             put("LD_LIBRARY_PATH", binaryDir.path)
             put("PATH", path)
             put("SHELL", "/system/bin/sh")

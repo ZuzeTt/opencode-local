@@ -1,6 +1,30 @@
 # Changelog — local fork
 
-## `0.9.11-local.10` (current, versionCode 10)
+## `0.9.11-local.11` (current, versionCode 11)
+
+- Python runtime packaging tools:
+  - Chaquopy now bundles `pip` 26.3.1 and `setuptools` 84.2.1 (`OpenCodePlugins.kt` pip block);
+  - added an `ensurepip` compatibility shim (`app/src/main/python/ensurepip/`): `version()` reports
+    embedded pip 26.3.1, `bootstrap()` is a no-op because pip/setuptools are already present;
+  - new tool `android_python_pip` runs pip in-process; `install ...` defaults to
+    `--target <workspace>/.pydeps`, and `python_run` automatically adds `.pydeps` to `sys.path`.
+    Pure-Python wheels work; native wheels built for other platforms are not loadable on bionic.
+- TinyCC C compiler runtime (arm64 bionic, Termux `tcc` 0.9.28 + `ndk-sysroot` subset):
+  - `libtcc_cli.so`, `libtcc.so`, compiled launcher `libtcc_wrap.so` in `jniLibs/arm64-v8a`;
+    runtime headers/crt/tcc internals in `assets/toolchains/tcc-runtime.zip` (generated and
+    gitignored, unpacked to `filesDir/toolchains/tcc` on first start);
+  - `tcc` symlink in `local-opencode/bin` + `PATH` via launcher (injects `-B`/`-I`/`-L` and
+    bionic crt objects/`-lc -lm -ldl` when linking);
+  - new tool `android_c_run` compiles and runs C source in memory via `tcc -run` (avoids W^X);
+  - `android_runtimes_status` now also reports TinyCC.
+- `scripts/fetch-native.sh` downloads TinyCC + ndk-sysroot, builds the runtime zip, and compiles
+  `scripts/tccwrap.c` when an NDK clang is available. `assets/toolchains/` added to `.gitignore`.
+- Verified on phone `.11` via in-place `adb install -r` (data preserved): pip/setuptools/ensurepip
+  versions; `android_python_pip install six` + import in `python_run`; `android_python_pip
+  --version`; `android_c_run` output `C=42`; shell `tcc -run` output `T=42`; `tcc -o` links but
+  executing `./t` is blocked by Android W^X (expected; use `tcc -run`/`android_c_run`).
+
+## `0.9.11-local.10` (versionCode 10)
 
 - Added hybrid scripting runtimes for the agent (no Termux app/environment required):
   - **JNI**: embedded CPython 3.14 via Chaquopy (in-process), exposed as `android_python_run`
