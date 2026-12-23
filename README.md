@@ -1,5 +1,7 @@
 # OpenCode Local — standalone OpenCode for Android + background PC sync
 
+**English** | [Русский](README.ru.md) | [Español](README.es.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [中文](README.zh-CN.md) | [日本語](README.ja.md)
+
 A fork of the official [OpenCode Mobile](https://github.com/anomalyco/opencode-mobile) Android app
 that runs the full OpenCode server **on the phone itself**, instead of using the phone as a remote
 for a computer. If a PC with OpenCode is paired too, the app keeps the local phone server as the

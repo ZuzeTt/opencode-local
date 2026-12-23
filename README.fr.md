@@ -1,0 +1,193 @@
+# OpenCode Local — OpenCode autonome pour Android + synchronisation PC en arrière-plan
+
+[English](README.md) | [Русский](README.ru.md) | [Español](README.es.md) | [Deutsch](README.de.md) | **Français** | [中文](README.zh-CN.md) | [日本語](README.ja.md)
+
+Un fork de l'application Android officielle [OpenCode Mobile](https://github.com/anomalyco/opencode-mobile)
+qui exécute le serveur OpenCode complet **sur le téléphone lui-même**, au lieu d'utiliser le
+téléphone comme terminal distant pour un ordinateur. Si un PC avec OpenCode est également appairé,
+l'application conserve le serveur local du téléphone comme backend principal et **récupère en
+arrière-plan les configurations, connexions API et compétences du PC**, en parallèle de la
+connexion locale.
+
+- **Paquet :** `ai.opencode.mobilecode.local` (build debug : `ai.opencode.mobilecode.local.debug`)
+- **Libellé :** `OpenCode Local` — s'installe **à côté** de l'application officielle OpenCode
+  (identifiant de paquet distinct, icône turquoise distincte), ne la remplace pas et ne la touche pas.
+- **Build actuel :** `0.9.11-local.7` (versionCode 7), Android 13 minimum (API 33), arm64-v8a.
+- **Source sur GitHub :** <https://github.com/ZuzeTt/opencode-local>
+
+## Ce qui a été modifié
+
+| Fichier / zone | Modification |
+| --- | --- |
+| `android/build-logic/.../OpenCodePlugins.kt` | `jvmToolchain(21)` afin que le build fonctionne avec le JDK 21 disponible localement au lieu d'exiger JDK 17. |
+| `android/app/build.gradle.kts` | Application id `ai.opencode.mobilecode.local`, `useLegacyPackaging` + `keepDebugSymbols` pour les bibliothèques natives précompilées, release signée avec le keystore debug local. |
+| `android/app/src/main/AndroidManifest.xml` | `extractNativeLibs`, permissions de service de premier plan, `LocalServerService` (`specialUse`). |
+| `android/app/src/main/jniLibs/arm64-v8a/` | `libopencode_server.so` embarqué (build natif aarch64 d'OpenCode 2.6.7), `librg.so` (ripgrep 16.0.0 de Termux), `libpcre2-8.so`. |
+| `.../app/local/LocalServerRuntime.kt` | Démarre/réutilise le serveur embarqué sur loopback, répertoires privés HOME/XDG/workspace, mot de passe Basic-auth aléatoire par installation, health check `/api/info`. |
+| `.../app/local/LocalServerService.kt` | Service de premier plan (`specialUse`) maintenant le processus/l'app et le serveur en vie pendant le travail en arrière-plan. |
+| `.../app/sync/PcSync.kt` | Récupère les fichiers de configuration, les compétences utilisateur et les identifiants fournisseurs stockés via l'API HTTP d'un serveur PC appairé vers le serveur local avec callbacks de progression en direct, téléchargements parallèles (8 workers), élagage par taille/type/répertoire, délai global, puis recharge le serveur local. |
+| `.../app/AppFeaturePcSync.kt` | État UI de synchronisation incluant la progression, effets de sync en arrière-plan, auto-sync au lancement/retour au premier plan et après l'appairage ; le PC appairé est enregistré comme source secondaire tandis que le local reste actif. |
+| `.../app/AppFeature.kt`, `AppFeaturePairing.kt`, `AppFeatureResonance.kt` | Sur `Action.Task`, démarre le serveur local et les syncs du PC enregistré en parallèle ; l'appairage/ajout de serveur depuis le Home local est intercepté comme un appairage de source de sync au lieu de quitter le téléphone ; l'onboarding ordinateur du premier lancement reste masqué. |
+| `.../app/AppSyncSheet.kt`, `AppView.kt` | Feuille de synchronisation avec PC : liste des sources, statut/compteurs, Synchroniser maintenant, Oublier, Connecter un PC ; écran de démarrage/erreur local. |
+| `feature/settings/SettingsView.kt`, `SettingsFeature.kt` ; `feature/drawer/HomeFeature*.kt` | Settings → **Синхронизация с ПК** mène à la feuille de synchronisation. |
+| `.../app/MainActivity.kt` | Démarre le service de premier plan au lancement de l'application. |
+| `.../app/res/values*/strings.xml`, `colors.xml` | Chaînes de sync/serveur local en anglais + russe, nom de l'app `OpenCode Local`, fond turquoise du lanceur. |
+
+Tout le reste (UI des sessions, transcription, streaming SSE, modèles, connexions, permissions,
+fichiers, voix, etc.) provient de l'application Android officielle amont.
+
+## Fonctionnement
+
+1. Au lancement, l'application démarre le serveur embarqué :
+
+   ```
+   libopencode_server.so serve --hostname 127.0.0.1 --port 4096
+   ```
+
+   avec :
+
+   - `HOME = files/local-opencode/home` (configuration, auth, base SQLite, sessions)
+   - `XDG_*` sous ce HOME, `TMPDIR = files/local-opencode/tmp`
+   - répertoire de travail / projet par défaut = `files/local-opencode/workspace`
+   - `OPENCODE_PASSWORD` = secret aléatoire de 32 caractères stocké dans les SharedPreferences privées de l'app
+   - `OPENCODE_RIPGREP_PATH = nativeLibraryDir/librg.so` (ripgrep compatible Android ; le ripgrep
+     extrait par le serveur lui-même est un binaire glibc qu'Android ne peut pas exécuter)
+
+2. L'application se connecte automatiquement à `http://127.0.0.1:4096` en tant qu'utilisateur `opencode` avec ce mot de passe,
+   en utilisant le client HTTP + SSE normal d'OpenCode v2. Le serveur écoute uniquement sur loopback.
+
+3. Modèles/fournisseurs :
+   - Les modèles gratuits OpenCode (par défaut **Big Pickle**) fonctionnent immédiatement sans compte.
+   - **Clé API OpenCode Go :** Settings → Подключения → Добавить провайдера → OpenCode Go.
+   - **Connexion au compte OpenCode (device OAuth) / clé API :** Settings → Подключения →
+     Добавить провайдера → OpenCode → `OpenCode account` ou `API key (service account)`.
+   - Taper `/connect` dans le composeur ouvre directement Подключения.
+   - Les clés et sessions sont stockées uniquement dans le répertoire de données privé de l'app sur le téléphone.
+
+4. Les outils s'exécutent dans l'espace de travail privé de l'app (`files/local-opencode/workspace`) ; le `rg`
+   Android embarqué est utilisé pour grep/glob.
+
+## Synchronisation en arrière-plan depuis un PC
+
+Ouvrez **Настройки → Синхронизация с ПК** et appuyez sur **Подключить ПК**. Appairez exactement comme l'application officielle :
+sur le PC, exécutez `opencode pair --remote` (n'importe quel réseau) ou `opencode pair` (même Wi‑Fi), puis scannez
+le QR code ou collez le lien (une adresse manuelle/mot de passe serveur fonctionne aussi).
+
+- Le Home local du téléphone et le serveur local restent actifs ; le PC est enregistré comme source de synchronisation secondaire,
+  pas comme remplacement du serveur du téléphone.
+- La synchronisation s'exécute comme coroutine IO en arrière-plan **en parallèle du démarrage/connexion du serveur local**,
+  au lancement de l'app, au retour dans l'app, juste après l'appairage et sur **Синхронизировать**.
+- La progression en direct est affichée dans la feuille de synchronisation pendant son exécution : `Проверка связи с ПК…`,
+  `Файлы конфигурации: N из M`, `Навыки: N из M`, `Подключения: N из M`, `Применение настроек…`.
+- Ce qu'elle récupère du PC appairé (via l'API HTTP authentifiée du serveur appairé) :
+  - la/les arborescence(s) du répertoire de configuration global du PC signalée(s) par `/api/config` (par ex.
+    `~/.config/opencode`) : `opencode.json(c)`, `AGENTS.md`, `agents/`, `commands/`, `skills/`,
+    `plugins/`, etc. Les listages de répertoires s'exécutent concurremment, puis les fichiers sont téléchargés en parallèle
+    (jusqu'à 8 à la fois). Les `secrets/`, `cli.json`, `service.json`, `logs/`, `cache/`, fichiers DB de premier niveau
+    sont ignorés, tout comme les répertoires binaires d'assets/build/dépendances (`visuals/`, `screenshots/`,
+    `images/`, `media/`, `bin/`, `node_modules/`, `.git/`, `dist/`, `build/`, `target/`, …),
+    les extensions binaires/média/archives et tout fichier de plus de 1 Mo. Les fichiers sont vérifiés par rapport à
+    Content-Length / diffusés en flux avec un plafond strict afin qu'un énorme binaire (par ex. `~/.opencode/bin/opencode`,
+    271 Mo) ne soit jamais téléchargé via le tunnel ;
+  - les compétences créées par l'utilisateur depuis le répertoire de configuration global du PC plus toute compétence supplémentaire signalée par
+    l'emplacement `/api/skill` par défaut du PC (global + le projet que cet emplacement a déjà chargé),
+    copiées dans le répertoire global de compétences du téléphone. Les autres emplacements de projet ne sont **pas** interrogés :
+    les démarrer sur le PC charge leurs plugins/serveurs MCP et peut prendre des minutes sur un PC avec beaucoup de
+    projets ;
+  - tous les identifiants fournisseurs stockés depuis `/api/credential` (clés API et connexions OAuth, y compris
+    leurs valeurs secrètes que l'API OpenCode v2 authentifiée renvoie). Les clés API absentes localement
+    sont créées ; les clés API modifiées sont mises à jour ; un identifiant OAuth local existant est laissé tel quel ;
+    les références de source d'identifiants `external` sont ignorées et comptées ;
+  - puis appelle `POST /api/location/reload` sur le serveur local pour que configurations/compétences/fournisseurs s'appliquent.
+- La feuille affiche le statut et les compteurs par PC (`файлов / навыков / подключений`), l'heure de dernière synchronisation,
+  les erreurs si le PC est hors ligne, **Синхронизировать** (réessai manuel) et **Забыть** (oublie la
+  source PC ; les données déjà copiées restent sur le téléphone).
+- Un délai global de 120 s arrête une synchronisation bloquée avec une erreur lisible au lieu de tourner indéfiniment.
+- Seuls les compteurs sont journalisés ; les valeurs secrètes n'atteignent jamais les logs. La synchronisation est unidirectionnelle PC → téléphone.
+- Si le PC est éteint/injoignable, le serveur local et le chat continuent de fonctionner ; la source affiche juste une
+  erreur de synchronisation.
+
+## Compilation
+
+Prérequis : Android SDK platform 37/build-tools 37 (chemin dans `android/local.properties`),
+JDK 21 (le `build-logic` de ce fork utilise `jvmToolchain(21)` ; la CI amont utilise 17).
+
+```sh
+# Prebuilt arm64 native payloads are not committed to git (server binary is 191 MB):
+scripts/fetch-native.sh
+cd android
+./gradlew :app:assembleDebug -x lint
+OC_VERSION_NAME=0.9.11-local.7 OC_VERSION_CODE=7 ./gradlew :app:assembleRelease -x lint
+```
+
+APKs :
+
+- `OpenCode-Local-0.9.11-local.7-arm64.apk` (copie de l'APK release ; sorties de build dans
+  `android/app/build/outputs/apk/release/app-release.apk` ; SHA-256
+  `486d395324cbeee5115fdab2658ff940bf407db137f5b743f783bd0cd2bbfed3`)
+- debug : `android/app/build/outputs/apk/debug/app-debug.apk`
+
+Installer/mettre à jour **sur place** (même paquet + clé de signature ; préserve toutes les données de l'app et les sessions) :
+
+```sh
+adb install -r OpenCode-Local-0.9.11-local.7-arm64.apk
+```
+
+## Vérification effectuée sur le Realme GT Neo 6 connecté (Android 17)
+
+- Build local uniquement : un lancement à froid ouvre une session prête sur le serveur local ; chat/streaming, génération
+  de titre, outils `bash` et `grep` fonctionnent dans l'espace de travail privé.
+- Les mises à jour ont toujours été installées avec `adb install -r` (pas de désinstallation, pas d'effacement des données) : la session
+  et les messages existants ont survécu de `0.9.11-local` → `.2` → `.3` → `.4`.
+- Synchronisation PC testée contre un serveur OpenCode PC temporaire isolé sur le LAN avec
+  config/agents/commands/skills synthétiques (y compris une skill locale de projet) et des identifiants API synthétiques :
+  - l'appairage via un lien collé `…/auth/connect/<code>` a réussi alors que le Home local restait actif ;
+  - la synchronisation a signalé fichiers/skills/identifiants ; la commande synchronisée est apparue dans l'autocomplétion `/`, la skill synchronisée
+    chargée via l'outil skill du modèle, les identifiants synchronisés apparus dans Settings →
+    Подключения (OpenAI, OpenCode Go) et réellement pris en charge par le catalogue local de fournisseurs ;
+  - un démarrage à froid avec le PC en ligne a auto-synchronisé une nouvelle commande PC ajoutée en parallèle de la connexion
+    locale ;
+  - avec le serveur PC arrêté, l'app rouverte a affiché les sessions locales et répondu à un nouveau
+    message (`Offline check: reply OK` → `OK`), tandis que la source de synchronisation affichait l'erreur hors ligne.
+- Les artefacts de test/fausses clés ont été supprimés du téléphone ensuite.
+- Synchronisation contre la configuration PC réelle (config globale ~280 Mo / 2600 fichiers incluant les visuels `m3-expressive`
+  et un `~/.opencode/bin/opencode` de 271 Mo, 44 projets, 6 identifiants stockés) via
+  l'adresse OpenTunnel :
+  - la première version bloquait car elle essayait de télécharger les énormes fichiers et interrogeait chaque emplacement de projet
+    (démarrage des plugins/serveurs MCP du PC) ;
+  - après élagage des répertoires binaires/visuels et limitation de la découverte des skills à l'emplacement PC par défaut,
+    la synchronisation se termine en environ 10–15 s via le tunnel avec progression en direct (`Файлы конфигурации:
+    49 из 57`, puis `Навыки…`, `Подключения…`, `Применение настроек…`) et se termine par
+    `Синхронизировано: файлов 57, навыков 10, подключений 6`.
+- Le build final (`.7`, non débogable) est installé à côté de l'app officielle intacte
+  (`ai.opencode.mobilecode`, 0.9.15) ; toutes les données de l'app et sessions ont été préservées à chaque
+  mise à jour sur place.
+
+## Provenance / licences
+
+- Source de l'application mobile : [anomalyco/opencode-mobile](https://github.com/anomalyco/opencode-mobile), MIT,
+  commit `dev` au moment du clonage (2026‑12‑23).
+- `libopencode_server.so` : source amont OpenCode 2.6.7 compilée nativement pour bionic Android
+  aarch64 par [bd-loser/opencode-bionic](https://github.com/bd-loser/opencode-bionic) (MIT), release
+  `v2.6.7`, SHA-256 du binaire placé dans `jniLibs` :
+  `e803f8a0a9ab1359a8cebf047eddb2508425bff4419eabfb4f579dcea8f89dbb`.
+- `librg.so` (ripgrep 16.0.0) et `libpcre2-8.so` (pcre2 10.50) issus des paquets aarch64 de Termux
+  (licences MIT/BSD).
+- OpenCode lui-même : <https://github.com/anomalyco/opencode>, MIT.
+
+## Limitations connues
+
+- Seuls les payloads natifs `arm64-v8a` sont embarqués (le téléphone de test et essentiellement tous les téléphones Android
+  modernes sont arm64).
+- L'état du serveur réside dans le stockage privé de l'app ; désinstaller l'app supprime les sessions/clés. Le stockage
+  partagé du téléphone n'est pas exposé comme espace de travail.
+- La réactivité en arrière-plan dépend de la notification du service de premier plan ; forcer l'arrêt de l'app
+  arrête le serveur jusqu'au prochain lancement.
+- La synchronisation PC copie les fichiers de configuration textuels bruts ; les gros assets binaires/média (visuels de skill `visuals/`, images,
+  archives, exécutables) et les fichiers de plus de 1 Mo sont ignorés pour garder la synchronisation rapide sur un téléphone. Les binaires de plugins et
+  MCP spécifiques au PC ne sont pas transférés ; la configuration/les agents/les commandes locaux au projet hors de
+  l'emplacement par défaut du PC ne sont pas copiés. Les fichiers `secrets/` spécifiques à la machine et
+  `cli.json`/`service.json` sont intentionnellement ignorés.
+- Les identifiants OAuth déjà présents localement sous le même ID ne sont pas écrasés (les clés API le sont).
+- Le serveur journalise des erreurs inoffensives `watcher backend not supported` parce qu'Android n'a pas
+  de surveillance de répertoires inotify pour les apps ; tout le reste fonctionne.
