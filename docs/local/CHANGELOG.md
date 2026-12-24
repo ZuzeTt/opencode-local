@@ -11,6 +11,21 @@
   longer blocks Rust behind a manual “Требуется: …” row.
 - **Compact Compilers screen:** pack descriptions in `manifest.json` shortened to one line; footer
   separator compacted; unused `settings_toolchains_requires` strings removed.
+- **Python CLI + persistent `python_run` (phone-agent follow-up):** new `libpython_cli.so`
+  standalone `python`/`python3` launcher (`scripts/python_cli.c`, `scripts/build-python-cli.sh`,
+  memfd `dlopen` interposer for app-private extension modules) using Chaquopy's
+  `libpython3.14.so` and a filesystem `PYTHONHOME` extracted from `.imy` assets once per APK
+  update (`PythonCliRuntime.kt`); `OPENCODE_PYTHON_HOME` in the tool env and
+  `workspace/.pydeps` on `PYTHONPATH`. `python_run` now keeps globals between calls in the same
+  process and its timeout limit is raised from 120 s to 600 s (default 30 s).
+- **Userland additions:** GNU make 4.4.1 and pkgconf 2.5.1 (`pkg-config`/`pkgconf`) built as
+  static musl PIE with Zig, added to `userland-map.txt` and the zstd CLI payload container;
+  `rg` is symlinked into `local-opencode/bin` -> `librg.so` (no longer only
+  `$OPENCODE_RIPGREP_PATH`).
+- **Cleanup fixes from the phone agent:** `Userland.ensureInstalled` removes stale `bin`/`ul-libs`
+  symlinks pointing to a previous `nativeLibraryDir` or missing targets before recreating current
+  links; `ToolchainManager` deletes cached pack zip/part files after successful install or removal
+  instead of leaving `toolchains/downloads` behind.
 - **TinyCC runtime header fixes:** `scripts/build-selfbuilt-userland.sh` now patches the staged
   bionic headers in `tcc-runtime.zip`: `limits.h` gets the C99 integer-limit macros
   (`LLONG_MAX/MIN`, `ULLONG_MAX`, `CHAR_BIT`, `*_MIN/MAX`, `MB_LEN_MAX`) that clang normally

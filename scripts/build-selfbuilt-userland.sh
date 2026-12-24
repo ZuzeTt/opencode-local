@@ -319,6 +319,25 @@ build_static_tools() {
     mark_ok bash
   fi
 
+  fetch make-4.4.1.tar.gz https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz
+  prepare_tar make-4.4.1.tar.gz make-4.4.1
+  if ! stamp_ok make; then
+    (cd "$SRCDIR/make-4.4.1" && ./configure "${MUSL_CONFIGURE_COMMON[@]}" --disable-nls)
+    (cd "$SRCDIR/make-4.4.1" && make -j"$JOBS" CFLAGS="$S_CFLAGS" LDFLAGS="$S_LDFLAGS")
+    install -m 755 "$SRCDIR/make-4.4.1/make" "$OUT/libcli_make.so"
+    mark_ok make
+  fi
+
+  fetch pkgconf-2.5.1.tar.xz https://distfiles.ariadne.space/pkgconf/pkgconf-2.5.1.tar.xz
+  prepare_tar pkgconf-2.5.1.tar.xz pkgconf-2.5.1
+  if ! stamp_ok pkgconf; then
+    (cd "$SRCDIR/pkgconf-2.5.1" && ./configure --host=aarch64-linux-musl --build=x86_64-pc-linux-gnu \
+      --disable-shared --enable-static --disable-nls --prefix=/usr)
+    (cd "$SRCDIR/pkgconf-2.5.1" && make -j"$JOBS" CFLAGS="$S_CFLAGS" LDFLAGS="$S_LDFLAGS")
+    install -m 755 "$SRCDIR/pkgconf-2.5.1/pkgconf" "$OUT/libcli_pkgconf.so"
+    mark_ok pkgconf
+  fi
+
   fetch onig-6.9.10.tar.gz https://github.com/kkos/oniguruma/releases/download/v6.9.10/onig-6.9.10.tar.gz
   prepare_tar onig-6.9.10.tar.gz onig-6.9.10
   if ! stamp_ok oniguruma; then

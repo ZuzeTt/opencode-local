@@ -308,12 +308,12 @@ object AndroidTools {
 
         ToolDefinition(
             "python_run",
-            "Run Python 3 code with the embedded CPython runtime (JNI, in-process). The working directory is the OpenCode workspace; stdout, stderr and errors are returned as JSON. State is not persisted between calls. Timeout is enforced by a Python trace hook (best effort: long C calls may overrun).",
+            "Run Python 3 code with the embedded CPython runtime (JNI, in-process). The working directory is the OpenCode workspace; stdout, stderr and errors are returned as JSON. Variables, functions and imported modules persist between python_run calls in the same app process. Timeout is enforced by a Python trace hook (best effort: long C calls may overrun).",
             schema(required = listOf("code")) {
                 put("code", stringProp("Python source code to execute"))
-                put("timeout_ms", intProp("Timeout in milliseconds (default 30000, max 120000)", 1000, 120000))
+                put("timeout_ms", intProp("Timeout in milliseconds (default 30000, max 600000)", 1000, 600000))
             },
-        ) { context, args -> PythonRuntime.run(context, args.reqStr("code"), (args.int("timeout_ms") ?: 30000).coerceIn(1000, 120000)) },
+        ) { context, args -> PythonRuntime.run(context, args.reqStr("code"), (args.int("timeout_ms") ?: 30000).coerceIn(1000, 600000)) },
 
         ToolDefinition(
             "python_info",

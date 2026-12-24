@@ -56,6 +56,11 @@ object Userland {
         val gitExec = gitExecDir(context)
         gitTemplatesDir(context)
 
+        // Drop symlinks left by a previous APK install (old nativeLibraryDir) or removed packs;
+        // current nativeLibraryDir entries are then recreated from the manifest below.
+        cleanupStaleLinks(libs, nativeDir)
+        cleanupStaleLinks(bin, nativeDir)
+
         context.assets.open(MAP_ASSET).bufferedReader().useLines { lines ->
             for (raw in lines) {
                 val line = raw.trim()
@@ -91,6 +96,19 @@ object Userland {
         if (!wgetrc.isFile || wgetrc.readText() != desired) {
             wgetrc.parentFile?.mkdirs()
             wgetrc.writeText(desired)
+        }
+    }
+
+    private fun cleanupStaleLinks(dir: File, nativeDir: File) {
+        val nativePrefix = nativeDir.absolutePath + "/"
+        dir.listFiles()?.forEach { file ->
+            if (!Files.isSymbolicLink(file.toPath())) return@forEach
+            val target = runCatching { Files.readSymbolicLink(file.toPath()).toString() }.getOrNull().orEmpty()
+            val exists = runCatching { file.exists() }.getOrDefault(false)
+            val oldNativeDir = target.startsWith("/data/app/") && !target.startsWith(nativePrefix)
+            if (!exists || oldNativeDir) {
+                runCatching { Files.deleteIfExists(file.toPath()) }
+            }
         }
     }
 

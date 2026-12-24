@@ -75,8 +75,17 @@ No dangerous permission needed:
 - `permissions_status` → `android_permissions_status` — granted runtime perms + listener/accessibility
   state.
 - `python_run` → `android_python_run` — run Python 3.14 code in the embedded CPython (JNI); args
-  `code`, optional `timeout_ms` (1–120 s); returns JSON `{ok, stdout, stderr, duration_ms, error?}`;
-  cwd is the OpenCode workspace, fresh globals each call, output clipped at 64 KB.
+  `code`, optional `timeout_ms` (default 30 s, max 600 s); returns JSON
+  `{ok, stdout, stderr, duration_ms, error?}`; cwd is the OpenCode workspace, variables/functions/
+  imported modules persist between calls in the same app process, output clipped at 64 KB.
+- **Standalone Python CLI (main after `.19`)**: `libpython_cli.so` in nativeLibraryDir is
+  symlinked as `python`/`python3` in `local-opencode/bin`; it dlopen()s Chaquopy's
+  `libpython3.14.so`, sets `PYTHONHOME` to `files/local-opencode/python` (extracted from the
+  Chaquopy `.imy` assets once per APK update by `PythonCliRuntime.kt`) and calls `Py_BytesMain`.
+  App-private extension `.so` files in `lib-dynload` are loaded through a memfd `dlopen`
+  interposer. This gives shell/background scripts a real separate CPython process (`python
+  script.py`, `python -m pip ...`, `python -m pytest ...` once installed) and adds
+  `workspace/.pydeps` to `PYTHONPATH`.
 - `python_info` → `android_python_info` — embedded Python version/paths/packaged distributions.
 - `js_run` → `android_js_run` — run JS via the QuickJS-NG CLI executable (`qjs -e code`); returns JSON
   `{ok, exit_code, stdout, stderr, duration_ms, error?}`; cwd is the workspace.
@@ -95,8 +104,11 @@ No dangerous permission needed:
   9.12 (multicall; 101 applets), sed 4.10, gawk 5.4.2 (`awk`), findutils 4.11 (`find`/`xargs`),
   tar 1.35, xz 5.8.5 (+`xzdec`), zstd 1.6.0, diffutils 3.12 (`diff`/`diff3`/`sdiff`/`cmp`), jq
   1.8.2 (+oniguruma 6.9.10), git 2.98.0 (with `git-remote-http`/`git-sh-i18n--envsubst` https
-  helpers), curl, wget 1.25.0, grep 3.12 (no PCRE2), gzip 1.15, bzip2 1.0.8 — 135 command names
-  symlinked into `local-opencode/bin` first in `PATH`. Executables are `libcli_*.so` and bionic
+  helpers), curl, wget 1.25.0, grep 3.12 (no PCRE2), gzip 1.15, bzip2 1.0.8, GNU make 4.4.1,
+  pkgconf 2.5.1 (`pkg-config`/`pkgconf`) — ~143 command names symlinked into
+  `local-opencode/bin` first in `PATH` (plus `rg` -> `librg.so` and `python`/`python3` from
+  CliRuntimes). `make` (~352 KB) and `pkgconf` (~119 KB) are static musl PIE payloads added to
+  `libcli_payloads.so` (main after `.19`, built from source by `build-selfbuilt-userland.sh`). Executables are `libcli_*.so` and bionic
   network shared libraries `libul_*.so` in `jniLibs/arm64-v8a`, built by
   `scripts/build-selfbuilt-userland.sh` (static musl PIE via Zig 0.17.1 for CLI tools, LTO enabled
   in `.16` except QuickJS; NDK r28c bionic dynamic for curl/wget/git + OpenSSL 4.1.1/libcurl 8.24.0;
@@ -106,7 +118,8 @@ No dangerous permission needed:
   across the static tools) to `libcli_loader.so`, which decompresses, maps ELF segments in
   anonymous memory and jumps to musl `_start` with crafted auxv (no `execve`). Legacy
   Termux `fetch-userland.py`/`build-userland.py` are deleted. `Userland.kt` creates command and
-  SONAME symlinks, extracts `cert.pem`, configures `WGETRC`, sets `GIT_EXEC_PATH`/`GIT_TEMPLATE_DIR`/
+  SONAME symlinks, cleans stale symlinks in `bin`/`ul-libs` left by a previous APK install or
+  removed packs, extracts `cert.pem`, configures `WGETRC`, sets `GIT_EXEC_PATH`/`GIT_TEMPLATE_DIR`/
   `GIT_PAGER=cat` and CA env vars, and points `SHELL` at bundled bash.
 - **Confirmation gate (`.18`, latest published)**: `ToolConfirmation.DANGEROUS_TOOLS`
   is narrowed to exactly **`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`**; the other 11 previously

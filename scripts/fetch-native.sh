@@ -9,6 +9,7 @@
 #   libqjs_cli.so          - self-built QuickJS-NG 0.18.0 static-PIE CLI
 #   librg.so               - self-built ripgrep 16.0.0 (bionic, no PCRE2)
 #   libtcc_cli.so / libtcc_wrap.so - self-built TinyCC 0.9.28 + launcher
+#   libpython_cli.so       - standalone python/python3 CLI launcher over Chaquopy libpython
 #   assets/toolchains/{userland-map.txt,tcc-runtime.zip,cert.pem}
 # They are excluded from git because libopencode_server.so exceeds GitHub's 100 MB
 # per-file limit. Run from the repository root or anywhere: scripts/fetch-native.sh
@@ -44,11 +45,14 @@ fi
 echo "[2/3] Self-building CLI tools, libraries, QuickJS, ripgrep and TinyCC…"
 bash "$ROOT/scripts/build-selfbuilt-userland.sh"
 
-echo "[3/4] Building zstd loaders and compressed payloads…"
+echo "[3/5] Building zstd loaders and compressed payloads…"
 bash "$ROOT/scripts/build-zstd-loaders.sh"
 
-echo "[4/4] Building generic downloadable-toolchain loader…"
+echo "[4/5] Building generic downloadable-toolchain loader…"
 bash "$ROOT/scripts/build-tool-loader.sh"
+
+echo "[5/5] Building standalone Python CLI launcher…"
+bash "$ROOT/scripts/build-python-cli.sh"
 
 echo "Done. Native payloads are in $DEST"
 ls -lh "$DEST"

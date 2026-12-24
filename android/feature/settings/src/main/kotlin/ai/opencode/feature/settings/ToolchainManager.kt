@@ -195,6 +195,7 @@ object ToolchainManager {
             metadataDir(context).apply { mkdirs() }
             File(metadataDir(context), "${pack.id}.json").writeText(pack.raw.toString())
             refreshLinks(context)
+            cleanupDownloads(context, pack.id)
             val bytes = dirSize(dest)
             updatePack(pack.id) {
                 it.copy(
@@ -227,6 +228,7 @@ object ToolchainManager {
         try {
             File(packsDir(context), packId).deleteRecursively()
             File(metadataDir(context), "$packId.json").delete()
+            cleanupDownloads(context, packId)
             refreshLinks(context)
             updatePack(packId) {
                 it.copy(installed = false, installedVersion = null, installedBytes = 0L, busy = false, progress = null, error = null)
@@ -240,6 +242,18 @@ object ToolchainManager {
         } catch (error: Exception) {
             updatePack(packId) {
                 it.copy(busy = false, error = error.message ?: error.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Removes cached zip/part downloads for a pack after a successful install or removal. */
+    private fun cleanupDownloads(context: Context, packId: String) {
+        runCatching {
+            downloadsDir(context).listFiles()?.forEach { file ->
+                if (file.isFile && file.name.startsWith("$packId-") &&
+                    (file.name.endsWith(".zip") || file.name.endsWith(".part"))) {
+                    file.delete()
+                }
             }
         }
     }

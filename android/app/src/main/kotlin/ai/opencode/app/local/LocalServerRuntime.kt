@@ -129,6 +129,7 @@ object LocalServerRuntime {
         // CLI runtimes: expose nativeLibraryDir executables as friendly command names
         // (base/bin/qjs, base/bin/tcc) and put that directory first in PATH for the agent's shell.
         runCatching { TccRuntime.ensureExtracted(app) }
+        runCatching { PythonCliRuntime.ensureExtracted(app) }
         runCatching { Userland.ensureInstalled(app) }
         runCatching { ai.opencode.feature.settings.ToolchainManager.refreshLinks(app) }
         CliRuntimes.ensureWrappers(app)

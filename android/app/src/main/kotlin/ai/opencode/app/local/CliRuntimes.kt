@@ -33,6 +33,17 @@ object CliRuntimes {
         if (!binary.isFile) return
         check(binary.setExecutable(true, false) || binary.canExecute())
         linkCommand(File(binDir, "qjs"), binary)
+        val rg = File(nativeDir(context), "librg.so")
+        if (rg.isFile) {
+            rg.setExecutable(true, false)
+            linkCommand(File(binDir, "rg"), rg)
+        }
+        val pythonCli = File(nativeDir(context), "libpython_cli.so")
+        if (pythonCli.isFile) {
+            pythonCli.setExecutable(true, false)
+            linkCommand(File(binDir, "python"), pythonCli)
+            linkCommand(File(binDir, "python3"), pythonCli)
+        }
         if (TccRuntime.isExtracted(context)) {
             val tccWrapper = TccRuntime.wrapper(context)
             if (tccWrapper.isFile) {
@@ -120,6 +131,22 @@ object CliRuntimes {
                     put("wrapper", File(binDir(context), "qjs").path)
                     put("in_path", true)
                     version?.let { put("version", it) }
+                })
+                put("rg", buildJsonObject {
+                    val rgBinary = File(nativeDir(context), "librg.so")
+                    put("available", rgBinary.isFile)
+                    put("binary", rgBinary.path)
+                    put("wrapper", File(binDir(context), "rg").path)
+                    put("in_path", File(binDir(context), "rg").exists())
+                })
+                put("python", buildJsonObject {
+                    val pyCli = File(nativeDir(context), "libpython_cli.so")
+                    put("available", pyCli.isFile)
+                    put("binary", pyCli.path)
+                    put("wrapper", File(binDir(context), "python").path)
+                    put("in_path", File(binDir(context), "python").exists())
+                    put("home", PythonCliRuntime.home(context).path)
+                    put("home_extracted", File(PythonCliRuntime.home(context), "lib/python3.14/encodings/__init__.pyc").isFile)
                 })
             })
         }.toString()

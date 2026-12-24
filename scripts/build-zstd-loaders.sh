@@ -84,8 +84,8 @@ echo "==> compress static musl CLI payloads and build command index"
 STATIC_TARGETS=(
   libcli_bash.so libcli_bzip2.so libcli_cmp.so libcli_coreutils.so
   libcli_diff3.so libcli_diff.so libcli_find.so libcli_gawk.so
-  libcli_grep.so libcli_gzip.so libcli_jq.so libcli_sdiff.so
-  libcli_sed.so libcli_tar.so libcli_xargs.so libcli_xz.so
+  libcli_grep.so libcli_gzip.so libcli_jq.so libcli_make.so libcli_pkgconf.so
+  libcli_sdiff.so libcli_sed.so libcli_tar.so libcli_xargs.so libcli_xz.so
   libcli_xzdec.so libcli_zstd.so
 )
 for t in "${STATIC_TARGETS[@]}"; do

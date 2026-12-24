@@ -21,6 +21,7 @@ object ToolEnvironment {
         val binDir = CliRuntimes.binDir(context)
         val path = listOf(
             binDir,
+            File(base, "python/bin").path,
             nativeDir.path,
             "/system/bin",
             "/system/xbin",
@@ -39,6 +40,7 @@ object ToolEnvironment {
             "OPENCODE_RIPGREP_PATH" to File(nativeDir, "librg.so").path,
             "OPENCODE_TCC_RUNTIME" to TccRuntime.runtimeDir(context).path,
             "OPENCODE_TCC_BIN" to TccRuntime.nativeBinary(context).path,
+            "OPENCODE_PYTHON_HOME" to File(base, "python").path,
             "PATH" to path,
             "SHELL" to (if (bundledBash.exists()) bundledBash.path else "/system/bin/sh"),
             "TERM" to "dumb",

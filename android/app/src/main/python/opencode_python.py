@@ -5,7 +5,8 @@ Called from Kotlin (PythonRuntime.kt) as:
 and:
     opencode_python.info() -> JSON string
 
-This module intentionally keeps no state between `run` calls: every call gets fresh globals.
+`run` keeps a per-workspace globals dictionary, so variables, functions and imported modules
+persist between calls in the same app process (restart the app/server to reset state).
 """
 
 import contextlib
@@ -23,6 +24,22 @@ import traceback
 _MONOTONIC = time.monotonic
 MAX_OUTPUT_CHARS = 65536
 _TRUNCATED_MARKER = "\n…[output truncated]…\n"
+_RUN_GLOBALS = {}
+
+
+def _globals_for(workspace):
+    key = os.path.realpath(workspace) if workspace else ""
+    state = _RUN_GLOBALS.get(key)
+    if state is None:
+        state = {
+            "__name__": "__main__",
+            "__builtins__": __builtins__,
+            "__doc__": None,
+            "__package__": None,
+            "__spec__": None,
+        }
+        _RUN_GLOBALS[key] = state
+    return state
 
 
 def _clip(text):
@@ -113,7 +130,7 @@ def _add_pydeps(workspace):
 
 def run(code, workspace, home, tmp, timeout_ms=30000):
     """Execute `code` with stdout/stderr captured and return a JSON result string."""
-    timeout_s = max(0.5, min(float(timeout_ms or 30000) / 1000.0, 300.0))
+    timeout_s = max(0.5, min(float(timeout_ms or 30000) / 1000.0, 600.0))
     started = _MONOTONIC()
     deadline = started + timeout_s
     out = io.StringIO()
@@ -162,13 +179,7 @@ def run(code, workspace, home, tmp, timeout_ms=30000):
             raise TimeoutError("Python code exceeded timeout of %.3g s" % timeout_s)
         return _trace
 
-    globals_dict = {
-        "__name__": "__main__",
-        "__builtins__": __builtins__,
-        "__doc__": None,
-        "__package__": None,
-        "__spec__": None,
-    }
+    globals_dict = _globals_for(workspace)
 
     try:
         if workspace:

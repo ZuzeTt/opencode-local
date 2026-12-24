@@ -61,6 +61,7 @@ BIN	logname	libcli_coreutils.so
 BIN	ls	libcli_coreutils.so
 BIN	lzcat	libcli_xz.so
 BIN	lzma	libcli_xz.so
+BIN	make	libcli_make.so
 BIN	md5sum	libcli_coreutils.so
 BIN	mkdir	libcli_coreutils.so
 BIN	mkfifo	libcli_coreutils.so
@@ -75,6 +76,8 @@ BIN	numfmt	libcli_coreutils.so
 BIN	od	libcli_coreutils.so
 BIN	paste	libcli_coreutils.so
 BIN	pathchk	libcli_coreutils.so
+BIN	pkg-config	libcli_pkgconf.so
+BIN	pkgconf	libcli_pkgconf.so
 BIN	pr	libcli_coreutils.so
 BIN	printenv	libcli_coreutils.so
 BIN	printf	libcli_coreutils.so
