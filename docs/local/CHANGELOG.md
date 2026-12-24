@@ -1,5 +1,19 @@
 # Changelog — local fork
 
+## Unreleased on `main` (after `.21`)
+
+- **MCP toolchain download bridge:** new Android MCP tools `toolchains_list`, `toolchains_install`
+  and `toolchains_remove` (visible to the local agent as `android_toolchains_*`). The agent can
+  list downloadable packs (id, title, version, size, license, `requires`, installed state,
+  progress/error), start a background install by id — missing dependencies are installed
+  automatically — poll `toolchains_list` while downloading, and remove packs. Installs use the
+  same `ToolchainManager` pipeline as Settings → Compilers (SHA-256, zip unpack, symlinks/conf,
+  `OC_TOOLCHAINS_DIR`), and `toolchains_install` marks the pack busy synchronously before
+  returning so immediate polling is race-free. Verified on phone via the debug app's local MCP
+  endpoint: `tools/call toolchains_list` returned clang/rust status, `tools/call
+  toolchains_install {"id":"clang"}` returned `status: started`, polling showed progress
+  13→21→25→31→37→43→71% and then `installed: true, installed_version: "23.1.8-2"`.
+
 ## `0.9.11-local.21` (latest published, versionCode 21)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21>

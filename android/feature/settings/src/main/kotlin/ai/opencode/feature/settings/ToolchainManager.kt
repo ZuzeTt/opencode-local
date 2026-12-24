@@ -1,7 +1,10 @@
 package ai.opencode.feature.settings
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,6 +82,7 @@ object ToolchainManager {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val lock = Any()
+    private val installScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(ToolchainState())
     val state: StateFlow<ToolchainState> = _state.asStateFlow()
 
@@ -131,17 +135,30 @@ object ToolchainManager {
         installWithDependencies(context, pack, mutableSetOf())
     }
 
+    /** Starts a background install (used by the MCP toolchain bridge); progress is in [state]. */
+    fun installAsync(context: Context, pack: ToolchainPack) {
+        val current = _state.value.packs.firstOrNull { it.pack.id == pack.id }
+        if (current?.busy == true) return
+        updatePack(pack.id) { it.copy(busy = true, error = null, progress = null) }
+        val appContext = context.applicationContext
+        installScope.launch {
+            installWithDependencies(appContext, pack, mutableSetOf(), alreadyMarkedBusy = true)
+        }
+    }
+
     private suspend fun installWithDependencies(
         context: Context,
         pack: ToolchainPack,
         chain: MutableSet<String>,
+        alreadyMarkedBusy: Boolean = false,
     ) {
         if (!chain.add(pack.id)) {
+            if (alreadyMarkedBusy) updatePack(pack.id) { it.copy(busy = false, error = "Dependency cycle") }
             throw IllegalStateException("Dependency cycle: ${chain.joinToString(" -> ")} -> ${pack.id}")
         }
         val current = _state.value.packs.firstOrNull { it.pack.id == pack.id }
-        if (current?.busy == true) return
-        updatePack(pack.id) { it.copy(busy = true, error = null, progress = null) }
+        if (current?.busy == true && !alreadyMarkedBusy) return
+        if (!alreadyMarkedBusy) updatePack(pack.id) { it.copy(busy = true, error = null, progress = null) }
         try {
             // Missing prerequisites (e.g. Clang for Rust) are downloaded and installed automatically.
             for (req in pack.requires) {

@@ -89,7 +89,20 @@ No dangerous permission needed:
 - `python_info` → `android_python_info` — embedded Python version/paths/packaged distributions.
 - `js_run` → `android_js_run` — run JS via the QuickJS-NG CLI executable (`qjs -e code`); returns JSON
   `{ok, exit_code, stdout, stderr, duration_ms, error?}`; cwd is the workspace.
-- `runtimes_status` → `android_runtimes_status` — reports Python JNI + QuickJS CLI + TinyCC availability/version/path.
+- `runtimes_status` → `android_runtimes_status` — reports Python JNI + CLI Python + QuickJS CLI + TinyCC + `rg`/make/pkg-config availability/version/path.
+- `toolchains_list` → `android_toolchains_list` — list downloadable compiler/toolchain packs from
+  `ZuzeTt/opencode-local-toolchains` with id/title/version/size/license/`requires`/commands and
+  runtime state (`installed`, `installed_version`, `installed_bytes`, `update_available`, `busy`,
+  `progress_percent`, `error`). Optional `refresh: true` re-fetches `manifest.json`; otherwise uses
+  the cached manifest. Poll this while a background install is running.
+- `toolchains_install` → `android_toolchains_install` — args `id`; starts downloading/installing
+  the pack in the background (returns `{ok, status: started, id, version, requires}` immediately;
+  marks the pack busy synchronously). Missing `requires` packs are installed/updated first via
+  the same auto-dependency logic as the UI. The agent polls `toolchains_list` until
+  `installed=true` and `busy=false`, after which the pack's commands are in `PATH` without a
+  server restart.
+- `toolchains_remove` → `android_toolchains_remove` — args `id`; removes an installed pack
+  (blocked if another installed pack requires it).
 - `python_pip` → `android_python_pip` — run pip in the embedded Python runtime; `install ...` auto-targets
   `workspace/.pydeps` (added to `sys.path` for subsequent `python_run` calls). `install` adds
   `--only-binary=:all:` by default, so source distributions are never built (pip's build-isolation

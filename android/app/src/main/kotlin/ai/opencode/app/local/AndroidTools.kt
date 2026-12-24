@@ -46,6 +46,8 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import ai.opencode.feature.settings.ToolchainManager
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -355,10 +357,120 @@ object AndroidTools {
 
         ToolDefinition(
             "runtimes_status",
-            "Describe scripting runtimes available to the agent: Python via JNI (python_run, python_pip) and CLI runtimes placed in PATH (qjs/QuickJS-NG, tcc/TinyCC).",
+            "Describe scripting runtimes available to the agent: Python via JNI (python_run, python_pip), CLI Python, and CLI runtimes placed in PATH (qjs/QuickJS-NG, tcc/TinyCC, make, rg...).",
             schema(),
         ) { context, _ -> CliRuntimes.status(context) },
+
+        ToolDefinition(
+            "toolchains_list",
+            "List downloadable compiler/toolchain packs (id, title, version, size, license, required packs, installed state, installed version/size, current download progress/error). Call this before toolchains_install to discover pack ids; poll it while a background install is running.",
+            schema {
+                put("refresh", booleanProp("Re-fetch manifest.json from GitHub (default false; uses cached list when already loaded)"))
+            },
+        ) { context, args -> toolchainsList(context, args.bool("refresh") ?: false) },
+
+        ToolDefinition(
+            "toolchains_install",
+            "Start downloading and installing a toolchain pack by id (e.g. 'rust-tools', 'build-tools', 'go-tools') into app-private storage. Missing dependencies in 'requires' are installed automatically first (for example Rust tools depend on rust/clang). Runs in the background and returns immediately; poll toolchains_list until installed=true and busy=false, then the package's commands are available in PATH.",
+            schema(required = listOf("id")) {
+                put("id", stringProp("Pack id from toolchains_list"))
+            },
+        ) { context, args -> toolchainsInstall(context, args.reqStr("id")) },
+
+        ToolDefinition(
+            "toolchains_remove",
+            "Remove an installed toolchain pack and its commands (dependents are protected: remove dependent packs first).",
+            schema(required = listOf("id")) {
+                put("id", stringProp("Pack id from toolchains_list"))
+            },
+        ) { context, args -> toolchainsRemove(context, args.reqStr("id")) },
     )
+
+    private fun toolchainsList(context: Context, refresh: Boolean): String {
+        val before = ToolchainManager.state.value
+        if (refresh || !before.loaded) {
+            runBlocking { ToolchainManager.loadManifest(context.applicationContext) }
+        }
+        val state = ToolchainManager.state.value
+        return buildJsonObject {
+            put("ok", state.error == null)
+            state.error?.let { put("error", it) }
+            put("manifest_loaded", state.loaded)
+            put("packs", JsonArray(state.packs.map { status ->
+                val pack = status.pack
+                buildJsonObject {
+                    put("id", pack.id)
+                    put("title", pack.title)
+                    put("description", pack.description)
+                    put("version", pack.version)
+                    put("size", pack.size)
+                    put("license", pack.license)
+                    put("requires", JsonArray(pack.requires.map { JsonPrimitive(it) }))
+                    put("installed", status.installed)
+                    put("installed_version", status.installedVersion ?: "")
+                    put("installed_bytes", status.installedBytes)
+                    put("update_available", status.installed && status.installedVersion != pack.version)
+                    put("busy", status.busy)
+                    put("progress_percent", status.progress?.let { (it * 100).toInt() } ?: -1)
+                    status.error?.let { put("error", it) }
+                    put("commands", JsonArray(pack.commands.map { JsonPrimitive(it.name) }))
+                }
+            }))
+        }.toString()
+    }
+
+    private fun toolchainsInstall(context: Context, rawId: String): String {
+        val id = rawId.trim()
+        if (id.isEmpty()) throw ToolException("Missing toolchain pack id")
+        runBlocking { ToolchainManager.loadManifest(context.applicationContext) }
+        var state = ToolchainManager.state.value
+        var status = state.packs.firstOrNull { it.pack.id.equals(id, ignoreCase = true) }
+            ?: throw ToolException(
+                "Unknown toolchain pack '$id'. Available: " + state.packs.joinToString(", ") { it.pack.id },
+            )
+        if (status.busy) {
+            return buildJsonObject {
+                put("ok", true)
+                put("status", "already_busy")
+                put("id", status.pack.id)
+                put("version", status.pack.version)
+            }.toString()
+        }
+        if (status.installed && status.installedVersion == status.pack.version) {
+            return buildJsonObject {
+                put("ok", true)
+                put("status", "already_installed")
+                put("id", status.pack.id)
+                put("version", status.pack.version)
+                put("installed_bytes", status.installedBytes)
+            }.toString()
+        }
+        val pack = status.pack
+        ToolchainManager.installAsync(context.applicationContext, pack)
+        return buildJsonObject {
+            put("ok", true)
+            put("status", "started")
+            put("id", pack.id)
+            put("version", pack.version)
+            put("requires", JsonArray(pack.requires.map { JsonPrimitive(it) }))
+            put("message", "Installation started in background. Poll toolchains_list until installed=true and busy=false.")
+        }.toString()
+    }
+
+    private fun toolchainsRemove(context: Context, rawId: String): String {
+        val id = rawId.trim()
+        if (id.isEmpty()) throw ToolException("Missing toolchain pack id")
+        runBlocking { ToolchainManager.remove(context.applicationContext, id) }
+        val status = ToolchainManager.state.value.packs.firstOrNull { it.pack.id.equals(id, ignoreCase = true) }
+        return buildJsonObject {
+            put("ok", status?.error == null)
+            put("id", id)
+            status?.let {
+                put("installed", it.installed)
+                it.error?.let { error -> put("error", error) }
+            } ?: put("message", "Pack removed (not in current manifest cache).")
+        }.toString()
+    }
 
     fun call(context: Context, name: String, args: JsonObject): ToolOutcome {
         val definition = definitions.firstOrNull { it.name == name }
