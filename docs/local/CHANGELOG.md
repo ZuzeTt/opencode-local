@@ -1,5 +1,9 @@
 ## `0.9.11-local.25` (latest published, versionCode 25)
 
+- **Packs `doc-tools` 1.2 and `shell-tools` 1.2 (GHC-cross):** replaced static official pandoc/shellcheck with true GHC 9.12.2 cross-compiled aarch64-linux-android33 dynamic PIEs from termux/ghc-cross-tools + cabal-install 3.16.1.0. `doc-tools-1.2-arm64.zip` (65 MB, SHA-256 `eea261f4885c6269c8f65855948813020db5e1be16d368e7576e24afd7e1440c`): pandoc 3.15 + bundled libgmp/libffi/libiconv/liblua5.4/libz/android-* libs; `shell-tools-1.2-arm64.zip` (5.1 MB, SHA-256 `d68bd276e5f9732f876d1687377c2f8ca48169a6465a7c3ac9e5c1793513e442`): shellcheck 0.12.0 + bundled libs. Both verified on phone via MCP clean install. No new APK required (manifest-driven packs on release `.25`).
+
+
+
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25>
 (versionCode 25, versionName `0.9.11-local.25`); previous published release is
 `v0.9.11-local.24`. APK `OpenCode-Local-0.9.11-local.25-arm64.apk`: 113,658,946 bytes, SHA-256
