@@ -28,6 +28,10 @@ Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   default, `-static`→dynamic translation. Installed old copies show **Update / Обновить** in
   Compilers; tap it after installing `.5` if still on `23.1.8-2`/`1.0`.
 
+- **Phone release verification:** `OpenCode-Local-0.9.15-local.5-arm64.apk` installed over
+  `0.9.15-local.4` with `adb install -r` (versionCode 29 → 30, `firstInstallTime` 2026-12-23
+  21:32:13 and data preserved); app and `libopencode_server.so` start with `LD_PRELOAD` shim
+  (foreground service id 4096); official app untouched.
 ## `0.9.15-local.4` (latest published, versionCode 29)
 
 Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.4>
