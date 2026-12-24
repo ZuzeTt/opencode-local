@@ -1,4 +1,36 @@
-## `0.9.11-local.24` (latest published, versionCode 24)
+## `0.9.11-local.25` (latest published, versionCode 25)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25>
+(versionCode 25, versionName `0.9.11-local.25`); previous published release is
+`v0.9.11-local.24`. APK `OpenCode-Local-0.9.11-local.25-arm64.apk`: 113,658,946 bytes, SHA-256
+`3ec2a16ebc5c98edc927702b8712af95ea040e9c4eda6b224489fa6425dc6732`, signed with the release key + v3 rotation lineage, installed in place over `.24`
+(data/sessions preserved). Root READMEs/docs/notices updated to `.25`.
+
+- **Static ET_EXEC support in `libtool_loader.so`:** `run_static` maps ET_EXEC PT_LOAD segments at
+  fixed vaddrs (base 0), computes AT_PHDR from the containing LOAD, keeps the file mapped until the
+  stack is built, zeroes all GPRs before entering the program (Linux static glibc uses incoming
+  x0 as `rtld_fini`; loader leftovers had registered a stack address with `__cxa_atexit` and
+  crashed at exit), and uses an 8MB initial stack. Needed for static `pandoc`/`shellcheck`.
+- **`media-tools` 1.1** (`media-tools-1.1-arm64.zip`, 34,440,570 bytes, SHA-256
+  `8359b911f51ee917a54e476cce9f79ca9f98de332dd10e2ef951d46f51f618dc`; requires `clang`):
+  FFmpeg/ffprobe 9.1 (NDK clang -O3, static, zlib/PNG), Tesseract 5.5.6 + leptonica 1.87.0 +
+  tessdata_fast eng/rus/osd, ImageMagick 7.1.2-38 (`magick`/`convert`/... static coders with
+  freetype/jpeg/png/tiff/webp/lcms/zlib + DejaVuSans font).
+- **`doc-tools` 1.1** (`doc-tools-1.1-arm64.zip`, 58,532,503 bytes, SHA-256
+  `bb7154fa1a80a2e904881908cd2e4b99efc2ef78aefeaad07f73e7a7e6c5d083`): qpdf 12.4.4,
+  poppler-utils 26.12.0 (`pdfattach`/`pdfdetach`/`pdffonts`/`pdfimages`/`pdfinfo`/`pdfseparate`/
+  `pdftohtml`/`pdftoppm`/`pdftops`/`pdftotext`/`pdfunite`), pandoc 3.15 official static
+  aarch64 build (`+server +lua`).
+- **`shell-tools` 1.1** (`shell-tools-1.1-arm64.zip`, 2,235,021 bytes, SHA-256
+  `ae9c02f9190f1596a779b16a6c711e4982466522ce428c0073c7720fb16e032a`): ShellCheck 0.12.0
+  official static aarch64 build, with blocked Android-app-seccomp syscalls (`set_robust_list`
+  x8=99, `rseq` x8=293) patched to harmless returns so static glibc startup/threads work.
+- **Verification:** phone debug app: FFmpeg lavfi testsrc→PNG, `magick` PNG→JPG/annotate with
+  bundled DejaVuSans, `tesseract ocr.png stdout -l eng` → `HELLO OCR 123`, languages eng/osd/rus;
+  qpdf/pdftotext/pdftoppm/pdfinfo on ImageMagick-generated PDF, qpdf check/linearize; pandoc
+  markdown→HTML; shellcheck version/lint exit codes 0/1.
+
+## `0.9.11-local.24` (previous published, versionCode 24)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24>
 (versionCode 24, versionName `0.9.11-local.24`); previous published release is

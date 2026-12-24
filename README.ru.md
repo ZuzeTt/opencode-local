@@ -10,16 +10,16 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.11-local.24`
+## Текущий релиз: `0.9.11-local.25`
 
 | | |
 | --- | --- |
-| Версия | `0.9.11-local.24` (versionCode 24) |
-| APK | `OpenCode-Local-0.9.11-local.24-arm64.apk` — **113 658 946 байт** |
-| SHA-256 | `30aade74d37a09df4de45f7f9336b2a3724a60b734307babc743d8b5a9a1ee76` |
+| Версия | `0.9.11-local.25` (versionCode 25) |
+| APK | `OpenCode-Local-0.9.11-local.25-arm64.apk` — **113 658 946 байт** |
+| SHA-256 | `3ec2a16ebc5c98edc927702b8712af95ea040e9c4eda6b224489fa6425dc6732` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
@@ -55,6 +55,13 @@ payload.
   приложения.
 - **Репозиторий только для Android (`.18`)** — удалены upstream-каталог `ios/`, iOS-workflow релиза
   и варианты iOS в шаблонах issue; форк и его нативные payload'ы только для Android.
+- **Паки media-tools, doc-tools и shell-tools (`.25`)** — загружаемые **`media-tools` 1.1**
+  (FFmpeg 9.1/ffprobe, Tesseract 5.5.6 с eng/rus/osd, ImageMagick 7.1.2-38 + DejaVuSans),
+  **`doc-tools` 1.1** (qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 static) и
+  **`shell-tools` 1.1** (ShellCheck 0.12.0 static, пропатчен под Android seccomp).
+  `tool_loader.so` теперь отображает static ET_EXEC по фиксированным адресам и обнуляет
+  регистры перед входом (чтобы работал static glibc `rtld_fini`/atexit), поэтому `pandoc`
+  и `shellcheck` запускаются через `type=static`.
 - **Пак go-tools (`.24`)** — загружаемый пак `go-tools` 1.2: тулчейн **Go 1.27.5** для
   Android arm64 (`go`, `gofmt`), **gh 2.108.0**, **shfmt 3.15.0**, **delve 1.28.0**
   (`dlv`/`delve`). Загрузчик теперь умеет запускать Go-PIE (`rt0` со стеком внутри pthread-
@@ -101,12 +108,12 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.11-local.24-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24) и
+Скачайте `OpenCode-Local-0.9.11-local.25-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25) и
 установите поверх текущей версии:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.24-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.25-arm64.apk
 ```
 
 Нужен Android 13+ на arm64-устройстве. **Не удаляйте приложение, если хотите сохранить сессии и
@@ -126,7 +133,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.24 OC_VERSION_CODE=24 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.25 OC_VERSION_CODE=25 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

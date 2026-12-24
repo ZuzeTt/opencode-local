@@ -4,7 +4,30 @@ This is the detailed on-device verification log moved out of the README. Device:
 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi. Every release update used `adb install -r`
 with the same package/signing key, preserving app data and sessions.
 
-## `0.9.11-local.24` (latest published, versionCode 24)
+## `0.9.11-local.25` (latest published, versionCode 25)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25>
+(previous published release `v0.9.11-local.24`, versionCode 24, 113,658,946 bytes, SHA-256
+`30aade74d37a09df4de45f7f9336b2a3724a60b734307babc743d8b5a9a1ee76`).
+
+- **Build/APK:** `0.9.11-local.25` (versionCode 25, versionName `0.9.11-local.25`), Android
+  13+/arm64-v8a, package `ai.opencode.mobilecode.local`. Built with
+  `OC_VERSION_NAME=0.9.11-local.25 OC_VERSION_CODE=25 ./gradlew :app:assembleRelease -x lint`,
+  signed with `scripts/sign-release.sh`. APK `OpenCode-Local-0.9.11-local.25-arm64.apk`:
+  **113,658,946 bytes**, SHA-256 `3ec2a16ebc5c98edc927702b8712af95ea040e9c4eda6b224489fa6425dc6732`.
+- **Packs verified on phone (debug app + MCP):** `media-tools` 1.1 — ffmpeg/ffprobe 9.1,
+  testsrc→PNG, `magick` PNG→JPG, annotate with bundled DejaVuSans, tesseract OCR
+  (`HELLO OCR 123`, eng/rus/osd); `doc-tools` 1.1 — qpdf 12.4.4, poppler-utils 26.12.0 qpdf
+  check/linearize + pdfinfo/pdftoppm, pandoc 3.15 markdown→HTML; `shell-tools` 1.1 — shellcheck
+  0.12.0 version/lint, exit 1 on warnings, exit 0 on clean script.
+- **Loader static ET_EXEC:** fixed-vaddr mapping + zeroed GPRs before entry + 8MB stack; static
+  musl/multicall test `hello` and official static pandoc/shellcheck run under app UID.
+- **Release `.25` in-place install:** `adb install -r OpenCode-Local-0.9.11-local.25-arm64.apk`
+  over `.24` on the Realme GT Neo 6; versionCode 25 / versionName `0.9.11-local.25`;
+  `firstInstallTime` preserved, data/sessions preserved. Debug package uninstalled, adb forwards
+  cleaned, `svc power stayon false` restored.
+
+## `0.9.11-local.24` (previous published, versionCode 24)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24>
 (previous published release `v0.9.11-local.23`, versionCode 23, 113,654,850 bytes, SHA-256

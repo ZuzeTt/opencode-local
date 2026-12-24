@@ -9,16 +9,16 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.11-local.24`
+## Current release: `0.9.11-local.25`
 
 | | |
 | --- | --- |
-| Version | `0.9.11-local.24` (versionCode 24) |
-| APK | `OpenCode-Local-0.9.11-local.24-arm64.apk` — **113,658,946 bytes** |
-| SHA-256 | `30aade74d37a09df4de45f7f9336b2a3724a60b734307babc743d8b5a9a1ee76` |
+| Version | `0.9.11-local.25` (versionCode 25) |
+| APK | `OpenCode-Local-0.9.11-local.25-arm64.apk` — **113,658,946 bytes** |
+| SHA-256 | `3ec2a16ebc5c98edc927702b8712af95ea040e9c4eda6b224489fa6425dc6732` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Highlights
@@ -51,6 +51,12 @@ scripting runtimes and a self-built native payload.
   `singleTop`/`onNewIntent` and queues requests, so it appears even when the app is minimized.
 - **Android-only repository (`.18`)** — removed the upstream `ios/` tree, the iOS release workflow
   and iOS issue-form options; the fork and its native payloads are Android-only.
+- **Media, document and shell packs (`.25`)** — downloadable **`media-tools` 1.1** (FFmpeg 9.1 /
+  ffprobe, Tesseract 5.5.6 with eng/rus/osd tessdata, ImageMagick 7.1.2-38 `magick`/`convert`
+  + DejaVuSans), **`doc-tools` 1.1** (qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 static) and
+  **`shell-tools` 1.1** (ShellCheck 0.12.0 static, patched for Android seccomp). `tool_loader.so`
+  now maps static ET_EXEC binaries at fixed vaddrs and zeroes GPRs before entry (static glibc
+  `rtld_fini`/atexit works), so `pandoc` and `shellcheck` run via `type=static`.
 - **Go tools pack (`.24`)** — downloadable `go-tools` 1.2 pack: **Go 1.27.5** Android arm64
   toolchain (`go`, `gofmt`, cross-built with host bootstrap and Termux Android netlink/pidfd
   patches), **gh 2.108.0**, **shfmt 3.15.0**, **delve 1.28.0** (`dlv`/`delve`). The in-process
@@ -95,12 +101,12 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.11-local.24-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24), then install
+Download `OpenCode-Local-0.9.11-local.25-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25), then install
 in place:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.24-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.25-arm64.apk
 ```
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -120,7 +126,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.24 OC_VERSION_CODE=24 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.25 OC_VERSION_CODE=25 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 
