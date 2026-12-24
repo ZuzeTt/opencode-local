@@ -339,11 +339,11 @@
     <string name="settings_toolchains_loading">Loading available toolchains…</string>
     <string name="settings_toolchains_empty">No downloadable toolchains yet.</string>
     <string name="settings_toolchains_retry">Retry</string>
-    <string name="settings_toolchains_download">Download &amp; install</string>
+    <string name="settings_toolchains_download">Download</string>
     <string name="settings_toolchains_remove">Remove</string>
     <string name="settings_toolchains_downloading">Downloading…</string>
     <string name="settings_toolchains_installing">Installing…</string>
     <string name="settings_toolchains_installed">Installed %1$s</string>
-    <string name="settings_toolchains_info">Version %1$s · %2$s · %3$s</string>
+    <string name="settings_toolchains_info">%1$s · %2$s</string>
     <string name="settings_toolchains_failed">Couldn’t load toolchains: %1$s</string>
 </resources>

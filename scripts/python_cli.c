@@ -11,6 +11,7 @@
  * from a memfd with android_dlopen_ext(ANDROID_DLEXT_USE_LIBRARY_FD), like libtool_loader.so.
  */
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -98,8 +99,14 @@ void *dlopen(const char *filename, int flags) {
 #endif
 }
 
+static char g_python_home[PATH_MAX];
+static char g_local_opencode[PATH_MAX];
+static char g_exe_path[PATH_MAX];
+
 static void configure_python_env(void) {
   char home_path[PATH_MAX];
+  g_python_home[0] = 0;
+  g_local_opencode[0] = 0;
   const char *configured = getenv("OPENCODE_PYTHON_HOME");
   if (configured && *configured) {
     snprintf(home_path, sizeof home_path, "%s", configured);
@@ -110,6 +117,7 @@ static void configure_python_env(void) {
   }
   char resolved[PATH_MAX];
   const char *python_home = realpath(home_path, resolved) ? resolved : home_path;
+  snprintf(g_python_home, sizeof g_python_home, "%s", python_home);
   setenv("PYTHONHOME", python_home, 1);
 
   // Make packages installed by python_pip (workspace/.pydeps) importable from CLI Python too.
@@ -118,6 +126,7 @@ static void configure_python_env(void) {
   char *slash = strrchr(parent, '/');
   if (slash) {
     *slash = 0;
+    snprintf(g_local_opencode, sizeof g_local_opencode, "%s", parent);
     char pydeps[PATH_MAX], pythonpath[PATH_MAX * 2];
     snprintf(pydeps, sizeof pydeps, "%s/workspace/.pydeps", parent);
     const char *old = getenv("PYTHONPATH");
@@ -127,6 +136,35 @@ static void configure_python_env(void) {
   }
 }
 
+static int is_python_name(const char *base) {
+  return !strcmp(base, "python") || !strcmp(base, "python3") || !strcmp(base, "python3.14");
+}
+
+/* pip's console scripts live in PYTHONHOME/bin, but Android W^X denies executing script files
+ * from app-private storage. Expose each script as a symlink in local-opencode/bin -> this PIE
+ * launcher; when invoked under a script name, run PYTHONHOME/bin/<name> with Py_BytesMain. */
+static void sync_console_scripts(void) {
+  if (!g_python_home[0] || !g_local_opencode[0] || !g_exe_path[0]) return;
+  char src_dir[PATH_MAX], dst_dir[PATH_MAX];
+  snprintf(src_dir, sizeof src_dir, "%s/bin", g_python_home);
+  snprintf(dst_dir, sizeof dst_dir, "%s/bin", g_local_opencode);
+  DIR *d = opendir(src_dir);
+  if (!d) return;
+  struct dirent *de;
+  while ((de = readdir(d))) {
+    if (de->d_name[0] == '.') continue;
+    char src[PATH_MAX], dst[PATH_MAX];
+    snprintf(src, sizeof src, "%s/%s", src_dir, de->d_name);
+    struct stat st;
+    if (stat(src, &st) || !S_ISREG(st.st_mode)) continue;
+    snprintf(dst, sizeof dst, "%s/%s", dst_dir, de->d_name);
+    struct stat dst_st;
+    if (lstat(dst, &dst_st) == 0) continue;
+    if (symlink(g_exe_path, dst) != 0) { /* best effort */ }
+  }
+  closedir(d);
+}
+
 int main(int argc, char **argv) {
   configure_python_env();
   void *lib = NULL;
@@ -134,6 +172,7 @@ int main(int argc, char **argv) {
   ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
   if (n > 0) {
     exe[n] = 0;
+    snprintf(g_exe_path, sizeof g_exe_path, "%s", exe);
     char *slash = strrchr(exe, '/');
     if (slash) {
       *slash = 0;
@@ -152,5 +191,29 @@ int main(int argc, char **argv) {
     fprintf(stderr, "python: Py_BytesMain not found in libpython3.14.so\n");
     return 127;
   }
-  return bytes_main(argc, argv);
+  int rc;
+  if (argc >= 1 && argv[0] && g_python_home[0]) {
+    const char *slash = strrchr(argv[0], '/');
+    const char *base = slash ? slash + 1 : argv[0];
+    if (!is_python_name(base)) {
+      char script[PATH_MAX];
+      snprintf(script, sizeof script, "%s/bin/%s", g_python_home, base);
+      struct stat st;
+      if (stat(script, &st) == 0 && S_ISREG(st.st_mode)) {
+        char **nargv = (char **)calloc((size_t)argc + 2, sizeof(char *));
+        if (nargv) {
+          nargv[0] = (char *)"python3";
+          nargv[1] = script;
+          for (int i = 1; i < argc; i++) nargv[i + 1] = argv[i];
+          rc = bytes_main(argc + 1, nargv);
+          sync_console_scripts();
+          free(nargv);
+          return rc;
+        }
+      }
+    }
+  }
+  rc = bytes_main(argc, argv);
+  sync_console_scripts();
+  return rc;
 }

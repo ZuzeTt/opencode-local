@@ -182,8 +182,9 @@ Settings → Phone tools → Compilers (`ToolchainManager.kt`, `ToolchainsSettin
 optional compiler packs from `https://raw.githubusercontent.com/ZuzeTt/opencode-local-toolchains/main/manifest.json`
 and installs them into `files/toolchains/packs/<id>` after SHA-256 verification. On `main` after
 `.19`, missing dependencies in `requires` are downloaded and installed automatically (e.g. tapping
-install on Rust installs/updates Clang first), the UI no longer blocks on a manual dependency
-notice, and pack descriptions in the manifest are one short line to keep the screen compact. The APK itself
+download on Rust installs/updates Clang first); all packs are shown in one grey card as compact
+rows (title, one version/size or installed/size line, trailing download/remove action), with
+manifest descriptions kept short for the data layer only. The APK itself
 keeps only the ~14 KB generic loader `libtool_loader.so` (`scripts/tool_loader.c`); the in-APK
 server/Python/Chaquopy/TinyCC/QuickJS/userland stack is untouched and works without any pack.
 

@@ -339,11 +339,11 @@
     <string name="settings_toolchains_loading">Загрузка списка тулчейнов…</string>
     <string name="settings_toolchains_empty">Доступных для скачивания тулчейнов пока нет.</string>
     <string name="settings_toolchains_retry">Повторить</string>
-    <string name="settings_toolchains_download">Скачать и установить</string>
+    <string name="settings_toolchains_download">Скачать</string>
     <string name="settings_toolchains_remove">Удалить</string>
     <string name="settings_toolchains_downloading">Загрузка…</string>
     <string name="settings_toolchains_installing">Установка…</string>
     <string name="settings_toolchains_installed">Установлено: %1$s</string>
-    <string name="settings_toolchains_info">Версия %1$s · %2$s · %3$s</string>
+    <string name="settings_toolchains_info">%1$s · %2$s</string>
     <string name="settings_toolchains_failed">Не удалось загрузить список: %1$s</string>
 </resources>

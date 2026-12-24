@@ -1,13 +1,21 @@
 package ai.opencode.feature.settings
 
 import ai.opencode.core.ui.OpenCodeErrorText
+import ai.opencode.core.ui.OpenCodeTheme
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /** Settings › Toolchains: optional self-built compilers downloaded from the toolchains repository. */
@@ -25,6 +33,7 @@ fun ToolchainsSettingsView(store: SettingsStore) {
     val removeText = stringResource(R.string.settings_toolchains_remove)
     val downloadingText = stringResource(R.string.settings_toolchains_downloading)
     val installingText = stringResource(R.string.settings_toolchains_installing)
+    val installedFormat = stringResource(R.string.settings_toolchains_installed)
     val infoFormat = stringResource(R.string.settings_toolchains_info)
     val loadErrorText = state.error?.takeIf { state.packs.isEmpty() }?.let {
         stringResource(R.string.settings_toolchains_failed, it)
@@ -53,42 +62,56 @@ fun ToolchainsSettingsView(store: SettingsStore) {
                 SettingsButtonRow(retryText, onClick = { scope.launch { ToolchainManager.loadManifest(context) } })
             }
         }
-        state.packs.forEach { status ->
-            val pack = status.pack
-            val footer = buildString {
-                append(pack.description)
-                val details = infoFormat.format(pack.version, ToolchainManager.formatSize(pack.size), pack.license)
-                if (details.isNotBlank()) {
-                    if (isNotEmpty()) append("\n")
-                    append(details)
-                }
-            }
-            settingsSection(key = "toolchain-${pack.id}", header = pack.title, footer = footerText(footer)) {
-                when {
-                    status.busy -> SettingsValueRow(
-                        title = if (status.progress != null) downloadingText else installingText,
-                        value = status.progress?.let { "${(it * 100).toInt()}%" } ?: "",
-                    )
-                    status.installed && status.installedVersion == pack.version -> {
-                        SettingsValueRow(
-                            title = stringResource(R.string.settings_toolchains_installed, status.installedVersion.orEmpty()),
-                            value = ToolchainManager.formatSize(status.installedBytes),
-                        )
-                        SettingsDivider(inset = true)
-                        SettingsButtonRow(
-                            title = removeText,
-                            destructive = true,
-                            onClick = { scope.launch { ToolchainManager.remove(context, pack.id) } },
-                        )
+        if (state.packs.isNotEmpty()) {
+            // All packs fit into one compact card: title + one status/version line + one action.
+            settingsSection(key = "toolchains-list") {
+                state.packs.forEachIndexed { index, status ->
+                    val pack = status.pack
+                    val installedCurrent = status.installed && status.installedVersion == pack.version
+                    val summary = when {
+                        status.busy -> {
+                            val label = if (status.progress != null) downloadingText else installingText
+                            status.progress?.let { "$label ${(it * 100).toInt()}%" } ?: label
+                        }
+                        installedCurrent -> {
+                            val installed = installedFormat.format(status.installedVersion.orEmpty())
+                            "$installed · ${ToolchainManager.formatSize(status.installedBytes)}"
+                        }
+                        else -> infoFormat.format(pack.version, ToolchainManager.formatSize(pack.size))
                     }
-                    else -> SettingsButtonRow(
-                        title = downloadText,
-                        onClick = { scope.launch { ToolchainManager.install(context, pack) } },
-                    )
-                }
-                status.error?.let { error ->
-                    SettingsDivider(inset = true)
-                    OpenCodeErrorText(error, style = SettingsText.summary)
+                    SettingsRowFrame {
+                        SettingsRowText(pack.title, summary, Modifier.weight(1f), summaryLines = 1)
+                        when {
+                            status.busy -> Unit
+                            installedCurrent -> Text(
+                                removeText,
+                                style = SettingsText.title,
+                                color = OpenCodeTheme.colors.destructive,
+                                modifier = Modifier
+                                    .clickable(role = Role.Button) {
+                                        scope.launch { ToolchainManager.remove(context, pack.id) }
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                            )
+                            else -> Text(
+                                downloadText,
+                                style = SettingsText.title,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable(role = Role.Button) {
+                                        scope.launch { ToolchainManager.install(context, pack) }
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    status.error?.let { error ->
+                        SettingsDivider(inset = true)
+                        SettingsRowFrame {
+                            OpenCodeErrorText(error, style = SettingsText.summary)
+                        }
+                    }
+                    if (index < state.packs.lastIndex) SettingsDivider()
                 }
             }
         }

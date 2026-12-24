@@ -26,27 +26,15 @@ object PythonCliRuntime {
         synchronized(this) {
             if (marker.isFile && marker.readText() == stamp &&
                 File(root, "lib/python3.14/encodings/__init__.pyc").isFile) return
-            val tmp = File(root.parentFile, ".python.tmp")
-            tmp.deleteRecursively()
-            tmp.mkdirs()
-            try {
-                val pyLib = File(tmp, "lib/python3.14").apply { mkdirs() }
-                val dynload = File(pyLib, "lib-dynload").apply { mkdirs() }
-                val sitePackages = File(pyLib, "site-packages").apply { mkdirs() }
-                extractZipAsset(context, "chaquopy/stdlib-common.imy", pyLib)
-                extractZipAsset(context, "chaquopy/stdlib-arm64-v8a.imy", dynload)
-                extractZipAsset(context, "chaquopy/requirements-common.imy", sitePackages)
-                copyBootstrapModules(context, dynload)
-                File(tmp, ".extracted").writeText(stamp)
-                root.deleteRecursively()
-                if (!tmp.renameTo(root)) {
-                    tmp.copyRecursively(root, overwrite = true)
-                    tmp.deleteRecursively()
-                }
-            } catch (error: Exception) {
-                tmp.deleteRecursively()
-                throw error
-            }
+            root.mkdirs()
+            val pyLib = File(root, "lib/python3.14").apply { mkdirs() }
+            val dynload = File(pyLib, "lib-dynload").apply { mkdirs() }
+            val sitePackages = File(pyLib, "site-packages").apply { mkdirs() }
+            extractZipAsset(context, "chaquopy/stdlib-common.imy", pyLib)
+            extractZipAsset(context, "chaquopy/stdlib-arm64-v8a.imy", dynload)
+            extractZipAsset(context, "chaquopy/requirements-common.imy", sitePackages)
+            copyBootstrapModules(context, dynload)
+            File(root, ".extracted").writeText(stamp)
         }
     }
 

@@ -9,15 +9,21 @@
   `requires` packs first (Rust automatically installs/updates Clang/LLVM), propagates dependency
   failures with context and keeps install-state progress on both cards. The Compilers screen no
   longer blocks Rust behind a manual “Требуется: …” row.
-- **Compact Compilers screen:** pack descriptions in `manifest.json` shortened to one line; footer
-  separator compacted; unused `settings_toolchains_requires` strings removed.
+- **Compact Compilers screen:** all packs now fit into one grey card; each pack is a single row
+  with title, one `version · size` / `installed · size` line and a trailing text action
+  (`Скачать` / `Удалить`). Manifest descriptions, license strings and page headers/footers were
+  dropped from the UI (descriptions/licence remain in `manifest.json` and pack notices); unused
+  `settings_toolchains_requires` strings removed.
 - **Python CLI + persistent `python_run` (phone-agent follow-up):** new `libpython_cli.so`
   standalone `python`/`python3` launcher (`scripts/python_cli.c`, `scripts/build-python-cli.sh`,
   memfd `dlopen` interposer for app-private extension modules) using Chaquopy's
   `libpython3.14.so` and a filesystem `PYTHONHOME` extracted from `.imy` assets once per APK
   update (`PythonCliRuntime.kt`); `OPENCODE_PYTHON_HOME` in the tool env and
-  `workspace/.pydeps` on `PYTHONPATH`. `python_run` now keeps globals between calls in the same
-  process and its timeout limit is raised from 120 s to 600 s (default 30 s).
+  `workspace/.pydeps` on `PYTHONPATH`. pip console scripts (e.g. `pytest`) are exposed as
+  `local-opencode/bin/<name>` symlinks to the launcher, which dispatches to `PYTHONHOME/bin/<name>`
+  (since Android W^X denies executing scripts from app data); `python/bin` is also in `PATH`.
+  `python_run` now keeps globals between calls in the same process and its timeout limit is raised
+  from 120 s to 600 s (default 30 s).
 - **Userland additions:** GNU make 4.4.1 and pkgconf 2.5.1 (`pkg-config`/`pkgconf`) built as
   static musl PIE with Zig, added to `userland-map.txt` and the zstd CLI payload container;
   `rg` is symlinked into `local-opencode/bin` -> `librg.so` (no longer only
@@ -33,8 +39,18 @@
   expressions under `__TINYC__`; `uchar.h` defines `__CHAR16_TYPE__`/`__CHAR32_TYPE__` before the
   `char16_t`/`char32_t` typedefs. The checked-in `assets/toolchains/tcc-runtime.zip` was patched
   the same way (fixes building Lua with `<limits.h>`).
-- **Host verification only:** app compiles (`assembleDebug`); ThinLTO packs built on the host.
-  On-device verification is pending a phone session (phone unavailable during this change).
+- **On-device verification (debug package, Realme GT Neo 6 / Android 17):** ThinLTO Clang
+  23.1.8-2 + Rust 1.100.1-3 packs downloaded/installed in the debug UI; tapping Rust installed
+  Clang automatically first and `toolchains/downloads` was empty afterwards; `gcc`/`g++`/`clang`
+  and `rustc`/`cargo` compiled and ran (`oc-run`, `C_THIN_OK`, `CPP_THIN_OK`, `RUST_THIN_OK 42`,
+  `CARGO_THIN_OK build_ok`); standalone `python` 3.14.8 worked (`python script.py`, background
+  script, `python -m pip`), extension modules `ssl`/`sqlite3`/`ctypes` imported through the
+  memfd `dlopen` interposer; `pip install pytest` + `pytest` symlink dispatch worked
+  (`pytest 9.2.0`, 1 passed) and survived an APK update; `make 4.4.1` + `pkg-config 2.5.1`
+  worked (Makefile build, `.pc` modversion/cflags/libs); `rg 16.0.0` in PATH worked; TCC
+  `limits.h`/`math.h`/`uchar.h` fixes worked (`LLONG_MAX`, `HUGE_VAL`→`inf`, `NAN`, `char16_t`);
+  stale old-`nativeLibraryDir` symlinks were cleaned after APK update (0 old refs, 143 current);
+  compact one-card Compilers screen verified (installed/remove and not-installed/download rows).
 
 ## `0.9.11-local.19` (latest published, versionCode 19)
 

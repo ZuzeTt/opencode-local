@@ -43,6 +43,16 @@ object CliRuntimes {
             pythonCli.setExecutable(true, false)
             linkCommand(File(binDir, "python"), pythonCli)
             linkCommand(File(binDir, "python3"), pythonCli)
+            // pip console scripts live in python/bin; expose them as launcher symlinks so they
+            // can run under Android W^X (libpython_cli.so dispatches by symlink basename).
+            File(baseDir(context), "python/bin").listFiles()
+                ?.filter { it.isFile && !it.name.startsWith(".") }
+                ?.forEach { script ->
+                    val link = File(binDir, script.name)
+                    if (!link.exists() && !java.nio.file.Files.isSymbolicLink(link.toPath())) {
+                        linkCommand(link, pythonCli)
+                    }
+                }
         }
         if (TccRuntime.isExtracted(context)) {
             val tccWrapper = TccRuntime.wrapper(context)
