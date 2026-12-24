@@ -16,7 +16,8 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 
 ## Current state (as of 2026‑12‑24)
 
-- Local fork build: **`0.9.11-local.25`** (versionCode 25), installed on the user's Realme GT Neo 6
+- Next local version scheme: **`0.9.15-local.26`** (versionCode 26, base `android/v0.9.15`; not built/published yet).
+- Latest published local fork build: **`0.9.11-local.25`** (versionCode 25), installed on the user's Realme GT Neo 6
   (Android 17, arm64-v8a) **alongside** the untouched official app `ai.opencode.mobilecode` (0.9.15).
   APK `OpenCode-Local-0.9.11-local.25-arm64.apk`: 113,658,946 bytes (~108 MiB), SHA-256 `3ec2a16ebc5c98edc927702b8712af95ea040e9c4eda6b224489fa6425dc6732`.
   Adds static ET_EXEC execution (`pandoc`, `shellcheck`) and publishes packs `media-tools` 1.1,

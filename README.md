@@ -20,6 +20,7 @@ scripting runtimes and a self-built native payload.
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
 | Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
+| Fork base | upstream `android/v0.9.15` (latest official Android release) |
 
 ## Highlights
 
@@ -126,7 +127,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.25 OC_VERSION_CODE=25 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.26 OC_VERSION_CODE=26 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 

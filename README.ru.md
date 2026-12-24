@@ -133,7 +133,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.25 OC_VERSION_CODE=25 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.26 OC_VERSION_CODE=26 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

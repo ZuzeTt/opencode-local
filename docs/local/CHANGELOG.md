@@ -1,3 +1,10 @@
+## `0.9.15-local.26` (local rename, not built/published yet)
+
+Local version scheme renamed from `0.9.11-local.N` to `0.9.15-local.N` to match the fork's upstream
+base `android/v0.9.15` (latest official Android release; Android tree unchanged in upstream `dev`).
+Next local build uses `OC_VERSION_NAME=0.9.15-local.26 OC_VERSION_CODE=26`. Previous published
+release remains `v0.9.11-local.25` (artifact/hash unchanged).
+
 ## `0.9.11-local.25` (latest published, versionCode 25)
 
 - **Packs `doc-tools` 1.2 and `shell-tools` 1.2 (GHC-cross):** replaced static official pandoc/shellcheck with true GHC 9.12.2 cross-compiled aarch64-linux-android33 dynamic PIEs from termux/ghc-cross-tools + cabal-install 3.16.1.0. `doc-tools-1.2-arm64.zip` (65 MB, SHA-256 `eea261f4885c6269c8f65855948813020db5e1be16d368e7576e24afd7e1440c`): pandoc 3.15 + bundled libgmp/libffi/libiconv/liblua5.4/libz/android-* libs; `shell-tools-1.2-arm64.zip` (5.1 MB, SHA-256 `d68bd276e5f9732f876d1687377c2f8ca48169a6465a7c3ac9e5c1793513e442`): shellcheck 0.12.0 + bundled libs. Both verified on phone via MCP clean install. No new APK required (manifest-driven packs on release `.25`).
