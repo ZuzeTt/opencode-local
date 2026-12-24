@@ -6,19 +6,19 @@ OpenCode Local is a standalone Android fork of the official
 [OpenCode Mobile](https://github.com/anomalyco/opencode-mobile) app. It runs the full OpenCode server
 **on the phone itself**, keeping the phone as the primary workspace instead of a remote terminal for
 a PC. An optional paired PC only feeds it: configs, skills and provider credentials sync to the
-phone in the background. The app also ships an in-app Android MCP bridge (31 phone tools), hybrid
+phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.11-local.21`
+## Current release: `0.9.11-local.22`
 
 | | |
 | --- | --- |
-| Version | `0.9.11-local.21` (versionCode 21) |
-| APK | `OpenCode-Local-0.9.11-local.21-arm64.apk` — **113,638,466 bytes** |
-| SHA-256 | `b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e` |
+| Version | `0.9.11-local.22` (versionCode 22) |
+| APK | `OpenCode-Local-0.9.11-local.22-arm64.apk` — **113,642,562 bytes** |
+| SHA-256 | `c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Highlights
@@ -30,7 +30,7 @@ scripting runtimes and a self-built native payload.
   credentials from a PC over its authenticated API. The flow is one-way; binaries, media and files
   over 1 MB are skipped, and the local Home always stays primary. If the PC is off, the phone keeps
   working.
-- **Android MCP tools** — an in-app `android` bridge exposes 31 `android_*` tools: device info,
+- **Android MCP tools** — an in-app `android` bridge exposes 34 `android_*` tools: device info,
   clipboard, notifications, media, apps, settings, contacts, SMS, calendar, location and
   accessibility UI control. Side-effecting tools go through an **in-app confirmation gate**; since
   `.18` only `sms_send`, `ui_tap`, `ui_swipe` and `ui_type` prompt, with **Allow once / Allow for
@@ -51,6 +51,12 @@ scripting runtimes and a self-built native payload.
   `singleTop`/`onNewIntent` and queues requests, so it appears even when the app is minimized.
 - **Android-only repository (`.18`)** — removed the upstream `ios/` tree, the iOS release workflow
   and iOS issue-form options; the fork and its native payloads are Android-only.
+- **MCP toolchain downloads (`.22`)** — new `android_toolchains_list`, `android_toolchains_install`
+  and `android_toolchains_remove` MCP tools let the local agent discover, download/install in the
+  background (with automatic dependencies) and remove packs itself. First staged pack
+  `rust-tools` 1.100.1-3 adds `rustfmt`/`cargo-fmt`, `cargo-clippy`/`clippy-driver`, `rustdoc`,
+  `rust-analyzer` and `rust-analyzer-proc-macro-srv` (built with `-O3`/ThinLTO from the same Rust
+  tree); manifest/download HTTP caching disabled so fresh packs appear immediately.
 - **`.21` fixes** — `pip`/`pip3`/`pip3.14` are now commands in `PATH` out of the box, and console
   scripts such as `pytest` are exposed automatically from both `PYTHONHOME/bin` and
   `workspace/.pydeps/bin` (so `python_pip`/`--target` installs work as commands too). TinyCC runtime
@@ -73,12 +79,12 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.11-local.21-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21), then install
+Download `OpenCode-Local-0.9.11-local.22-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22), then install
 in place:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.21-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.22-arm64.apk
 ```
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -98,7 +104,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.21 OC_VERSION_CODE=21 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.22 OC_VERSION_CODE=22 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 

@@ -1,4 +1,4 @@
-# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/reworked in `.18`; downloadable self-built toolchains in `.19`; ThinLTO packs, auto deps, standalone Python CLI, make/pkg-config and cleanup in `.20`; pip/pytest command + TCC re-extraction fixes in `.21`, latest published)
+# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/reworked in `.18`; downloadable self-built toolchains in `.19`; ThinLTO packs, auto deps, standalone Python CLI, make/pkg-config and cleanup in `.20`; pip/pytest command + TCC re-extraction fixes in `.21`; MCP toolchain downloads + rust-tools pack in `.22`, latest published)
 
 ## Architecture: in-app MCP bridge
 

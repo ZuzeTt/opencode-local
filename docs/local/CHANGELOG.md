@@ -1,6 +1,13 @@
 # Changelog — local fork
 
-## Unreleased on `main` (after `.21`)
+## `0.9.11-local.22` (latest published, versionCode 22)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22>
+(versionCode 22, versionName `0.9.11-local.22`); previous published release is
+`v0.9.11-local.21`. APK `OpenCode-Local-0.9.11-local.22-arm64.apk`: 113,642,562 bytes, SHA-256
+`c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83`, signed with the release key + v3 rotation lineage, installed in place over `.21`
+(data/sessions preserved). Root READMEs/docs/notices updated to `.22`.
+
 
 - **MCP toolchain download bridge:** new Android MCP tools `toolchains_list`, `toolchains_install`
   and `toolchains_remove` (visible to the local agent as `android_toolchains_*`). The agent can
@@ -23,7 +30,7 @@
   because the in-process loader's `current_exe` is the loader stub); cargo-fmt gets
   `RUSTFMT=@BIN@/rustfmt`. Pack preloads `libc++_shared.so`, `libLLVM.so`, `librustc_driver`.
 
-## `0.9.11-local.21` (latest published, versionCode 21)
+## `0.9.11-local.21` (previous published, versionCode 21)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21>
 (versionCode 21, versionName `0.9.11-local.21`); previous published release is

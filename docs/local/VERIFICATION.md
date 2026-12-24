@@ -4,7 +4,39 @@ This is the detailed on-device verification log moved out of the README. Device:
 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi. Every release update used `adb install -r`
 with the same package/signing key, preserving app data and sessions.
 
-## `0.9.11-local.21` (latest published, versionCode 21)
+## `0.9.11-local.22` (latest published, versionCode 22)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22>
+(previous published release `v0.9.11-local.21`, versionCode 21, 113,638,466 bytes, SHA-256
+`b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e`).
+
+- **Build/APK:** `0.9.11-local.22` (versionCode 22, versionName `0.9.11-local.22`), Android
+  13+/arm64-v8a, package `ai.opencode.mobilecode.local`. Built with
+  `OC_VERSION_NAME=0.9.11-local.22 OC_VERSION_CODE=22 ./gradlew :app:assembleRelease -x lint`,
+  signed with `scripts/sign-release.sh` (release key + v3 rotation lineage;
+  signer cert SHA-256 `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`).
+  APK `OpenCode-Local-0.9.11-local.22-arm64.apk`: **113,642,562 bytes**, SHA-256 `c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83`.
+- **MCP toolchain bridge verified on phone (debug app, local MCP endpoint):**
+  `tools/call toolchains_list` returned clang/rust packs; `toolchains_install {"id":"clang"}`
+  returned `{ok:true,status:"started",...}` and polling showed progress 13→21→25→31→37→43→71%
+  then `installed:true, installed_version:"23.1.8-2"`; `toolchains_remove {"id":"clang"}`
+  removed it; manifest refresh picked up new `rust-tools` after disabling HTTP caching;
+  `toolchains_install {"id":"rust-tools"}` auto-installed/verified clang + rust dependencies and
+  installed rust-tools `1.100.1-3` (`installed:true, busy:false`).
+- **Staged pack `rust-tools` 1.100.1-3:** built from Rust 1.100.1 source with `-O3`/ThinLTO
+  using patches 0016 (`OC_TARGET_LLVM_LIBDIR`) and 0017 (`OC_CLIPPY_DRIVER`); zip
+  `rust-tools-1.100.1-arm64.zip` 25,023,031 bytes, SHA-256
+  `0a2fa689a5dfa9704b1313578754c3ae3debae5ed64cae47d8367f61fd662451`, uploaded to `packs-v1`.
+  On phone (`untrusted_app`): `rustfmt --version` → 1.11.0-stable; `cargo fmt --version` →
+  1.11.0-stable; `cargo clippy --version` → clippy 0.1.100; `cargo clippy` compiled a tiny crate
+  successfully; `rustdoc --version` → 1.100.1 and generated docs for a sample crate; `rustfmt`
+  formatted `fn main(){println!("hi");}`; `rust-analyzer --version` → 1.100.1.
+- **Release `.22` in-place install:** `adb install -r OpenCode-Local-0.9.11-local.22-arm64.apk`
+  over `.21` on the Realme GT Neo 6; versionCode 22 / versionName `0.9.11-local.22`;
+  `firstInstallTime` preserved, data/sessions preserved. Debug package uninstalled, `svc power
+  stayon false` restored; release `.22` left installed.
+
+## `0.9.11-local.21` (previous published, versionCode 21)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21>
 (previous published release `v0.9.11-local.20`, versionCode 20, 113,638,466 bytes, SHA-256

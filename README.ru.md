@@ -7,19 +7,19 @@ OpenCode Local — автономный Android-форк официальног�
 **на самом телефоне**, и телефон остаётся основным рабочим окружением, а не удалённым терминалом
 для ПК. Необязательный спаренный ПК только пополняет его: конфиги, навыки и учётные данные
 провайдеров синхронизируются на телефон в фоне. В приложении также есть встроенный Android
-MCP-мост (31 инструмент телефона), гибридные среды выполнения скриптов и самособранный нативный
+MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.11-local.21`
+## Текущий релиз: `0.9.11-local.22`
 
 | | |
 | --- | --- |
-| Версия | `0.9.11-local.21` (versionCode 21) |
-| APK | `OpenCode-Local-0.9.11-local.21-arm64.apk` — **113 638 466 байт** |
-| SHA-256 | `b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e` |
+| Версия | `0.9.11-local.22` (versionCode 22) |
+| APK | `OpenCode-Local-0.9.11-local.22-arm64.apk` — **113 642 562 байт** |
+| SHA-256 | `c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
@@ -31,7 +31,7 @@ payload.
   конфигурации, навыки и учётные данные провайдеров. Поток односторонний; бинарники, медиа и файлы
   больше 1 МБ пропускаются, а локальный Home всегда остаётся основным. Если ПК выключен, телефон
   продолжает работать.
-- **Android MCP-инструменты** — встроенный мост `android` предоставляет 31 инструмент `android_*`:
+- **Android MCP-инструменты** — встроенный мост `android` предоставляет 34 инструмента `android_*`:
   сведения об устройстве, буфер обмена, уведомления, медиа, приложения, настройки, контакты, SMS,
   календарь, геолокацию и управление UI через специальные возможности. Для инструментов с побочными
   эффектами есть **встроенное подтверждение**; с `.18` его требуют только `sms_send`, `ui_tap`,
@@ -55,6 +55,13 @@ payload.
   приложения.
 - **Репозиторий только для Android (`.18`)** — удалены upstream-каталог `ios/`, iOS-workflow релиза
   и варианты iOS в шаблонах issue; форк и его нативные payload'ы только для Android.
+- **Загрузка тулчейнов через MCP (`.22`)** — новые MCP-инструменты `android_toolchains_list`,
+  `android_toolchains_install`, `android_toolchains_remove` позволяют локальному агенту самому
+  находить, скачивать/устанавливать в фоне (с автозависимостями) и удалять паки. Первый
+  поэтапный пак `rust-tools` 1.100.1-3 добавляет `rustfmt`/`cargo-fmt`,
+  `cargo-clippy`/`clippy-driver`, `rustdoc`, `rust-analyzer` и
+  `rust-analyzer-proc-macro-srv` (собраны с `-O3`/ThinLTO из того же дерева Rust); кэширование
+  HTTP манифеста/загрузок отключено, чтобы новые паки были видны сразу.
 - **Исправления `.21`** — команды `pip`/`pip3`/`pip3.14` теперь доступны в `PATH` сразу, а
   консольные скрипты вроде `pytest` автоматически публикуются и из `PYTHONHOME/bin`, и из
   `workspace/.pydeps/bin` (поэтому работают и после установки через `python_pip`/`--target`).
@@ -79,12 +86,12 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.11-local.21-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21) и
+Скачайте `OpenCode-Local-0.9.11-local.22-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22) и
 установите поверх текущей версии:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.21-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.22-arm64.apk
 ```
 
 Нужен Android 13+ на arm64-устройстве. **Не удаляйте приложение, если хотите сохранить сессии и
@@ -104,7 +111,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.21 OC_VERSION_CODE=21 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.22 OC_VERSION_CODE=22 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 
