@@ -4,7 +4,31 @@ This is the detailed on-device verification log moved out of the README. Device:
 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi. Every release update used `adb install -r`
 with the same package/signing key, preserving app data and sessions.
 
-## `0.9.11-local.22` (latest published, versionCode 22)
+## `0.9.11-local.23` (latest published, versionCode 23)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23>
+(previous published release `v0.9.11-local.22`, versionCode 22, 113,642,562 bytes, SHA-256
+`c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83`).
+
+- **Build/APK:** `0.9.11-local.23` (versionCode 23, versionName `0.9.11-local.23`), Android
+  13+/arm64-v8a, package `ai.opencode.mobilecode.local`. Built with
+  `OC_VERSION_NAME=0.9.11-local.23 OC_VERSION_CODE=23 ./gradlew :app:assembleRelease -x lint`,
+  signed with `scripts/sign-release.sh` (release key + v3 rotation lineage). APK
+  `OpenCode-Local-0.9.11-local.23-arm64.apk`: **113,654,850 bytes**, SHA-256 `5e4aec1b0c6013b4da83fd85dad976b53eab8fe545bdd4cc949a151560c122df`.
+- **`build-tools` 1.3 pack verified on phone (debug app + MCP clean install):** CMake 4.5.2,
+  Ninja 1.13.2, Meson 1.13.0, m4 1.4.21, Perl 5.44.0 (File::Temp/Fcntl/File::Glob), Autoconf 2.73,
+  Automake 1.20, aclocal 1.20, libtoolize 2.6.2. CMake C project configure with Ninja + build +
+  `oc-run hello` → "hello from cmake"; Meson `meson setup` with default cross wrapper + `ninja` +
+  `oc-run` → "hello from meson"; autotools sample `autoreconf -fi`, `bash ./configure
+  --host=aarch64-linux-android CC=cc`, `make`, `oc-run ./hello` → "hello from autotools";
+  `libtoolize --force --copy` + `autoreconf -fi` ok. Pack zip 23,944,471 bytes, SHA-256
+  `a9402c7efe0dbfd3106ba28767000fada7f7e31a28e80a5eebc7298ee358499f`.
+- **Release `.23` in-place install:** `adb install -r OpenCode-Local-0.9.11-local.23-arm64.apk`
+  over `.22` on the Realme GT Neo 6; versionCode 23 / versionName `0.9.11-local.23`;
+  `firstInstallTime` preserved, data/sessions preserved. Debug package uninstalled, adb forwards
+  cleaned, `svc power stayon false` restored; release `.23` left installed.
+
+## `0.9.11-local.22` (previous published, versionCode 22)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22>
 (previous published release `v0.9.11-local.21`, versionCode 21, 113,638,466 bytes, SHA-256

@@ -10,16 +10,16 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.11-local.22`
+## Текущий релиз: `0.9.11-local.23`
 
 | | |
 | --- | --- |
-| Версия | `0.9.11-local.22` (versionCode 22) |
-| APK | `OpenCode-Local-0.9.11-local.22-arm64.apk` — **113 642 562 байт** |
-| SHA-256 | `c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83` |
+| Версия | `0.9.11-local.23` (versionCode 23) |
+| APK | `OpenCode-Local-0.9.11-local.23-arm64.apk` — **113 654 850 байт** |
+| SHA-256 | `5e4aec1b0c6013b4da83fd85dad976b53eab8fe545bdd4cc949a151560c122df` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
@@ -55,6 +55,15 @@ payload.
   приложения.
 - **Репозиторий только для Android (`.18`)** — удалены upstream-каталог `ios/`, iOS-workflow релиза
   и варианты iOS в шаблонах issue; форк и его нативные payload'ы только для Android.
+- **Пак build-tools (`.23`)** — новый загружаемый пак `build-tools` 1.3: **CMake 4.5.2**,
+  **Ninja 1.13.2**, **Meson 1.13.0** (обёртка со встроенным Android cross-файлом), **m4 1.4.21**,
+  **Perl 5.44.0**, **Autoconf 2.73**, **Automake 1.20**, **Libtool 2.6.2** (нативные инструменты
+  собраны с `-O3`/ThinLTO, Perl — через perl-cross). `libtool_loader.so` теперь запускает
+  скрипты пака через `bash`/`python3`/`perl` (`type=script` + `interpreter=`), а
+  `ToolchainManager` подставляет `@PACK@`/`@ROOT@`/`@BIN@` в текстовые файлы при распаковке.
+  Исправления CMake: Android-бэкенд libuv, обход отсутствующего `qsort_r`, переопределения
+  `OC_CMAKE_ROOT`/`OC_CMAKE_COMMAND` и отключение PIE `thread_local` (иначе TLS ломал bionic
+  под in-process загрузчиком).
 - **Загрузка тулчейнов через MCP (`.22`)** — новые MCP-инструменты `android_toolchains_list`,
   `android_toolchains_install`, `android_toolchains_remove` позволяют локальному агенту самому
   находить, скачивать/устанавливать в фоне (с автозависимостями) и удалять паки. Первый
@@ -86,12 +95,12 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.11-local.22-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22) и
+Скачайте `OpenCode-Local-0.9.11-local.23-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23) и
 установите поверх текущей версии:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.22-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.23-arm64.apk
 ```
 
 Нужен Android 13+ на arm64-устройстве. **Не удаляйте приложение, если хотите сохранить сессии и
@@ -111,7 +120,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.22 OC_VERSION_CODE=22 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.23 OC_VERSION_CODE=23 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

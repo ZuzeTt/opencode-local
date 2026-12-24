@@ -11,20 +11,23 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix for the problems already hit (sync, huge binaries, 16 KB warning, W^X/TCC/musl, zstd loader failures, confirmation dialog, release signing/rotation, CI, etc.). |
 | [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (31 tools) + confirmation gate, hybrid JNI/CLI scripting runtimes (Python 3.14 + pip/setuptools/ensurepip, self-built QuickJS-NG, self-built TinyCC), self-built GNU CLI userland behind zstd loaders, permissions, verification, how to add more. |
 | [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including `.20` ThinLTO/packs/Python CLI/make/pkg-config/TCC/cleanup and `.21` pip/pytest command + TCC re-extraction fixes. |
-| [CHANGELOG.md](CHANGELOG.md) | Every local build `0.9.11-local` → `.22` with what was verified (`.22` latest published, `.21` previous). |
+| [CHANGELOG.md](CHANGELOG.md) | Every local build `0.9.11-local` → `.23` with what was verified (`.23` latest published, `.22` previous). |
 | [licenses/](licenses/) + [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) | Third-party components, license texts, corresponding-source links and written offer (GPL/LGPL compliance). |
 
 ## Current state (as of 2026‑12‑24)
 
-- Local fork build: **`0.9.11-local.22`** (versionCode 22), installed on the user's Realme GT Neo 6
+- Local fork build: **`0.9.11-local.23`** (versionCode 23), installed on the user's Realme GT Neo 6
   (Android 17, arm64-v8a) **alongside** the untouched official app `ai.opencode.mobilecode` (0.9.15).
-  APK `OpenCode-Local-0.9.11-local.22-arm64.apk`: 113,642,562 bytes (~108 MiB), SHA-256
-  `c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83`. Adds the MCP toolchain download bridge (`toolchains_list`, background
-  `toolchains_install`, `toolchains_remove`) and the first staged pack `rust-tools` 1.100.1-3
-  (rustfmt/cargo-fmt, cargo-clippy/clippy-driver, rustdoc, rust-analyzer +
-  rust-analyzer-proc-macro-srv; requires `rust`), plus HTTP cache disabling for fresh manifests.
-  Signed with the dedicated release key + v3 proof-of-rotation lineage. Installed via
-  `adb install -r` over `.21`, data/sessions preserved, app + local server running. Published.
+  APK `OpenCode-Local-0.9.11-local.23-arm64.apk`: 113,654,850 bytes (~108 MiB), SHA-256 `5e4aec1b0c6013b4da83fd85dad976b53eab8fe545bdd4cc949a151560c122df`.
+  Adds the downloadable `build-tools` 1.3 pack (CMake 4.5.2, Ninja 1.13.2, Meson 1.13.0, m4,
+  Perl 5.44, Autoconf 2.73, Automake 1.20, Libtool 2.6.2), script-tool dispatch in
+  `libtool_loader.so` and `@PACK@` text relocation in `ToolchainManager`. Signed with the release
+  key + v3 rotation lineage; installed over `.22` with `adb install -r` (data preserved).
+- **`.23` changes (published):** `libtool_loader.so` `type=script` + `interpreter=` support;
+  placeholder expansion for unpacked pack text files; `build-tools` 1.3 pack published in
+  `ZuzeTt/opencode-local-toolchains` (`build-tools-1.3-arm64.zip`, 23,944,471 bytes, SHA-256
+  `a9402c7efe0dbfd3106ba28767000fada7f7e31a28e80a5eebc7298ee358499f`), verified on phone: CMake
+  configure/build/run, Meson setup/build/run, autoreconf/configure/make/run, libtoolize.
 - **`.22` changes (published):** Android MCP tools `toolchains_list` / `toolchains_install` /
   `toolchains_remove` (visible as `android_toolchains_*`): list packs with version/size/requires/
   installed state/progress, start background install by id (synchronous busy mark, auto deps, poll
@@ -88,14 +91,14 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
   `ios/` tree + `.github/workflows/ios-release.yml` removed; issue templates and
   `label-issue-platform.yml` Android-only). Root READMEs updated to `.18`;
   `THIRD_PARTY_NOTICES.md` unchanged.
-- Latest published release: **`v0.9.11-local.22`**,
-  <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22>, APK
-  `OpenCode-Local-0.9.11-local.22-arm64.apk` (113,642,562 bytes, SHA-256 `c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83`).
-  Previous published release: `v0.9.11-local.21` (versionCode 21), APK
-  `OpenCode-Local-0.9.11-local.21-arm64.apk` (113,638,466 bytes, SHA-256
-  `b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e`). Older:
-  `v0.9.11-local.20` (versionCode 20, APK 113,638,466 bytes, SHA-256
-  `a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88`).
+- Latest published release: **`v0.9.11-local.23`**,
+  <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23>, APK
+  `OpenCode-Local-0.9.11-local.23-arm64.apk` (113,654,850 bytes, SHA-256 `5e4aec1b0c6013b4da83fd85dad976b53eab8fe545bdd4cc949a151560c122df`).
+  Previous published release: `v0.9.11-local.22` (versionCode 22), APK
+  `OpenCode-Local-0.9.11-local.22-arm64.apk` (113,642,562 bytes, SHA-256
+  `c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83`). Older:
+  `v0.9.11-local.21` (versionCode 21, APK 113,638,466 bytes, SHA-256
+  `b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e`).
 - Bundled server: self-built OpenCode **2.6.7** native bionic aarch64 (raw payload 158,992,648
   bytes), running on `127.0.0.1:4096` under the app's UID in a foreground service
   (`LocalServerService`). Since `.17` the payload is stored zstd-compressed in
@@ -111,8 +114,8 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
   live progress. Phone stays fully usable when the PC is off. `PcSync` now has pure credential
   planning helpers + 24 unit tests (`PcSyncTests`).
 - GitHub: <https://github.com/ZuzeTt/opencode-local> (`main` branch, orphan single-commit history
-  because the local clone was shallow/filtered; latest published release `v0.9.11-local.22`,
-  previous `v0.9.11-local.21`). The fork is Android-only since `.18` (`ios/` removed).
+  because the local clone was shallow/filtered; latest published release `v0.9.11-local.23`,
+  previous `v0.9.11-local.22`). The fork is Android-only since `.18` (`ios/` removed).
 - README is maintained in **English** (`README.md`) and **Russian** (`README.ru.md`) only; the
   older non-English/Russian translations were removed in `.17`. Detailed verification evidence
   lives in [VERIFICATION.md](VERIFICATION.md). License/third-party notices live in
@@ -137,7 +140,7 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
    (`scripts/fetch-native.sh`: `build-opencode-android.sh` → `build-selfbuilt-userland.sh` →
    `build-zstd-loaders.sh`; host `zstd` is a build prerequisite); legacy Termux
    `fetch-userland.py`/`build-userland.py` are deleted. Attach APKs to GitHub Releases, not git.
-   Release `v0.9.11-local.22` is published (latest; previous `v0.9.11-local.21`); do not publish
+   Release `v0.9.11-local.23` is published (latest; previous `v0.9.11-local.22`); do not publish
    future releases without an explicit user request.
 5. **Never bypass the confirmation gate**: exactly four `android_*` tools (`sms_send`, `ui_tap`,
    `ui_swipe`, `ui_type`) require confirmation. By default they block on the in-app Allow once /

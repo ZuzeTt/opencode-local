@@ -1,8 +1,36 @@
+## `0.9.11-local.23` (latest published, versionCode 23)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23>
+(versionCode 23, versionName `0.9.11-local.23`); previous published release is
+`v0.9.11-local.22`. APK `OpenCode-Local-0.9.11-local.23-arm64.apk`: 113,654,850 bytes, SHA-256
+`5e4aec1b0c6013b4da83fd85dad976b53eab8fe545bdd4cc949a151560c122df`, signed with the release key + v3 rotation lineage, installed in place over `.22`
+(data/sessions preserved). Root READMEs/docs/notices updated to `.23`.
+
+- **Downloadable `build-tools` 1.3 pack** (`ZuzeTt/opencode-local-toolchains` release `packs-v1`,
+  `build-tools-1.3-arm64.zip`, 23,944,471 bytes, SHA-256
+  `a9402c7efe0dbfd3106ba28767000fada7f7e31a28e80a5eebc7298ee358499f`): CMake 4.5.2, Ninja 1.13.2,
+  Meson 1.13.0, m4 1.4.21, Perl 5.44.0, Autoconf 2.73, Automake 1.20, Libtool 2.6.2 (18 commands).
+  CMake/Ninja/m4/Perl built with NDK r28c clang `-O3 -DNDEBUG -flto=thin`; Meson + Autotools
+  scripts/m4 packaged with `@PACK@` relocation.
+- **Script tools in `libtool_loader.so`:** `type=script` + `interpreter=` runs pack shell/Python/
+  Perl scripts via an interpreter in PATH (Android W^X forbids executing scripts from app-private
+  storage). `ToolchainManager` expands `@PACK@`/`@ROOT@`/`@BIN@` placeholders in small text files
+  during unpack (Perl Config, autotools scripts, Meson wrapper/cross file).
+- **CMake Android fixes** (`patches/cmake/0001-android-build.patch`): libarchive `android_lf.h` stub,
+  cmzstd no-`qsort_r` fallback, cmlibuv Android/Linux backend + `sched_setaffinity`, env overrides
+  `OC_CMAKE_ROOT`/`OC_CMAKE_COMMAND`, and disabling PIE `thread_local` (bionic TLS corruption when
+  the loader maps the PIE via `android_dlopen_ext`). Manifest cmake env also sets
+  `PREFIX=@PACK@` for CMake 4.5's host-Android `$PREFIX/include/android/api-level.h` probe.
+- **Meson wrapper:** `meson setup` defaults to bundled `share/meson/android-cross.ini`
+  (`cc`/`c++`/`llvm-ar`/`llvm-strip`, `exe_wrapper=oc-run`, host android/aarch64,
+  `needs_exe_wrapper=true`, `-O3 -DNDEBUG`) unless the user passes `--cross-file`.
+- **Autotools env:** `AUTOM4TE`/`AUTOCONF`/`AUTOHEADER`/`ACLOCAL`/`AUTOMAKE`/`LIBTOOLIZE` point to
+  PATH commands so autoreconf children use the loader wrappers rather than unexecutable pack paths;
+  host `/usr/bin/sed`, `/usr/bin/m4`, `/usr/bin/perl` references rewritten to `sed`/`m4`/`perl`.
+
 # Changelog — local fork
 
-- **Downloadable `build-tools` pack support (preparing `.23`):** script tool support and pack text relocation.
-
-## `0.9.11-local.22` (latest published, versionCode 22)
+## `0.9.11-local.22` (previous published, versionCode 22)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22>
 (versionCode 22, versionName `0.9.11-local.22`); previous published release is

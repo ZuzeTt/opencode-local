@@ -9,16 +9,16 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.11-local.22`
+## Current release: `0.9.11-local.23`
 
 | | |
 | --- | --- |
-| Version | `0.9.11-local.22` (versionCode 22) |
-| APK | `OpenCode-Local-0.9.11-local.22-arm64.apk` — **113,642,562 bytes** |
-| SHA-256 | `c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83` |
+| Version | `0.9.11-local.23` (versionCode 23) |
+| APK | `OpenCode-Local-0.9.11-local.23-arm64.apk` — **113,654,850 bytes** |
+| SHA-256 | `5e4aec1b0c6013b4da83fd85dad976b53eab8fe545bdd4cc949a151560c122df` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Highlights
@@ -51,6 +51,15 @@ scripting runtimes and a self-built native payload.
   `singleTop`/`onNewIntent` and queues requests, so it appears even when the app is minimized.
 - **Android-only repository (`.18`)** — removed the upstream `ios/` tree, the iOS release workflow
   and iOS issue-form options; the fork and its native payloads are Android-only.
+- **Build tools pack (`.23`)** — new downloadable `build-tools` 1.3 pack with **CMake 4.5.2**,
+  **Ninja 1.13.2**, **Meson 1.13.0** (wrapper with bundled Android cross file), **m4 1.4.21**,
+  **Perl 5.44.0**, **Autoconf 2.73**, **Automake 1.20** and **Libtool 2.6.2** (native tools
+  built with `-O3`/ThinLTO; Perl cross-built with perl-cross). `libtool_loader.so` now runs pack
+  scripts through `bash`/`python3`/`perl` (`type=script` + `interpreter=`), and
+  `ToolchainManager` expands `@PACK@`/`@ROOT@`/`@BIN@` placeholders in unpacked text files so the
+  Autotools/Perl scripts are relocatable. CMake fixes: Android libuv backend, Android `qsort_r`
+  fallback, `OC_CMAKE_ROOT`/`OC_CMAKE_COMMAND` overrides and no PIE `thread_local` (avoids bionic
+  TLS corruption under the in-process loader).
 - **MCP toolchain downloads (`.22`)** — new `android_toolchains_list`, `android_toolchains_install`
   and `android_toolchains_remove` MCP tools let the local agent discover, download/install in the
   background (with automatic dependencies) and remove packs itself. First staged pack
@@ -79,12 +88,12 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.11-local.22-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22), then install
+Download `OpenCode-Local-0.9.11-local.23-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23), then install
 in place:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.22-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.23-arm64.apk
 ```
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -104,7 +113,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.22 OC_VERSION_CODE=22 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.23 OC_VERSION_CODE=23 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 
