@@ -12,6 +12,9 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <signal.h>
+#include <ucontext.h>
+#include <unwind.h>
 
 /*
  * Generic in-process loader for downloaded toolchain packs.
@@ -29,7 +32,8 @@
  * A tool is selected by argv[0]'s basename (wrapper symlinks in local-opencode/bin -> this
  * executable). `<OC_TOOLCHAINS_DIR>/tools/<name>.conf` is a small line-based config:
  *   binary=packs/<pack>/bin/<tool>      (relative to OC_TOOLCHAINS_DIR, or absolute)
- *   type=dynamic|static                 (default dynamic)
+ *   type=dynamic|static|script          (default dynamic)
+ *   interpreter=python3|bash|/abs/path  (for type=script: execvp interpreter with script path)
  *   preload=packs/<pack>/lib/libX.so    (repeatable, loaded RTLD_GLOBAL before main)
  *   arg=<arg>                           (repeatable, prepended for driver invocations)
  *   env=KEY=VALUE                       (repeatable, set before loading)
@@ -42,6 +46,8 @@
 struct Config {
   char *binary;
   int type_static;
+  int type_script;
+  char *interpreter;
   char *preloads[MAX_ITEMS];
   int n_preloads;
   char *args[MAX_ITEMS];
@@ -51,6 +57,61 @@ struct Config {
 static const char *g_root;
 static const char *g_cmd;
 static int g_loaded_main;
+
+static void crash_write(const char *s) { if (s) write(2, s, strlen(s)); }
+static void crash_hex(uintptr_t v) {
+  char b[20]; int i = 0;
+  b[i++] = '0'; b[i++] = 'x';
+  char tmp[16]; int n = 0;
+  if (!v) tmp[n++] = '0';
+  while (v) { tmp[n++] = "0123456789abcdef"[v & 15]; v >>= 4; }
+  while (n) b[i++] = tmp[--n];
+  write(2, b, i);
+}
+struct BtCtx { int n; };
+static _Unwind_Reason_Code crash_bt_cb(struct _Unwind_Context *ctx, void *arg) {
+  struct BtCtx *c = (struct BtCtx *)arg;
+  uintptr_t pc = _Unwind_GetIP(ctx);
+  crash_write("  #"); crash_hex((uintptr_t)c->n); crash_write(" "); crash_hex(pc); crash_write("\n");
+  c->n++;
+  return c->n >= 32 ? _URC_END_OF_STACK : _URC_NO_REASON;
+}
+static void crash_handler(int sig, siginfo_t *si, void *ucv) {
+  ucontext_t *u = (ucontext_t *)ucv;
+  uintptr_t pc = 0, lr = 0, sp = 0, fp = 0;
+#if defined(__aarch64__)
+  pc = (uintptr_t)u->uc_mcontext.pc; lr = (uintptr_t)u->uc_mcontext.regs[30];
+  sp = (uintptr_t)u->uc_mcontext.sp; fp = (uintptr_t)u->uc_mcontext.regs[29];
+#endif
+  crash_write("OCBT signal="); crash_hex((uintptr_t)sig);
+  crash_write(" addr="); crash_hex((uintptr_t)si->si_addr);
+  crash_write(" pc="); crash_hex(pc); crash_write(" lr="); crash_hex(lr);
+  crash_write(" sp="); crash_hex(sp); crash_write(" fp="); crash_hex(fp); crash_write("\n");
+  struct BtCtx c = {0};
+  _Unwind_Backtrace(crash_bt_cb, &c);
+  int fd = open("/proc/self/maps", O_RDONLY);
+  if (fd >= 0) {
+    char mbuf[4096]; ssize_t n; int lines = 0;
+    while ((n = read(fd, mbuf, sizeof mbuf)) > 0 && lines < 300) {
+      ssize_t start = 0;
+      for (ssize_t i = 0; i < n; i++) {
+        if (mbuf[i] == '\n') {
+          if (lines < 300) { write(2, "MAP ", 4); write(2, mbuf + start, (size_t)(i - start + 1)); lines++; }
+          start = i + 1;
+        }
+      }
+    }
+    close(fd);
+  }
+  _exit(128 + sig);
+}
+static void install_crash_handler(void) {
+  if (!getenv("OC_DEBUG_CRASH")) return;
+  struct sigaction sa; memset(&sa, 0, sizeof sa);
+  sa.sa_sigaction = crash_handler; sa.sa_flags = SA_SIGINFO | SA_RESETHAND;
+  sigemptyset(&sa.sa_mask);
+  sigaction(SIGSEGV, &sa, NULL); sigaction(SIGBUS, &sa, NULL); sigaction(SIGABRT, &sa, NULL);
+}
 
 static void die(const char *cmd, const char *msg) {
   fprintf(stderr, "%s: %s\n", cmd, msg);
@@ -116,6 +177,11 @@ static int read_config(const char *path, struct Config *cfg) {
       cfg->type_static = 1;
     } else if (strcmp(s, "type=dynamic") == 0) {
       cfg->type_static = 0;
+    } else if (strcmp(s, "type=script") == 0) {
+      cfg->type_script = 1;
+    } else if (strncmp(s, "interpreter=", 12) == 0) {
+      free(cfg->interpreter);
+      cfg->interpreter = strdup(s + 12);
     } else if (strncmp(s, "preload=", 8) == 0) {
       if (cfg->n_preloads < MAX_ITEMS) {
         char *p = resolve_path(s + 8);
@@ -419,6 +485,7 @@ static int run_dynamic(const struct Config *cfg, int argc, char **argv, char **e
 
 int main(int argc, char **argv, char **envp) {
   if (argc < 1 || !argv[0]) return 127;
+  install_crash_handler();
   g_root = getenv("OC_TOOLCHAINS_DIR");
   if (!g_root || !*g_root) { fprintf(stderr, "OC_TOOLCHAINS_DIR is not set\n"); return 127; }
   char cmd_buf[256];
@@ -450,6 +517,29 @@ int main(int argc, char **argv, char **envp) {
     cfg.binary = strdup(argv[1]);
     argv += 1;
     argc -= 1;
+  }
+
+  /* Script tools (meson/autoconf/automake/...) live in app-private storage, which Android W^X
+   * forbids executing directly. Run them through an interpreter already in PATH (bundled bash or
+   * the app's standalone python3), passing the pack script path as the first argument. */
+  if (cfg.type_script) {
+    if (!cfg.interpreter || !*cfg.interpreter) {
+      fprintf(stderr, "%s: script config has no interpreter\n", cmd);
+      return 127;
+    }
+    char *interp = expand_root(cfg.interpreter);
+    if (!interp) return 127;
+    char **eargv = calloc((size_t)argc + cfg.n_args + 3, sizeof(char *));
+    if (!eargv) return 127;
+    int eo = 0;
+    eargv[eo++] = interp;
+    for (int i = 0; i < cfg.n_args; i++) eargv[eo++] = cfg.args[i];
+    eargv[eo++] = cfg.binary;
+    for (int i = 1; i < argc; i++) eargv[eo++] = argv[i];
+    eargv[eo] = NULL;
+    execvp(interp, eargv);
+    fprintf(stderr, "%s: exec %s: %s\n", cmd, interp, strerror(errno));
+    return 127;
   }
 
   /* Prepend pack-specific driver args unless this is a clang -cc1 helper invocation. */

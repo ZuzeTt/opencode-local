@@ -39,6 +39,7 @@ data class ToolCommand(
     val name: String,
     val binary: String,
     val type: String = "dynamic",
+    val interpreter: String = "",
     val preloads: List<String> = emptyList(),
     val args: List<String> = emptyList(),
     val env: Map<String, String> = emptyMap(),
@@ -205,6 +206,7 @@ object ToolchainManager {
                     staging.copyRecursively(dest, overwrite = true)
                     staging.deleteRecursively()
                 }
+                relocatePlaceholders(dest, root, File(root.parentFile, "local-opencode/bin"))
             } catch (error: Exception) {
                 staging.deleteRecursively()
                 throw error
@@ -331,6 +333,32 @@ object ToolchainManager {
         }
     }
 
+    /** Expands @PACK@/@ROOT@/@BIN@ inside small text files of a freshly unpacked pack. */
+    private fun relocatePlaceholders(packDir: File, rootDir: File, binDir: File) {
+        val replacements = listOf(
+            "@PACK@" to packDir.absolutePath,
+            "@ROOT@" to rootDir.absolutePath,
+            "@BIN@" to binDir.absolutePath,
+        )
+        packDir.walkTopDown().forEach { file ->
+            if (!file.isFile || Files.isSymbolicLink(file.toPath())) return@forEach
+            val size = file.length()
+            if (size <= 0 || size > 4 * 1024 * 1024) return@forEach
+            val raw = runCatching { file.readBytes() }.getOrNull() ?: return@forEach
+            if (raw.size >= 4 && raw[0] == 0x7f.toByte() && raw[1] == 'E'.code.toByte() &&
+                raw[2] == 'L'.code.toByte() && raw[3] == 'F'.code.toByte()) return@forEach
+            var text = String(raw, Charsets.ISO_8859_1)
+            var changed = false
+            for ((key, value) in replacements) {
+                if (text.contains(key)) {
+                    text = text.replace(key, value)
+                    changed = true
+                }
+            }
+            if (changed) runCatching { file.writeBytes(text.toByteArray(Charsets.ISO_8859_1)) }
+        }
+    }
+
     private fun configText(rootDir: File, packDir: File, cmd: ToolCommand): String {
         val binDir = File(rootDir.parentFile, "local-opencode/bin")
         fun expand(value: String): String = value
@@ -344,6 +372,7 @@ object ToolchainManager {
         return buildString {
             appendLine("binary=${abs(cmd.binary)}")
             appendLine("type=${cmd.type}")
+            if (cmd.interpreter.isNotEmpty()) appendLine("interpreter=${expand(cmd.interpreter)}")
             for (preload in cmd.preloads) appendLine("preload=${abs(preload)}")
             for (arg in cmd.args) appendLine("arg=${expand(arg)}")
             for ((key, value) in cmd.env) appendLine("env=$key=${expand(value)}")
@@ -371,6 +400,7 @@ object ToolchainManager {
                 name = name,
                 binary = binary,
                 type = os("type").ifEmpty { "dynamic" },
+                interpreter = os("interpreter"),
                 preloads = ol("preloads"),
                 args = ol("args"),
                 env = env,

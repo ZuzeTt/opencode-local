@@ -1,5 +1,7 @@
 # Changelog — local fork
 
+- **Downloadable `build-tools` pack support (preparing `.23`):** script tool support and pack text relocation.
+
 ## `0.9.11-local.22` (latest published, versionCode 22)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22>
