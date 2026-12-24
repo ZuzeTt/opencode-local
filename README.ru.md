@@ -10,20 +10,31 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.15-local.2`
+## Текущий релиз: `0.9.15-local.3`
 
 | | |
 | --- | --- |
-| Версия | `0.9.15-local.2` (versionCode 27) |
-| APK | `OpenCode-Local-0.9.15-local.2-arm64.apk` — **113 704 115 байт** |
-| SHA-256 | `ff0511bf0f6575bb3657d0bae4ed5a324d3f1a78fe958a64c1f8e3d8fe70abe5` |
+| Версия | `0.9.15-local.3` (versionCode 28) |
+| APK | `OpenCode-Local-0.9.15-local.3-arm64.apk` — **113 708 211 байт** |
+| SHA-256 | `62a448ba6d5317c26eff258971fd6613fd356b53b9c12f590479b1124aec0ff0` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.2> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.3> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
 
+- **TLS/path-shim загрузчика и compat-слой clang (`.3`)** — `oc-run` теперь запускает
+  динамические PIE-программы через `/system/bin/linker64` в дочернем процессе с memfd-копией,
+  поэтому ненулевые `__thread`-переменные (`.tdata`) инициализируются корректно; static/ET_EXEC
+  и Go работают как раньше. `libtool_loader.so` маппит `/tmp` → `$TMPDIR`, `/bin` →
+  `/system/bin`, `/usr/bin` → `local-opencode/bin` для динамических инструментов паков и задаёт
+  `TMPDIR`/`HOME`/`LANG`/`LC_ALL` по умолчанию. Пак Clang **23.1.8-3** (65 153 181 байт,
+  SHA-256 `bbb577a2e28239cc48a499825d5e9f063dff2efc7ec40aec9f46d6a5a000fefa`) по умолчанию целит в `aarch64-linux-android37`, несёт bionic/glibc
+  compat (`pthread_cancel*`-заглушки с `ENOSYS`, `program_invocation_*`, `gnu_get_libc_version`,
+  линк-скрипты `-lrt/-lpthread/-lutil/-lcrypt/-lnsl/-lsocket/-lresolv`), транслирует `-static`
+  в динамику с предупреждением, а `gcc`/`g++` идут через обёртку; пак GCC **1.1** (`488eb3f8f73c10274a8628bddf918500f67da5fec29d29bedde8959515d116c6`)
+  следует за ней.
 - **Фоновая установка тулчейнов, глубокие зависимости и пак GCC (`.2`)** — раздел
   «Компиляторы» теперь скачивает выбранный пак и все транзитивные зависимости параллельно
   (каждый распаковывается в свой staging-каталог и фиксируется после успешной установки
@@ -120,17 +131,17 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.15-local.2-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.2) и
+Скачайте `OpenCode-Local-0.9.15-local.3-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.3) и
 установите поверх текущей версии (или обновитесь в «Настройки → Обновления» внутри приложения):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.2-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.3-arm64.apk
 ```
 
 Встроенный апдейтер появляется начиная с `0.9.15-local.1`: если у вас `0.9.15-local.1` или
-новее, установите `.2` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
-апдейтера), установите `.1`/`.2` один раз вручную, а следующие релизы можно ставить из
+новее, установите `.3` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
+апдейтера), установите `.1`+ один раз вручную, а следующие релизы можно ставить из
 «Настройки → Обновления».
 
 Нужен Android 13+ на arm64-устройстве. **Не удаляйте приложение, если хотите сохранить сессии и
@@ -150,7 +161,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.2 OC_VERSION_CODE=27 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.3 OC_VERSION_CODE=28 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

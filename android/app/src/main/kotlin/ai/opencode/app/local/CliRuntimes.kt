@@ -102,9 +102,8 @@ object CliRuntimes {
         val process = ProcessBuilder(binary.path, "-e", code)
             .directory(workspace(context))
             .apply {
+                environment().putAll(ToolEnvironment.baseVariables(context))
                 environment()["LD_LIBRARY_PATH"] = Userland.libraryPath(context)
-                environment()["HOME"] = File(baseDir(context), "home").apply { mkdirs() }.path
-                environment()["TMPDIR"] = File(baseDir(context), "tmp").apply { mkdirs() }.path
             }
             .start()
         val stdout = StringBuilder()
@@ -180,7 +179,10 @@ object CliRuntimes {
     private fun runQjsVersion(context: Context, binary: File): String? = runCatching {
         val process = ProcessBuilder(binary.path, "--version")
             .directory(workspace(context))
-            .apply { environment()["LD_LIBRARY_PATH"] = Userland.libraryPath(context) }
+            .apply {
+                environment().putAll(ToolEnvironment.baseVariables(context))
+                environment()["LD_LIBRARY_PATH"] = Userland.libraryPath(context)
+            }
             .redirectErrorStream(true)
             .start()
         val text = process.inputStream.bufferedReader().use { it.readText() }.trim()

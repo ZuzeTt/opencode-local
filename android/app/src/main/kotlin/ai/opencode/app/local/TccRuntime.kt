@@ -84,11 +84,9 @@ object TccRuntime {
     private fun workDir(context: Context): File = File(context.filesDir, "local-opencode/workspace").apply { mkdirs() }
 
     private fun commonEnv(context: Context, builder: ProcessBuilder) {
-        val base = File(context.filesDir, "local-opencode")
         builder.environment().apply {
+            putAll(ToolEnvironment.baseVariables(context))
             put("LD_LIBRARY_PATH", Userland.libraryPath(context))
-            put("HOME", File(base, "home").apply { mkdirs() }.path)
-            put("TMPDIR", File(base, "tmp").apply { mkdirs() }.path)
         }
     }
 

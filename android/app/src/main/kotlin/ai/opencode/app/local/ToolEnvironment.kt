@@ -46,6 +46,7 @@ object ToolEnvironment {
             "TERM" to "dumb",
             "NO_COLOR" to "1",
             "LANG" to "C.UTF-8",
+            "LC_ALL" to "C.UTF-8",
         )
         Userland.applyEnv(context, env)
         val (toolchainsKey, toolchainsValue) = ai.opencode.feature.settings.ToolchainManager.env(context)

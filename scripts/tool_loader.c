@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <android/dlext.h>
 #include <dlfcn.h>
+#include <dirent.h>
 #include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -13,6 +14,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <signal.h>
+#include <limits.h>
+#include <stdarg.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
 #include <ucontext.h>
 #include <unwind.h>
 
@@ -57,6 +62,9 @@ struct Config {
 static const char *g_root;
 static const char *g_cmd;
 static int g_loaded_main;
+static char g_files_dir[PATH_MAX];
+static char g_bin_dir[PATH_MAX];
+static char g_tmp_dir[PATH_MAX];
 
 static long raw_write_fd(int fd, const void *buf, long len) {
 #if defined(__aarch64__)
@@ -184,6 +192,180 @@ static int path_exists(const char *p) {
   return p && stat(p, &st) == 0 && S_ISREG(st.st_mode);
 }
 
+static const char *oc_map_path(const char *path, char *buf, size_t cap) {
+  if (!path || !*path) return path;
+  if (!strcmp(path, "/tmp") || !strncmp(path, "/tmp/", 5)) {
+    const char *tmp = getenv("TMPDIR");
+    if (!tmp || !*tmp) tmp = g_tmp_dir;
+    if (!tmp || !*tmp) return path;
+    snprintf(buf, cap, "%s%s", tmp, path + 4);
+    return buf;
+  }
+  if (!strcmp(path, "/bin") || !strncmp(path, "/bin/", 5)) {
+    snprintf(buf, cap, "/system/bin%s", path + 4);
+    return buf;
+  }
+  if (!strcmp(path, "/usr/bin") || !strncmp(path, "/usr/bin/", 9)) {
+    const char *bin = g_bin_dir[0] ? g_bin_dir : getenv("OC_TOOLCHAIN_BIN");
+    if (!bin || !*bin) return path;
+    snprintf(buf, cap, "%s%s", bin, path + 8);
+    return buf;
+  }
+  return path;
+}
+
+#define OC_EXPORT __attribute__((visibility("default")))
+
+OC_EXPORT int open(const char *path, int flags, ...) {
+  mode_t mode = 0;
+  if (flags & (O_CREAT | O_TMPFILE)) {
+    va_list ap; va_start(ap, flags); mode = (mode_t)va_arg(ap, int); va_end(ap);
+  }
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_openat, AT_FDCWD, p, flags, mode);
+}
+
+OC_EXPORT int open64(const char *path, int flags, ...) {
+  mode_t mode = 0;
+  if (flags & (O_CREAT | O_TMPFILE)) {
+    va_list ap; va_start(ap, flags); mode = (mode_t)va_arg(ap, int); va_end(ap);
+  }
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_openat, AT_FDCWD, p, flags, mode);
+}
+
+OC_EXPORT int __open_2(const char *path, int flags) { return open(path, flags); }
+
+OC_EXPORT int openat(int dirfd, const char *path, int flags, ...) {
+  mode_t mode = 0;
+  if (flags & (O_CREAT | O_TMPFILE)) {
+    va_list ap; va_start(ap, flags); mode = (mode_t)va_arg(ap, int); va_end(ap);
+  }
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_openat, dirfd, p, flags, mode);
+}
+
+OC_EXPORT int openat64(int dirfd, const char *path, int flags, ...) {
+  mode_t mode = 0;
+  if (flags & (O_CREAT | O_TMPFILE)) {
+    va_list ap; va_start(ap, flags); mode = (mode_t)va_arg(ap, int); va_end(ap);
+  }
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_openat, dirfd, p, flags, mode);
+}
+
+OC_EXPORT int __openat_2(int dirfd, const char *path, int flags) { return openat(dirfd, path, flags); }
+
+OC_EXPORT int access(const char *path, int mode) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_faccessat, AT_FDCWD, p, mode);
+}
+
+OC_EXPORT int faccessat(int dirfd, const char *path, int mode, int flags) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  (void)flags;
+  return (int)syscall(SYS_faccessat, dirfd, p, mode);
+}
+
+OC_EXPORT int stat(const char *path, struct stat *st) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_newfstatat, AT_FDCWD, p, st, 0);
+}
+
+OC_EXPORT int lstat(const char *path, struct stat *st) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_newfstatat, AT_FDCWD, p, st, AT_SYMLINK_NOFOLLOW);
+}
+
+OC_EXPORT int fstatat(int dirfd, const char *path, struct stat *st, int flags) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_newfstatat, dirfd, p, st, flags);
+}
+
+OC_EXPORT int stat64(const char *path, struct stat64 *st) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_newfstatat, AT_FDCWD, p, st, 0);
+}
+
+OC_EXPORT int lstat64(const char *path, struct stat64 *st) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_newfstatat, AT_FDCWD, p, st, AT_SYMLINK_NOFOLLOW);
+}
+
+OC_EXPORT int fstatat64(int dirfd, const char *path, struct stat64 *st, int flags) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_newfstatat, dirfd, p, st, flags);
+}
+
+OC_EXPORT FILE *fopen(const char *path, const char *mode) {
+  if (!mode) { errno = EINVAL; return NULL; }
+  int flags;
+  switch (mode[0]) {
+    case 'r': flags = (strchr(mode, '+') ? O_RDWR : O_RDONLY) | O_CLOEXEC; break;
+    case 'w': flags = (strchr(mode, '+') ? O_RDWR : O_WRONLY) | O_CREAT | O_TRUNC | O_CLOEXEC; break;
+    case 'a': flags = (strchr(mode, '+') ? O_RDWR : O_WRONLY) | O_CREAT | O_APPEND | O_CLOEXEC; break;
+    default: errno = EINVAL; return NULL;
+  }
+  int fd = open(path, flags, 0666);
+  if (fd < 0) return NULL;
+  FILE *f = fdopen(fd, mode);
+  if (!f) close(fd);
+  return f;
+}
+
+OC_EXPORT FILE *fopen64(const char *path, const char *mode) { return fopen(path, mode); }
+
+OC_EXPORT DIR *opendir(const char *path) {
+  int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (fd < 0) return NULL;
+  DIR *d = fdopendir(fd);
+  if (!d) close(fd);
+  return d;
+}
+
+OC_EXPORT int unlink(const char *path) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_unlinkat, AT_FDCWD, p, 0);
+}
+
+OC_EXPORT int unlinkat(int dirfd, const char *path, int flags) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_unlinkat, dirfd, p, flags);
+}
+
+OC_EXPORT int mkdir(const char *path, mode_t mode) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_mkdirat, AT_FDCWD, p, mode);
+}
+
+OC_EXPORT int mkdirat(int dirfd, const char *path, mode_t mode) {
+  char mapped[PATH_MAX];
+  const char *p = oc_map_path(path, mapped, sizeof mapped);
+  return (int)syscall(SYS_mkdirat, dirfd, p, mode);
+}
+
+OC_EXPORT int rename(const char *oldpath, const char *newpath) {
+  char oldm[PATH_MAX], newm[PATH_MAX];
+  const char *o = oc_map_path(oldpath, oldm, sizeof oldm);
+  const char *n = oc_map_path(newpath, newm, sizeof newm);
+  return (int)syscall(SYS_renameat, AT_FDCWD, o, AT_FDCWD, n);
+}
+
 static char *expand_root(const char *value) {
   const char *pat = "${ROOT}";
   const size_t plen = strlen(pat);
@@ -261,12 +443,12 @@ static int read_config(const char *path, struct Config *cfg) {
 
 /* Copy a regular file into an anonymous memfd. The linker maps from this fd; no file in
  * app-private storage is ever executed or mmap(PROT_EXEC)'d by SELinux. */
-static int file_to_memfd(const char *path, const char *mfd_name, off_t *out_size) {
+static int file_to_memfd(const char *path, const char *mfd_name, off_t *out_size, int cloexec) {
   int in = open(path, O_RDONLY | O_CLOEXEC);
   if (in < 0) { fprintf(stderr, "%s: open %s: %s\n", g_cmd, path, strerror(errno)); return -1; }
   struct stat st;
   if (fstat(in, &st) || !S_ISREG(st.st_mode)) { close(in); return -1; }
-  int mfd = memfd_create(mfd_name, MFD_CLOEXEC);
+  int mfd = memfd_create(mfd_name, cloexec ? MFD_CLOEXEC : 0);
   if (mfd < 0) { fprintf(stderr, "%s: memfd_create: %s\n", g_cmd, strerror(errno)); close(in); return -1; }
   if (ftruncate(mfd, st.st_size)) { close(in); close(mfd); return -1; }
   char *buf = malloc(1 << 20);
@@ -295,7 +477,7 @@ static int file_to_memfd(const char *path, const char *mfd_name, off_t *out_size
 
 static void *dlopen_pack_file(const char *path, const char *link_name) {
   off_t size = 0;
-  int fd = file_to_memfd(path, "octool", &size);
+  int fd = file_to_memfd(path, "octool", &size, 1);
   if (fd < 0) return NULL;
   android_dlextinfo ext;
   memset(&ext, 0, sizeof ext);
@@ -328,7 +510,7 @@ static int should_redirect_dlopen(const char *path) {
 
 static void *dlopen_from_memfd(const char *path, int flags) {
   off_t size = 0;
-  int fd = file_to_memfd(path, "octool_lib", &size);
+  int fd = file_to_memfd(path, "octool_lib", &size, 1);
   if (fd < 0) return NULL;
   android_dlextinfo ext;
   memset(&ext, 0, sizeof ext);
@@ -543,7 +725,7 @@ static int run_dynamic(const struct Config *cfg, int argc, char **argv, char **e
   const char *bin = cfg->binary;
   const char *link = "liboctool_main.so";
   off_t size = 0;
-  int fd = file_to_memfd(bin, "octool_main", &size);
+  int fd = file_to_memfd(bin, "octool_main", &size, 1);
   if (fd < 0) return 127;
   android_dlextinfo ext;
   memset(&ext, 0, sizeof ext);
@@ -613,7 +795,7 @@ static int run_go(const struct Config *cfg, int argc, char **argv, char **envp) 
   const char *bin = cfg->binary;
   const char *link = "liboctool_go.so";
   off_t size = 0;
-  int fd = file_to_memfd(bin, "octool_go", &size);
+  int fd = file_to_memfd(bin, "octool_go", &size, 1);
   if (fd < 0) return 127;
   android_dlextinfo ext; memset(&ext, 0, sizeof ext);
   ext.flags = ANDROID_DLEXT_USE_LIBRARY_FD; ext.library_fd = (uint64_t)fd;
@@ -681,11 +863,105 @@ static int run_go(const struct Config *cfg, int argc, char **argv, char **envp) 
   jump_to_entry((uintptr_t)sp, entry);
 }
 
+static void setup_default_env(const char *root) {
+  snprintf(g_files_dir, sizeof g_files_dir, "%s", root ? root : "");
+  char *slash = strrchr(g_files_dir, '/');
+  if (slash) *slash = 0;
+  snprintf(g_bin_dir, sizeof g_bin_dir, "%s/local-opencode/bin", g_files_dir);
+  snprintf(g_tmp_dir, sizeof g_tmp_dir, "%s/local-opencode/tmp", g_files_dir);
+  if (!getenv("TMPDIR") || !*getenv("TMPDIR")) setenv("TMPDIR", g_tmp_dir, 1);
+  if (!getenv("HOME") || !*getenv("HOME")) {
+    char home[PATH_MAX];
+    snprintf(home, sizeof home, "%s/local-opencode/home", g_files_dir);
+    setenv("HOME", home, 1);
+  }
+  if (!getenv("LANG") || !*getenv("LANG")) setenv("LANG", "C.UTF-8", 1);
+  if (!getenv("LC_ALL") || !*getenv("LC_ALL")) setenv("LC_ALL", "C.UTF-8", 1);
+  setenv("OC_TOOLCHAIN_BIN", g_bin_dir, 1);
+  if (!getenv("PATH") || !*getenv("PATH")) {
+    char path[PATH_MAX * 2];
+    snprintf(path, sizeof path, "%s:/system/bin", g_bin_dir);
+    setenv("PATH", path, 1);
+  }
+}
+
+static int elf_is_static_or_exec(const char *path) {
+  int fd = open(path, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return 0;
+  Elf64_Ehdr eh;
+  int result = 0;
+  if (read(fd, &eh, sizeof eh) == (ssize_t)sizeof eh && memcmp(eh.e_ident, ELFMAG, SELFMAG) == 0 &&
+      eh.e_ident[EI_CLASS] == ELFCLASS64 && eh.e_machine == EM_AARCH64) {
+    if (eh.e_type == ET_EXEC) result = 1;
+    else if (eh.e_type == ET_DYN) {
+      Elf64_Phdr phdrs[64];
+      int n = eh.e_phnum > 64 ? 64 : eh.e_phnum;
+      int has_interp = 0;
+      if (pread(fd, phdrs, (size_t)n * sizeof(Elf64_Phdr), (off_t)eh.e_phoff) ==
+          (ssize_t)((size_t)n * sizeof(Elf64_Phdr))) {
+        for (int i = 0; i < n; i++) if (phdrs[i].p_type == PT_INTERP) has_interp = 1;
+      }
+      if (!has_interp) result = 1;
+    }
+  }
+  close(fd);
+  return result;
+}
+
+static unsigned long g_spawn_seq;
+static int run_via_linker64(const char *bin, int argc, char **argv, char **envp) {
+  off_t size = 0;
+  int mfd = file_to_memfd(bin, "octool_exec", &size, 0);
+  if (mfd < 0) return 127;
+  const char *tmp = getenv("TMPDIR");
+    if (!tmp || !*tmp) tmp = g_tmp_dir;
+  if (!tmp || !*tmp) tmp = "/data/local/tmp";
+  char dir[PATH_MAX], linkpath[PATH_MAX], fdpath[64];
+  snprintf(dir, sizeof dir, "%s/.oclink-%d-%lu", tmp, (int)getpid(), ++g_spawn_seq);
+  if (mkdir(dir, 0700) != 0 && errno != EEXIST) snprintf(dir, sizeof dir, "%s", tmp);
+  snprintf(fdpath, sizeof fdpath, "/proc/self/fd/%d", mfd);
+  const char *prog0 = (argc > 0 && argv[0] && *argv[0]) ? argv[0] : bin;
+  const char *base = base_name(prog0);
+  if (!base || !*base) base = "prog";
+  snprintf(linkpath, sizeof linkpath, "%s/%s", dir, base);
+  if (symlink(fdpath, linkpath) != 0) snprintf(linkpath, sizeof linkpath, "%s", fdpath);
+  setenv("OC_PROGRAM_NAME", prog0, 1);
+  pid_t pid = fork();
+  if (pid < 0) {
+    int saved = errno;
+    close(mfd);
+    if (strcmp(dir, tmp) != 0) { unlink(linkpath); rmdir(dir); }
+    errno = saved;
+    perror("oc-run fork");
+    return 127;
+  }
+  if (pid == 0) {
+    char **largv = calloc((size_t)argc + 3, sizeof(char *));
+    if (!largv) _exit(127);
+    largv[0] = (char *)"/system/bin/linker64";
+    largv[1] = linkpath;
+    for (int i = 1; i < argc; i++) largv[i + 1] = argv[i];
+    largv[argc + 1] = NULL;
+    execve("/system/bin/linker64", largv, envp ? envp : environ);
+    fprintf(stderr, "%s: exec linker64: %s\n", g_cmd, strerror(errno));
+    _exit(127);
+  }
+  close(mfd);
+  int status = 0;
+  while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+  unlink(linkpath);
+  if (strcmp(dir, tmp) != 0) rmdir(dir);
+  if (WIFEXITED(status)) return WEXITSTATUS(status);
+  if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
+  return 127;
+}
+
 int main(int argc, char **argv, char **envp) {
   if (argc < 1 || !argv[0]) return 127;
   install_crash_handler();
   g_root = getenv("OC_TOOLCHAINS_DIR");
   if (!g_root || !*g_root) { fprintf(stderr, "OC_TOOLCHAINS_DIR is not set\n"); return 127; }
+  setup_default_env(g_root);
   char cmd_buf[256];
   const char *cmd = base_name(argv[0]);
   char conf[MAX_LINE];
@@ -755,6 +1031,11 @@ int main(int argc, char **argv, char **envp) {
   nargv[out] = NULL;
   char **env = environ;
   if (cfg.type_static) return run_static(cfg.binary, out, nargv, env);
+  if (strcmp(cmd, "oc-run") == 0 || strcmp(cmd, "oc-runner") == 0) {
+    if (elf_is_static_or_exec(cfg.binary)) return run_static(cfg.binary, out, nargv, env);
+    if (elf_is_go(cfg.binary)) return run_go(&cfg, out, nargv, env);
+    return run_via_linker64(cfg.binary, out, nargv, env);
+  }
   if (elf_is_go(cfg.binary)) return run_go(&cfg, out, nargv, env);
   return run_dynamic(&cfg, out, nargv, env);
 }

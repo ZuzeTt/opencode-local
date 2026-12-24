@@ -1,3 +1,49 @@
+## `0.9.15-local.3` (latest published, versionCode 28)
+
+Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.3>
+(versionCode 28, versionName `0.9.15-local.3`); previous published release is
+`v0.9.15-local.2`. APK `OpenCode-Local-0.9.15-local.3-arm64.apk`: 113,708,211 bytes, SHA-256
+`62a448ba6d5317c26eff258971fd6613fd356b53b9c12f590479b1124aec0ff0`, signed with the release key + v3 rotation lineage. Contains `libtool_loader.so` fixes
+and the clang 23.1.8-3 / gcc 1.1 compat packs.
+
+- **`oc-run` TLS fix:** `oc-run`/`oc-runner` now execute dynamic PIE targets through
+  `/system/bin/linker64` in a child process with the ELF copied to a memfd; argv[0]'s basename is
+  preserved through a short-lived symlink in TMPDIR. This restores normal executable startup and
+  static TLS: `static __thread int x=42` reads 42 under `oc-run` (previously garbage from local-exec
+  TPIDR_EL0+0x40 reading bionic/TLS memory); static/ET_EXEC and Go binaries keep their existing
+  loader paths.
+- **Path compatibility shim in `libtool_loader.so`:** exported wrappers for
+  `open/openat/stat/lstat/fstatat/access/faccessat/fopen/fopen64/opendir/unlink/mkdir/rename`
+  (+ fortified `__open_2`/`__openat_2`) map `/tmp`→`$TMPDIR`, `/bin`→`/system/bin`,
+  `/usr/bin`→`local-opencode/bin` for dynamically loaded pack tools; defaults `TMPDIR`, `HOME`,
+  `LANG=C.UTF-8`, `LC_ALL=C.UTF-8`, `PATH` if missing. `clang /tmp/oc-tmp.c -o /tmp/oc-tmp`
+  works via the shim. `ToolEnvironment`/`TccRuntime`/`CliRuntimes` explicitly carry the unified
+  environment (`LC_ALL=C.UTF-8` added).
+- **Clang pack 23.1.8-3** (`clang-23.1.8-3-arm64.zip`, 65,153,181 bytes, SHA-256
+  `bbb577a2e28239cc48a499825d5e9f063dff2efc7ec40aec9f46d6a5a000fefa`): wrapper `bin/oc-clang-wrapper.sh` for `clang/clang++/cc/c++/gcc/g++` and
+  triple-prefixed aliases. Default target `aarch64-linux-android37`; sysroot headers and API 36
+  libs from NDK 30 copied to the API 37 sysroot (old API 33 libs kept); builtins/libunwind for
+  android37; `compat/include/oc_compat.h` + `compat/lib/liboc_compat.a` force-included/linked
+  (`pthread_cancel`, `pthread_setcancelstate`, `pthread_setcanceltype`, `pthread_testcancel` return
+  `ENOSYS`/no-op with `PTHREAD_CANCEL_*` constants; `program_invocation_name` /
+  `program_invocation_short_name`; `gnu_get_libc_version` returns `2.39`); bionic's existing
+  `error/error_at_line/getprogname/setprogname/strlcpy/strlcat/mallinfo2/malloc_usable_size/
+  execinfo` confirmed linked; stub `librt.so`, `libpthread.so`, `libutil.so`, `libcrypt.so`,
+  `libnsl.so`, `libsocket.so`, `libresolv.so` as `INPUT(-lc)` linker scripts; `-static`/`-static-pie`/
+  `-Wl,-Bstatic` translated to dynamic linking with a warning (no static libc bundled).
+- **GCC pack 1.1** (`gcc-1.1-arm64.zip`, 426 bytes, SHA-256 `488eb3f8f73c10274a8628bddf918500f67da5fec29d29bedde8959515d116c6`): `gcc`/`g++` go through
+  the Clang compat wrapper in GCC driver mode; `gcc-ar`/`gcc-ranlib` point at LLVM binutils; still
+  a GCC-compatible driver, not GNU GCC.
+- **Verified on phone shell with the loaded clang pack:** `clang --version` reports target
+  `aarch64-linux-android37`; `/tmp` compile/link works; `oc-run` TLS test prints `x=42 y=7`;
+  compat test links `-lrt -lpthread -lutil -lcrypt -lnsl -lsocket -lresolv` and prints
+  `prog=... short=compat_test libc=2.39`, cancel stubs 38/ENOSYS, `str=hi!`, `bt=3`; C++
+  `clang++` prints `cxxok`; `gcc`/`g++` compile/run; `clang -static` warns and links dynamically
+  then runs. Known limit remains: kernel `execve` of app-private scripts/binaries by build systems
+  (`./mkreleasehdr.sh`, `./conftest`, `#!` shebangs) is still blocked by Android W^X; path lookups
+  via open/stat/access/opendir are mapped, but direct app-storage exec needs an exec interposer
+  in the static-musl shell/make path.
+
 ## `0.9.15-local.2` (latest published, versionCode 27)
 
 Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.2>
