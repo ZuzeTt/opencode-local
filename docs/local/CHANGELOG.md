@@ -27,6 +27,11 @@ Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   observed; left Compilers page during `build-tools` download → it completed in background with a
   completion notification; removed `clang` → `gcc` and `rust` were removed too (metadata/packs
   empty, notifications cleared). Debug package uninstalled after testing.
+- **Release update verification:** the phone release app on `0.9.15-local.1` (versionCode 26)
+  opened Settings → Updates, detected `0.9.15-local.2`, downloaded the 113,704,115-byte APK with
+  progress, and the release package updated to `0.9.15-local.2` (versionCode 27) preserving
+  `firstInstallTime` (`2026-12-23 21:32:13`) and app data/sessions. Debug package uninstalled;
+  the untouched official `ai.opencode.mobilecode` app remains installed alongside.
 
 ## `0.9.15-local.1` (latest published, versionCode 26)
 

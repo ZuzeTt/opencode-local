@@ -29,6 +29,9 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
   phone: `gcc` + `clang` parallel download/install, `rust` tapped while `clang` in flight, progress
   and completion notifications, continue after leaving Compilers page, cascade removal of
   `gcc`+`rust` by removing `clang`.
+  Release update: the phone on `0.9.15-local.1` detected/downloaded `0.9.15-local.2` in
+  Settings → Updates and updated in place to versionCode 27, preserving `firstInstallTime` and
+  data/sessions.
 - **`0.9.15-local.1` changes:** Settings → Updates with GitHub Releases check (full version
   comparison: main semver then local counter), resumable APK download, SHA-256/package/signature/
   actual-versionCode validation, `PackageInstaller` install flow, available/progress/ready
