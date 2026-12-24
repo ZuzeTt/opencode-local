@@ -58,7 +58,45 @@ static const char *g_root;
 static const char *g_cmd;
 static int g_loaded_main;
 
-static void crash_write(const char *s) { if (s) write(2, s, strlen(s)); }
+static long raw_write_fd(int fd, const void *buf, long len) {
+#if defined(__aarch64__)
+  register long x8 asm("x8") = 64; register long x0 asm("x0") = fd;
+  register long x1 asm("x1") = (long)buf; register long x2 asm("x2") = len;
+  asm volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2) : "memory");
+  return x0;
+#else
+  return write(fd, buf, len);
+#endif
+}
+static int raw_open_ro(const char *p) {
+#if defined(__aarch64__)
+  register long x8 asm("x8") = 56; register long x0 asm("x0") = -100;
+  register long x1 asm("x1") = (long)p; register long x2 asm("x2") = 0; register long x3 asm("x3") = 0;
+  asm volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3) : "memory");
+  return (int)x0;
+#else
+  return open(p, O_RDONLY);
+#endif
+}
+static long raw_read_fd(int fd, void *buf, long len) {
+#if defined(__aarch64__)
+  register long x8 asm("x8") = 63; register long x0 asm("x0") = fd;
+  register long x1 asm("x1") = (long)buf; register long x2 asm("x2") = len;
+  asm volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2) : "memory");
+  return x0;
+#else
+  return read(fd, buf, len);
+#endif
+}
+static void raw_close_fd(int fd) {
+#if defined(__aarch64__)
+  register long x8 asm("x8") = 57; register long x0 asm("x0") = fd;
+  asm volatile("svc #0" : "+r"(x0) : "r"(x8) : "memory");
+#else
+  close(fd);
+#endif
+}
+static void crash_write(const char *s) { if (s) raw_write_fd(2, s, (long)strlen(s)); }
 static void crash_hex(uintptr_t v) {
   char b[20]; int i = 0;
   b[i++] = '0'; b[i++] = 'x';
@@ -66,7 +104,7 @@ static void crash_hex(uintptr_t v) {
   if (!v) tmp[n++] = '0';
   while (v) { tmp[n++] = "0123456789abcdef"[v & 15]; v >>= 4; }
   while (n) b[i++] = tmp[--n];
-  write(2, b, i);
+  raw_write_fd(2, b, i);
 }
 struct BtCtx { int n; };
 static _Unwind_Reason_Code crash_bt_cb(struct _Unwind_Context *ctx, void *arg) {
@@ -89,23 +127,42 @@ static void crash_handler(int sig, siginfo_t *si, void *ucv) {
   crash_write(" sp="); crash_hex(sp); crash_write(" fp="); crash_hex(fp); crash_write("\n");
   struct BtCtx c = {0};
   _Unwind_Backtrace(crash_bt_cb, &c);
-  int fd = open("/proc/self/maps", O_RDONLY);
+  int fd = raw_open_ro("/proc/self/maps");
   if (fd >= 0) {
-    char mbuf[4096]; ssize_t n; int lines = 0;
-    while ((n = read(fd, mbuf, sizeof mbuf)) > 0 && lines < 300) {
-      ssize_t start = 0;
-      for (ssize_t i = 0; i < n; i++) {
+    char mbuf[4096]; long n; int lines = 0;
+    while ((n = raw_read_fd(fd, mbuf, sizeof mbuf)) > 0 && lines < 300) {
+      long start = 0;
+      for (long i = 0; i < n; i++) {
         if (mbuf[i] == '\n') {
-          if (lines < 300) { write(2, "MAP ", 4); write(2, mbuf + start, (size_t)(i - start + 1)); lines++; }
+          if (lines < 300) { raw_write_fd(2, "MAP ", 4); raw_write_fd(2, mbuf + start, i - start + 1); lines++; }
           start = i + 1;
         }
       }
     }
-    close(fd);
+    raw_close_fd(fd);
   }
   _exit(128 + sig);
 }
+static void sigsys_handler(int sig, siginfo_t *si, void *ucv) {
+  (void)sig; (void)si;
+#if defined(__aarch64__)
+  ucontext_t *u = (ucontext_t *)ucv;
+  long sysno = (long)u->uc_mcontext.regs[8];
+  uint32_t insn = *(const uint32_t *)u->uc_mcontext.pc;
+  if ((insn & 0xffe0001fu) == 0xd4000001u) u->uc_mcontext.pc += 4;
+  /* Android app seccomp blocks set_robust_list (99) with SIGSYS; static glibc/GHC RTS
+   * only uses it as an optional optimization, so report success. Other blocked calls -> ENOSYS. */
+  u->uc_mcontext.regs[0] = (sysno == 99) ? 0 : (uintptr_t)-38;
+#endif
+}
+static void install_sigsys_handler(void) {
+  struct sigaction sa; memset(&sa, 0, sizeof sa);
+  sa.sa_sigaction = sigsys_handler; sa.sa_flags = SA_SIGINFO;
+  sigemptyset(&sa.sa_mask);
+  sigaction(SIGSYS, &sa, NULL);
+}
 static void install_crash_handler(void) {
+  install_sigsys_handler();
   if (!getenv("OC_DEBUG_CRASH")) return;
   struct sigaction sa; memset(&sa, 0, sizeof sa);
   sa.sa_sigaction = crash_handler; sa.sa_flags = SA_SIGINFO | SA_RESETHAND;
@@ -334,12 +391,16 @@ static int run_static(const char *path, int argc, char **argv, char **envp) {
   }
   uintptr_t min_page = align_down2(min_v, 4096), max_page = align_up2(max_v, 4096);
   size_t span = max_page - min_page;
-  void *raw = mmap(NULL, span + max_align, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  if (raw == MAP_FAILED) { perror("mmap reserve"); return 127; }
-  uintptr_t base = align_up2((uintptr_t)raw + min_v, max_align) - min_v;
-  if ((uintptr_t)raw < base) munmap(raw, base - (uintptr_t)raw);
-  uintptr_t end_reserved = (uintptr_t)raw + span + max_align;
-  if (base + span < end_reserved) munmap((void *)(base + span), end_reserved - (base + span));
+  int fixed_exec = (eh->e_type == ET_EXEC);
+  uintptr_t base = 0;
+  if (!fixed_exec) {
+    void *raw = mmap(NULL, span + max_align, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (raw == MAP_FAILED) { perror("mmap reserve"); return 127; }
+    base = align_up2((uintptr_t)raw + min_v, max_align) - min_v;
+    if ((uintptr_t)raw < base) munmap(raw, base - (uintptr_t)raw);
+    uintptr_t end_reserved = (uintptr_t)raw + span + max_align;
+    if (base + span < end_reserved) munmap((void *)(base + span), end_reserved - (base + span));
+  }
   for (int i = 0; i < eh->e_phnum; i++) {
     if (ph[i].p_type != PT_LOAD) continue;
     uintptr_t seg_s = align_down2(base + ph[i].p_vaddr, 4096);
@@ -349,6 +410,13 @@ static int run_static(const char *path, int argc, char **argv, char **envp) {
     if (m == MAP_FAILED) { perror("mmap seg"); return 127; }
     if (ph[i].p_filesz) memcpy((void *)(base + ph[i].p_vaddr), file + ph[i].p_offset, ph[i].p_filesz);
   }
+  uintptr_t phdr_addr = 0;
+  for (int i = 0; i < eh->e_phnum; i++) {
+    if (ph[i].p_type == PT_LOAD && eh->e_phoff >= ph[i].p_offset &&
+        eh->e_phoff < ph[i].p_offset + ph[i].p_filesz) {
+      phdr_addr = base + (uintptr_t)(ph[i].p_vaddr + (eh->e_phoff - ph[i].p_offset));
+    }
+  }
   for (int i = 0; i < eh->e_phnum; i++) {
     if (ph[i].p_type != PT_LOAD) continue;
     uintptr_t seg_s = align_down2(base + ph[i].p_vaddr, 4096);
@@ -356,7 +424,6 @@ static int run_static(const char *path, int argc, char **argv, char **envp) {
     if (mprotect((void *)seg_s, seg_e - seg_s, prot_of(ph[i].p_flags))) { perror("mprotect"); return 127; }
   }
   uintptr_t entry_point = base + eh->e_entry;
-  munmap(file, (size_t)st.st_size);
   int envc = 0; while (envp && envp[envc]) envc++;
   int afd = open("/proc/self/auxv", O_RDONLY);
   if (afd < 0) { perror("auxv"); return 127; }
@@ -366,18 +433,19 @@ static int run_static(const char *path, int argc, char **argv, char **envp) {
   for (int i = 0; i + 1 < an / (ssize_t)sizeof(size_t); i += 2) {
     size_t t = au_raw[i], v = au_raw[i + 1];
     if (t == AT_NULL) break;
-    if (t == AT_PHDR) v = base + eh->e_phoff;
+    if (t == AT_PHDR) v = phdr_addr;
     else if (t == AT_PHENT) v = eh->e_phentsize;
     else if (t == AT_PHNUM) v = eh->e_phnum;
     else if (t == AT_PAGESZ) v = 4096;
     else if (t == AT_BASE) v = 0;
-    else if (t == AT_ENTRY) v = base + eh->e_entry;
+    else if (t == AT_ENTRY) v = entry_point;
     else if (t == AT_EXECFN) v = (size_t)argv[0];
     else if (t == AT_SECURE) v = 0;
     aux[ac++] = t; aux[ac++] = v;
   }
   aux[ac++] = AT_NULL; aux[ac++] = 0;
-  size_t stack_sz = 1024 * 1024;
+  munmap(file, (size_t)st.st_size);
+  size_t stack_sz = 8 * 1024 * 1024;
   char *stk = mmap(NULL, stack_sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (stk == MAP_FAILED) { perror("mmap stack"); return 127; }
   uintptr_t top = (uintptr_t)(stk + stack_sz) & ~15ULL;
