@@ -163,6 +163,7 @@ private fun SettingsPageContent(store: SettingsStore, page: SettingsPage) {
         SettingsPage.Developer -> DeveloperSettingsView(store)
         SettingsPage.Playgrounds -> PlaygroundsSettingsView(store)
         SettingsPage.MotionPlayground -> MotionPlaygroundSettingsView(store)
+        SettingsPage.Toolchains -> ToolchainsSettingsView(store)
     }
 }
 
@@ -336,6 +337,13 @@ private fun SettingsRootPage(store: SettingsStore) {
                         onClick = { openFullScreenIntentSettings(context) },
                     )
                 }
+                SettingsDivider(inset = true)
+                SettingsRow(
+                    stringResource(R.string.settings_toolchains_title),
+                    "hammer.fill",
+                    SettingsTint.Teal,
+                    modifier = returnFocus.on(SettingsPage.Toolchains),
+                ) { push(SettingsPage.Toolchains) }
             }
             settingsSection(
                 key = "experimental",

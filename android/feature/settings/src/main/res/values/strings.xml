@@ -335,4 +335,16 @@
     <string name="settings_pairing_point_camera">Point your camera at the QR code</string>
     <string name="settings_pairing_paste_link">Paste Pairing Link</string>
     <string name="settings_pairing_computer_hint">On your computer, open OpenCode’s Settings → Pairing, or run %1$s in a terminal.</string>
+    <string name="settings_toolchains_title">Compiler toolchains</string>
+    <string name="settings_toolchains_loading">Loading available toolchains…</string>
+    <string name="settings_toolchains_empty">No downloadable toolchains yet.</string>
+    <string name="settings_toolchains_retry">Retry</string>
+    <string name="settings_toolchains_download">Download &amp; install</string>
+    <string name="settings_toolchains_remove">Remove</string>
+    <string name="settings_toolchains_downloading">Downloading…</string>
+    <string name="settings_toolchains_installing">Installing…</string>
+    <string name="settings_toolchains_installed">Installed %1$s</string>
+    <string name="settings_toolchains_info">Version %1$s · %2$s · %3$s</string>
+    <string name="settings_toolchains_requires">Requires: %1$s</string>
+    <string name="settings_toolchains_failed">Couldn’t load toolchains: %1$s</string>
 </resources>

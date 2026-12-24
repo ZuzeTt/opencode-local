@@ -1,7 +1,7 @@
 # Third-Party Notices and GPL/LGPL Compliance
 
 This document covers the third-party software bundled in **OpenCode Local** (`ai.opencode.mobilecode.local`),
-release **0.9.11-local.17** (Android arm64-v8a APK). It lists the exact component versions, licenses,
+release **0.9.11-local.19** (Android arm64-v8a APK). It lists the exact component versions, licenses,
 upstream source archives, the scripts and patches used to build them in this repository, and how to
 obtain the complete corresponding source for GPL/LGPL-covered binaries.
 
@@ -169,6 +169,24 @@ containers loaded by small native stubs:
 | zstd decompressor amalgamation (`zstddeclib.c`) | 1.6.0 | linked into `libopencode_server.so` (loader stub) and `libcli_loader.so` | BSD-3-Clause OR GPL-2.0-only | https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz | Generated in `scripts/build-zstd-loaders.sh` from `lib/` via `build/single_file_libs/combine.py`; compiled with NDK clang |
 | Project loader stubs | — | `libopencode_server.so` (loader, replaces raw server), `libcli_loader.so` | Project code (OpenCode Local; see repository `LICENSE`) + zstd decompressor terms | This repository: `scripts/zstd_server_loader.c`, `scripts/zstd_cli_loader.c` | `scripts/build-zstd-loaders.sh` |
 | Compressed payload containers | — | `libopencode_server_payload.so`, `libcli_payloads.so` | Contain only the self-built programs listed in §1/§3; no new third-party code | Built from the artifacts above | `scripts/build-zstd-loaders.sh` (`zstd -22 --ultra -q`) |
+
+## 3a. Optional downloadable compiler toolchains (added in `.19`)
+
+These components are **not bundled in the APK**. They are self-built by the separate public
+repository [`ZuzeTt/opencode-local-toolchains`](https://github.com/ZuzeTt/opencode-local-toolchains)
+(release `packs-v1`) and downloaded on demand from Settings → Phone tools → Compilers. The APK ships
+only the project's generic in-process loader stub `libtool_loader.so` (project code, MIT).
+
+| Component | Version | Artifact | License | Upstream source | Local build / patches |
+|---|---|---|---|---|---|
+| Clang / LLVM / LLD | 23.1.8 | `clang-23.1.8-arm64.zip` (64,142,328 bytes; SHA-256 `14573f143da0c49e60c695141413358ec37484994c3f534cba9cb990f460adf0`) | Apache-2.0 WITH LLVM-exception (`notices/LLVM-LICENSE.txt` in the pack) | https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.8/llvm-project-23.1.8.src.tar.xz | `scripts/build-llvm.sh`, `scripts/package-clang.sh` in the toolchains repo (NDK r28c, arm64/API 33; only clang/lld/LLVM binutils + resource headers) |
+| Android NDK sysroot/resource headers and compiler runtime | NDK r28c (sysroot headers/libs API 33; compiler-rt/libunwind from clang 19 in NDK r28c) | included in the Clang pack (`sysroot/`, `lib/clang/23/lib/...`) | Apache-2.0 (`notices/NDK-NOTICE.txt` in the pack) | https://dl.google.com/android/repository/android-ndk-r28c-linux.zip | Packaged by `scripts/package-clang.sh` |
+| Rust compiler, Cargo, standard library | 1.100.1 (Cargo 0.101.0 / cargo 1.100.1) | `rust-1.100.1-arm64.zip` (84,251,635 bytes; SHA-256 `52a21f31eac9100fc736e62928fcf3812c91131e2249fefe846c6bc2962de114`) | MIT OR Apache-2.0; Cargo third-party notices included in pack `notices/` | https://static.rust-lang.org/dist/rustc-1.100.1-src.tar.xz | `scripts/build-rust.sh`, `scripts/package-rust.sh` + `patches/rust/0001–0015` in the toolchains repo; Termux Android patches + local patches; built against the LLVM 23 above |
+| OpenSSL (vendored into Cargo), curl, libgit2, zlib-rs and other Cargo crate dependencies | OpenSSL 3.6.3 (openssl-src 300.6.1+3.6.3); curl 8.21.0 (curl-sys 0.4.90); libgit2 1.9.1 (libgit2-sys); versions pinned by `src/tools/cargo/Cargo.lock` in Rust 1.100.1 | statically linked into `rust/bin/cargo` (and `rustc_driver` where applicable) | OpenSSL: Apache-2.0 (OpenSSL 3); curl: curl license; libgit2: GPL-2.0 WITH linking exception; other crates: their respective MIT/Apache-2.0/BSD/ISC licenses (listed in `CARGO-LICENSE-THIRD-PARTY.txt` / crate metadata) | Upstream crates fetched from crates.io by Cargo at build time (`Cargo.lock` pinned); OpenSSL from the vendored `openssl-src` crate | Built by `scripts/build-rust.sh` with Cargo `vendored-openssl` and patch 0015 (keep stdio on Android) |
+
+Corresponding source for the optional packs is the upstream LLVM 23.1.8, Rust 1.100.1 and Android
+NDK r28c source trees plus the build scripts/patches in the toolchains repository; the zips and
+manifest are published there in release `packs-v1`.
 
 ## 4. OpenCode server and embedded runtime
 

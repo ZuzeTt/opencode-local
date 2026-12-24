@@ -46,6 +46,8 @@ object ToolEnvironment {
             "LANG" to "C.UTF-8",
         )
         Userland.applyEnv(context, env)
+        val (toolchainsKey, toolchainsValue) = ai.opencode.feature.settings.ToolchainManager.env(context)
+        env[toolchainsKey] = toolchainsValue
         val dns = dnsServers(context)
         if (dns.isNotEmpty()) env["OPENCODE_DNS_SERVERS"] = dns.joinToString(",")
         return env

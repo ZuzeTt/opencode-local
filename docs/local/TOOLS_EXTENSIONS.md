@@ -1,4 +1,4 @@
-# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/reworked in `.18`, latest published)
+# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/reworked in `.18`; downloadable self-built toolchains in `.19`, latest published)
 
 ## Architecture: in-app MCP bridge
 
@@ -161,7 +161,51 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
 `AndroidNotificationListener` and `AndroidAccessibilityService` (protected by `BIND_*`
 permissions).
 
-## Verified `.18` release (confirmation gate rework, fast CI, Android-only cleanup)
+## Downloadable self-built heavy toolchains (`.19`)
+
+Settings → Phone tools → Compilers (`ToolchainManager.kt`, `ToolchainsSettingsView.kt`) lists
+optional compiler packs from `https://raw.githubusercontent.com/ZuzeTt/opencode-local-toolchains/main/manifest.json`
+and installs them into `files/toolchains/packs/<id>` after SHA-256 verification. The APK itself
+keeps only the ~14 KB generic loader `libtool_loader.so` (`scripts/tool_loader.c`); the in-APK
+server/Python/Chaquopy/TinyCC/QuickJS/userland stack is untouched and works without any pack.
+
+- **Packs in `ZuzeTt/opencode-local-toolchains` release `packs-v1`:** `clang` 23.1.8-1
+  (`clang-23.1.8-arm64.zip`, 64,142,328 bytes, SHA-256 `14573f14…0adf0`, self-built LLVM/Clang/LLD
+  23.1.8 + NDK r28c API 33 sysroot; provides `clang`, `clang++`, `cc`, `c++`, `gcc`, `g++`,
+  `ld.lld`, LLVM binutils, `aarch64-linux-android33-clang(++)`/`-ar`/`-ranlib` aliases, `ar`,
+  `ranlib`, `oc-run`) and `rust` 1.100.1-2 (`rust-1.100.1-arm64.zip`, 84,251,635 bytes, SHA-256
+  `52a21f31…e114`, self-built Rust 1.100.1 rustc + cargo + std, host = target
+  `aarch64-linux-android`, linked against the Clang pack's `libLLVM.so`; `requires: ["clang"]`).
+- **Loader config:** each command is a symlink in `files/local-opencode/bin` to
+  `nativeLibraryDir/libtool_loader.so` plus a `<name>.conf` in `files/toolchains/tools`:
+  `binary=`, `type=dynamic|static`, `preload=` (RTLD_GLOBAL), `arg=` (prepended; skipped for
+  clang `-cc1`), `env=KEY=VALUE`. Loader reads `OC_TOOLCHAINS_DIR` (injected by `ToolEnvironment`);
+  Kotlin expands `@ROOT@`/`@PACK@`/`@BIN@` and relative paths against the pack directory.
+- **Dynamic execution without `execve` of app data:** pack ELF/shared objects are copied into
+  `memfd` and loaded with `android_dlopen_ext(ANDROID_DLEXT_USE_LIBRARY_FD)`; `main` is found via
+  `dlsym` or bionic `_start` GOT recovery; static PIE payloads are mapped segment-by-segment and
+  entered at `e_entry`. The loader also interposes `dlopen()` to copy app-private plugin `.so`
+  files (rustc procedural macros in `target/`) into memfds, and implements
+  `oc-run <binary> [args]` / `oc-runner` as a generic runner for compiled binaries and cargo
+  build scripts (`OC_HOST_RUNNER`, `CARGO_TARGET_AARCH64_LINUX_ANDROID_RUNNER`).
+- **Rust/cargo environment:** `rustc.conf` passes `--sysroot=@PACK@` and `OC_RUST_SYSROOT=@PACK@`
+  (patch 0013) and preloads `clang/lib/libc++_shared.so`, `clang/lib/libLLVM.so` and
+  `rust/lib/librustc_driver-*.so`. `cargo.conf` sets `RUSTC=@BIN@/rustc`,
+  `OC_HOST_RUNNER=@BIN@/oc-runner`, target runner, `CC/CXX/AR_aarch64_linux_android` and
+  `--target=aarch64-linux-android33` flags. `ToolchainManager.refreshLinks` symlinks
+  `libc++*.so` from all packs into `local-opencode/ul-libs`; `Userland.libraryPath` appends pack
+  `lib` dirs; `ToolEnvironment` adds `OC_TOOLCHAINS_DIR`.
+- **On-device usage:** `clang/gcc/g++ file.c -o out` then `oc-run ./out`; `rustc main.rs -o app`
+  then `oc-run ./app`; `cargo build`, `cargo run`, `cargo test` work in the real app shell
+  (`untrusted_app`), including build scripts, proc-macros, crates.io downloads over HTTPS, and
+  `cc`-crate C dependencies. Direct `./app` from app-private storage is blocked by Android W^X;
+  `oc-run` (or `cargo run`) is the supported way to execute produced binaries.
+- **Pack maintenance:** build scripts `build-llvm.sh`/`package-clang.sh` and
+  `build-rust.sh`/`package-rust.sh` live in the toolchains repo; publish zips to release
+  `packs-v1` (`gh release upload packs-v1 dist/<zip> --clobber`), bump `version`/`sha256`/`size` in
+  `manifest.json`, and push `main`. `requires` fields gate installation and removal in the app.
+
+## Verified `.18` release (confirmation gate rework, fast CI, Android-only cleanup; previous published)
 
 - **Published build `0.9.11-local.18`** (versionCode 18), release
   <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>; APK

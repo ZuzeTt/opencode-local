@@ -44,8 +44,11 @@ fi
 echo "[2/3] Self-building CLI tools, libraries, QuickJS, ripgrep and TinyCC…"
 bash "$ROOT/scripts/build-selfbuilt-userland.sh"
 
-echo "[3/3] Building zstd loaders and compressed payloads…"
+echo "[3/4] Building zstd loaders and compressed payloads…"
 bash "$ROOT/scripts/build-zstd-loaders.sh"
+
+echo "[4/4] Building generic downloadable-toolchain loader…"
+bash "$ROOT/scripts/build-tool-loader.sh"
 
 echo "Done. Native payloads are in $DEST"
 ls -lh "$DEST"

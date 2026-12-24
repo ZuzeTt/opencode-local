@@ -4,7 +4,69 @@ This is the detailed on-device verification log moved out of the README. Device:
 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi. Every release update used `adb install -r`
 with the same package/signing key, preserving app data and sessions.
 
-## `0.9.11-local.18` (latest published, versionCode 18)
+## `0.9.11-local.19` (latest published, versionCode 19)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19>
+(previous published release `v0.9.11-local.18`, versionCode 18, 113,318,825 bytes, SHA-256
+`6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`). Root
+`README.md`/`README.ru.md` and docs updated to `.19`.
+
+- **Build/APK:** `0.9.11-local.19` (versionCode 19, versionName `0.9.11-local.19`), Android
+  13+/arm64-v8a, package `ai.opencode.mobilecode.local`. Built with
+  `OC_VERSION_NAME=0.9.11-local.19 OC_VERSION_CODE=19 ./gradlew :app:assembleRelease -x lint`,
+  signed with `scripts/sign-release.sh` (dedicated release key + v3 rotation lineage; v3 signer
+  cert SHA-256 `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`). APK
+  `OpenCode-Local-0.9.11-local.19-arm64.apk`: **113,351,670 bytes**, SHA-256
+  `dd3cc1fd57886427be3638aadcf6c554c26f83b937f4a8cbc7c9a50299498727`.
+- **Toolchains repo:** `https://github.com/ZuzeTt/opencode-local-toolchains` (`main` commit
+  `94abaed`; manifest `https://raw.githubusercontent.com/ZuzeTt/opencode-local-toolchains/main/manifest.json`;
+  release `packs-v1`). Assets:
+  `clang-23.1.8-arm64.zip` (64,142,328 bytes, SHA-256
+  `14573f143da0c49e60c695141413358ec37484994c3f534cba9cb990f460adf0`) and
+  `rust-1.100.1-arm64.zip` (84,251,635 bytes, SHA-256
+  `52a21f31eac9100fc736e62928fcf3812c91131e2249fefe846c6bc2962de114`, version `1.100.1-2`).
+- **Rust self-build:** built from upstream `rustc-1.100.1-src` on the host (stage0
+  `/opt/rust-bin-1.100.0`, NDK r28c, host = target `aarch64-linux-android`) against self-built
+  LLVM/LLD 23.1.8 (`libLLVM.so` shared from the Clang pack) with Termux patches and local patches
+  0011 (unused crate deps), 0012 (`OC_TARGET_LLVM_CONFIG`), 0013 (`OC_RUST_SYSROOT` env override
+  because rustc runs from a memfd image), 0014 (cargo build scripts via `OC_HOST_RUNNER`), 0015
+  (vendored OpenSSL keeps stdio on Android so `X509_STORE_load_file`/crates.io HTTPS works; vendor
+  checksum refreshed). Cargo built with `vendored-openssl`; pack 84.3 MB zip / 233.7 MB unpacked.
+- **Loader tests:** `libtool_loader.so` (14 KB) tested on phone: dynamic main export + GOT
+  fallback, preload of pack libraries, `dlopen()` interposer loading a plugin `.so` from
+  app-private workspace (`PLUG=42`), `oc-run`/`oc-runner` executing a compiled PIE with exit code
+  preserved.
+- **Debug build (`.debug`, installed separately, uninstalled afterwards; release `.18` untouched
+  during debug testing):** Settings → Phone tools → Compilers fetched the manifest from GitHub;
+  with only Clang missing the Rust card showed dependency notice (unformatted `%1$s` bug found in
+  first debug APK, fixed to `Требуется: Clang/LLVM 23.1.8 + LLD`); Clang downloaded/verified/installed
+  (shows `Установлено: 23.1.8-1`, 190.0 MB); Rust downloaded/verified/installed (shows
+  `Установлено: 1.100.1-1`, 233.7 MB); update to `1.100.1-2` re-downloaded only when hash
+  changed; remove Clang while Rust installed was blocked with `Required by installed pack: rust`;
+  remove Rust then Clang succeeded and Rust card reverted to dependency notice; reinstall both
+  from cached zips succeeded. All tests ran in the real `untrusted_app` domain (`u:r:untrusted_app`)
+  through the app's own OpenCode `/api/shell` on the debug server:
+  - `rustc --version` → `rustc 1.100.1 (20ddd0171 2026-11-25) (built from a source tarball)`;
+    `cargo --version` → `cargo 1.100.1 (3acc79c0c 2026-11-05)`.
+  - `rustc hello.rs -o hello` succeeded; direct `./hello` failed with `Permission denied` under
+    W^X (expected), `oc-run hello` printed `RUST_OK 42` / `GEN_RUST_OK`.
+  - `cargo run` on a project with `build.rs` (`cargo:rustc-env`) + local proc-macro crate
+    compiled and ran: `CARGO_GEN_OK 42 runner_ok`.
+  - `cargo run` with crates.io dependency `cc = "1"`: downloaded `cc 1.15.0`, `shlex 2.0.1`,
+    `find-msvc-tools 0.1.18` over HTTPS, compiled `foo.c` via the Clang pack and linked it into
+    Rust: `CC_GEN_OK 42`.
+  - `gcc u.c -o uc` + `oc-run uc` exit code 7; `g++ u.cpp -o ucpp` + `oc-run ucpp` printed
+    `CPP_UNTRUSTED_OK`; `aarch64-linux-android33-clang u.c` succeeded; `ul-libs/libc++_shared.so`
+    symlink pointed into the Clang pack and C++ ran without restarting the server.
+- **Release `.19` in-place install:** `adb install -r OpenCode-Local-0.9.11-local.19-arm64.apk`
+  over `.18` (no uninstall/clear); `versionCode=19`, `versionName=0.9.11-local.19`,
+  `firstInstallTime` preserved (2026‑12‑23 21:32:13), old session history visible. In the release
+  app Settings → Phone tools → Compilers loaded the remote manifest; Rust showed
+  `Требуется: Clang/LLVM 23.1.8 + LLD`; downloading Clang installed `23.1.8-1` (190.0 MB), then
+  Rust installed `1.100.1-2` (233.7 MB) from the release UI. Debug package uninstalled, temp files
+  removed, `svc power stayon false` restored; release `.19` left installed with packs ready.
+
+## `0.9.11-local.18` (previous published, versionCode 18)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>
 (latest published; previous published release `v0.9.11-local.17`, versionCode 17, 113,310,633

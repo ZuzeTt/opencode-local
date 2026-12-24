@@ -1,6 +1,59 @@
 # Changelog — local fork
 
-## `0.9.11-local.18` (latest published, versionCode 18)
+## `0.9.11-local.19` (latest published, versionCode 19)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19>
+(versionCode 19, versionName `0.9.11-local.19`); previous published release is
+`v0.9.11-local.18`. Root `README.md`/`README.ru.md`, `docs/local/*` and
+`THIRD_PARTY_NOTICES.md` updated to `.19`. APK
+`OpenCode-Local-0.9.11-local.19-arm64.apk`: **113,351,670 bytes**, SHA-256
+`dd3cc1fd57886427be3638aadcf6c554c26f83b937f4a8cbc7c9a50299498727`, signed with the dedicated
+release key + v3 rotation lineage, installed in place over `.18` (data/sessions preserved).
+
+- **Optional downloadable self-built compiler toolchains (Variant A).** The in-APK stack
+  (OpenCode server, Python/Chaquopy, TinyCC, QuickJS, userland) is unchanged; heavy compilers are
+  optional packs published in the separate public repo
+  [`ZuzeTt/opencode-local-toolchains`](https://github.com/ZuzeTt/opencode-local-toolchains)
+  (`main` manifest, release `packs-v1`):
+  - `clang-23.1.8-arm64.zip` — 64,142,328 bytes, SHA-256
+    `14573f143da0c49e60c695141413358ec37484994c3f534cba9cb990f460adf0`; self-built LLVM/Clang/LLD
+    23.1.8 + NDK r28c API 33 sysroot/resource headers. Provides `clang`, `clang++`, `cc`, `c++`,
+    `gcc`, `g++`, `ld.lld`, LLVM binutils, triple-prefixed clang/ar/ranlib aliases, and `oc-run`.
+  - `rust-1.100.1-arm64.zip` — 84,251,635 bytes, SHA-256
+    `52a21f31eac9100fc736e62928fcf3812c91131e2249fefe846c6bc2962de114`; self-built Rust 1.100.1
+    `rustc` + `cargo` + `std` for `aarch64-linux-android` (host = target) from source + Termux
+    Android patches, linked against LLVM 23 from the Clang pack; requires `clang`.
+  - **Loader (`scripts/tool_loader.c` → `libtool_loader.so`, ~14 KB):** generic in-process loader
+    for packs; dynamic tools/libs loaded from `memfd` via `android_dlopen_ext` with `dlsym("main")`
+    / bionic x2 GOT fallback, RTLD_GLOBAL preloads, per-command prepended args/env, static PIE
+    mapping, `dlopen()` interposer remapping app-private plugin `.so` files (rustc proc-macros)
+    through memfd, and `oc-run`/`oc-runner <binary>` runner for compiled binaries and cargo build
+    scripts. Paths in configs support `${ROOT}`; Kotlin expands `@ROOT@`/`@PACK@`/`@BIN@`.
+  - **App:** `ToolchainManager.kt` (manifest download, SHA-256 verification, download progress,
+    zip install into `files/toolchains/packs/<id>`, remove, `requires` dependency gating both
+    ways, `<tool>.conf` + `local-opencode/bin/<tool>` symlink refresh, `OC_TOOLCHAINS_DIR` env,
+    pack lib dirs in `LD_LIBRARY_PATH`, `libc++*.so` symlinks in `ul-libs`) and
+    `ToolchainsSettingsView.kt` (Settings → Phone tools → Compilers; download/installed/remove
+    states, dependency notice, Russian/English strings). New hooks in `ToolEnvironment`,
+    `Userland`, `LocalServerRuntime`, `AndroidManifest`/JNI libs, `fetch-native.sh`.
+  - **Pack build pipeline** in toolchains repo: `build-llvm.sh`, `package-clang.sh`,
+    `build-rust.sh`, `package-rust.sh`, Rust patches 0011–0015 (unused crate deps, target
+    llvm-config selection, `OC_RUST_SYSROOT`, cargo `OC_HOST_RUNNER` for build scripts, vendored
+    OpenSSL stdio on Android so crates.io HTTPS works).
+  - **Verified on Realme GT Neo 6:** fresh install + download/install of both packs from the UI
+    in a debug build (`.debug`, uninstalled afterwards) and in the release `.19` build itself;
+    SHA-256 verification; update flow 1.100.1-1 → 1.100.1-2; remove dependency guard
+    (`Required by installed pack: rust`), remove/reinstall from cached zips; inside the real
+    `untrusted_app` shell: `rustc --version`, `cargo --version`, `rustc` hello world, `cargo run`
+    with `build.rs` + proc-macro crate, crates.io download and `cc` crate compiling C and linking
+    into Rust (`CC_GEN_OK 42`), `gcc`/`g++`/`aarch64-linux-android33-clang` compile and
+    `oc-run` execution (`CPP_UNTRUSTED_OK`, exit code 7), C++ `libc++_shared.so` via `ul-libs`.
+- **Release `.19` verified:** release build installed in place over `.18` via `adb install -r`
+  (firstInstallTime preserved, sessions shown), versionCode 19 / versionName `0.9.11-local.19`;
+  Settings → Compilers loads the remote manifest, shows `Требуется: Clang/LLVM 23.1.8 + LLD` for
+  Rust when Clang is absent, and both packs installed successfully from the release UI.
+
+## `0.9.11-local.18` (previous published, versionCode 18)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>
 (versionCode 18, versionName `0.9.11-local.18`); previous published release is

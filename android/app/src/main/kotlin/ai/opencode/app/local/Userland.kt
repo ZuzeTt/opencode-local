@@ -44,7 +44,9 @@ object Userland {
 
     fun libraryPath(context: Context): String {
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
-        return nativeDir.path + ":" + libDir(context).path
+        val base = nativeDir.path + ":" + libDir(context).path
+        val toolchains = ai.opencode.feature.settings.ToolchainManager.libraryPath(context)
+        return if (toolchains.isEmpty()) base else "$base:$toolchains"
     }
 
     fun ensureInstalled(context: Context) {

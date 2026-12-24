@@ -130,6 +130,7 @@ object LocalServerRuntime {
         // (base/bin/qjs, base/bin/tcc) and put that directory first in PATH for the agent's shell.
         runCatching { TccRuntime.ensureExtracted(app) }
         runCatching { Userland.ensureInstalled(app) }
+        runCatching { ai.opencode.feature.settings.ToolchainManager.refreshLinks(app) }
         CliRuntimes.ensureWrappers(app)
         val builder = ProcessBuilder(
             binary.path,

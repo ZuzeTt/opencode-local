@@ -99,7 +99,7 @@ PATH, or configure `buildPython` in `OpenCodePlugins.kt`).
 ```sh
 cd android
 ANDROID_HOME=/mnt/disk_sdb3/Android-Studio/Sdk JAVA_HOME=/usr/lib/jvm/openjdk-25 \
-  OC_VERSION_NAME=0.9.11-local.18 OC_VERSION_CODE=18 \
+  OC_VERSION_NAME=0.9.11-local.19 OC_VERSION_CODE=19 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ../scripts/sign-release.sh
 ```
@@ -112,18 +112,28 @@ the debug keystore). `scripts/sign-release.sh` then signs
 lineage (`--v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true`, and
 `--lineage keystore/rotation.lin --rotation-min-sdk-version 33` when the lineage file exists),
 verifies with `apksigner verify --print-certs`, and chmods the result. Output is
-`android/app/build/outputs/apk/release/app-release.apk` (`.18`: 113,318,825 bytes, ~108 MiB;
-`.17`: 113,310,633 bytes).
+`android/app/build/outputs/apk/release/app-release.apk` (`.19`: 113,351,670 bytes, ~108 MiB;
+`.18`: 113,318,825 bytes).
 Debug compile check: `./gradlew :app:compileDebugKotlin --console=plain -x lint` (~7 s incremental).
 
 `OC_VERSION_NAME`/`OC_VERSION_CODE` are read from env in `app/build.gradle.kts`; bump
-`versionCode` on every update (current 18). Copy the signed release APK to repo root as
+`versionCode` on every update (current 19). Copy the signed release APK to repo root as
 `OpenCode-Local-<version>-arm64.apk` (gitignored) and compute `sha256sum` for the README/release.
-Build `.18` (2026‑12‑24) is **published** as release `v0.9.11-local.18` and installed on the phone
-(via `adb install -r` over `.17`, data/sessions preserved, app + local server running); previous
-published release is `v0.9.11-local.17`; `.16` is older.
+Build `.19` (2026‑12‑24) is **published** as release `v0.9.11-local.19` and installed on the phone
+(via `adb install -r` over `.18`, data/sessions preserved, app + local server running); previous
+published release is `v0.9.11-local.18`; `.17` is older.
 
-## Release signing (`.17` onward, including `.18`)
+## Downloadable toolchain packs (`.19`)
+
+The APK ships only `libtool_loader.so` (built by `scripts/build-tool-loader.sh`, run by
+`scripts/fetch-native.sh`); heavy compilers are optional packs in the separate repo
+`https://github.com/ZuzeTt/opencode-local-toolchains` (release `packs-v1`, branch `main` manifest):
+`scripts/build-llvm.sh` + `scripts/package-clang.sh` (Clang/LLVM 23.1.8 + LLD, 64,142,328 bytes) and
+`scripts/build-rust.sh` + `scripts/package-rust.sh` (Rust 1.100.1 rustc + cargo + std, 84,251,635
+bytes). Publish updated packs with `gh release upload packs-v1 dist/<zip> --clobber` and bump the
+pack `version` in `manifest.json`.
+
+## Release signing (`.17` onward, including `.19`)
 
 The fork previously shipped `.1`–`.16` signed with the local debug keystore. `.17` is the first
 build signed with a dedicated release key so future releases no longer depend on the debug
@@ -284,19 +294,19 @@ adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 've
   ```
   Release URL pattern: `https://github.com/ZuzeTt/opencode-local/releases/tag/v<version>`.
   **Status (2026‑12‑24):** latest published release is
-  `v0.9.11-local.18` (<https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>,
-  versionCode 18, APK `OpenCode-Local-0.9.11-local.18-arm64.apk`, 113,318,825 bytes, SHA-256
-  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`). Previous published
-  release: `v0.9.11-local.17` (versionCode 17, APK 113,310,633 bytes, SHA-256
-  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`). Older:
+  `v0.9.11-local.19` (<https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19>,
+  versionCode 19, APK `OpenCode-Local-0.9.11-local.19-arm64.apk`, 113,351,670 bytes, SHA-256
+  `dd3cc1fd57886427be3638aadcf6c554c26f83b937f4a8cbc7c9a50299498727`). Previous published
+  release: `v0.9.11-local.18` (versionCode 18, APK 113,318,825 bytes, SHA-256
+  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`). Older:
+  `v0.9.11-local.17` (versionCode 17, APK 113,310,633 bytes, SHA-256
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`);
   `v0.9.11-local.16` (versionCode 16, APK 128,688,189 bytes, SHA-256
-  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`);
-  `v0.9.11-local.15` (commit `f2381a4`, APK SHA-256
-  `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`). Do not publish future
+  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`). Do not publish future
   releases until the user explicitly asks.
 - README files live at root in English and Russian only: `README.md` (English + language switcher
   to Russian), `README.ru.md`. The older non-English/Russian translations were removed in `.17`;
-  both were updated to `.18`. Since `.18` the fork is Android-only: the entire upstream `ios/`
+  both were updated to `.19`. Since `.18` the fork is Android-only: the entire upstream `ios/`
   tree (2139 files, ~43 MB) and `.github/workflows/ios-release.yml` were removed; issue templates
   and `label-issue-platform.yml` are Android-only.
   Detailed verification evidence lives in [VERIFICATION.md](VERIFICATION.md); license/third-party

@@ -80,7 +80,7 @@ android {
         jniLibs {
             useLegacyPackaging = true
             // Prebuilt executables/libraries: keep them byte-for-byte (they are already stripped).
-            keepDebugSymbols += listOf("**/libopencode_server.so", "**/libopencode_server_payload.so", "**/libcli_loader.so", "**/libcli_payloads.so", "**/librg.so", "**/libqjs_cli.so", "**/libqjs.so")
+            keepDebugSymbols += listOf("**/libopencode_server.so", "**/libopencode_server_payload.so", "**/libcli_loader.so", "**/libcli_payloads.so", "**/libtool_loader.so", "**/librg.so", "**/libqjs_cli.so", "**/libqjs.so")
         }
     }
     androidResources {
