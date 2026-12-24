@@ -43,6 +43,10 @@ and the clang 23.1.8-3 / gcc 1.1 compat packs.
   (`./mkreleasehdr.sh`, `./conftest`, `#!` shebangs) is still blocked by Android W^X; path lookups
   via open/stat/access/opendir are mapped, but direct app-storage exec needs an exec interposer
   in the static-musl shell/make path.
+- **Phone release verification:** `OpenCode-Local-0.9.15-local.3-arm64.apk` installed over
+  `0.9.15-local.2` with `adb install -r` (versionCode 27 → 28, `firstInstallTime` 2026-12-23
+  21:32:13 and data/sessions preserved). Debug package removed; official `ai.opencode.mobilecode`
+  untouched.
 
 ## `0.9.15-local.2` (latest published, versionCode 27)
 

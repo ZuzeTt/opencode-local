@@ -34,6 +34,8 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
   /tmp/oc-tmp` via path shim; TLS test `x=42 y=7` under `oc-run`; compat test links all glibc
   stub libs and runs (`pthread_cancel` → 38/ENOSYS, `program_invocation_short_name`, `strlcpy`,
   `backtrace`); C++ and gcc/g++ work; `-static` warns and links dynamically.
+  Installed on the phone with `adb install -r` over `0.9.15-local.2` (versionCode 28,
+  firstInstallTime/data preserved); debug package removed.
 - Previous published local fork build: **`0.9.15-local.2`** (versionCode 27), base upstream `android/v0.9.15`.
   APK `OpenCode-Local-0.9.15-local.2-arm64.apk`: 113,704,115 bytes (~108 MiB), SHA-256 `ff0511bf0f6575bb3657d0bae4ed5a324d3f1a78fe958a64c1f8e3d8fe70abe5`. Version scheme: local counter
   resets when the upstream main version bumps; Android `versionCode` remains globally monotonic.
