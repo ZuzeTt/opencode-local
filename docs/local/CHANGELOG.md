@@ -1,4 +1,26 @@
-## `0.9.11-local.23` (latest published, versionCode 23)
+## `0.9.11-local.24` (latest published, versionCode 24)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24>
+(versionCode 24, versionName `0.9.11-local.24`); previous published release is
+`v0.9.11-local.23`. APK `OpenCode-Local-0.9.11-local.24-arm64.apk`: 113,658,946 bytes, SHA-256
+`30aade74d37a09df4de45f7f9336b2a3724a60b734307babc743d8b5a9a1ee76`, signed with the release key + v3 rotation lineage, installed in place over `.23`
+(data/sessions preserved). Root READMEs/docs/notices updated to `.24`.
+
+- **Go PIE execution in `libtool_loader.so`:** detects Go binaries by `.gopclntab`/`.note.go.buildid`,
+  maps them via `android_dlopen_ext`, reads `e_entry`/phdrs from the file (Go's first LOAD starts at
+  vaddr 0x10000), enters Go `rt0` with a crafted Linux startup stack **on the current pthread
+  stack** (mmap stack broke `runtime/cgo` bounds for cgo/net binaries), supporting Go and cgo
+  binaries and `oc-run ./prog`.
+- **`go-tools` 1.2 pack** (`go-tools-1.2-arm64.zip`, 84,334,681 bytes, SHA-256
+  `39f76cc034c6cb1e18054407b476eb7e9e2f45b97ee930459c39c1f9021702ce`; requires `clang`):
+  Go 1.27.5 toolchain built from source for Android arm64 with Termux netlink/pidfd patches,
+  plus gh 2.108.0, shfmt 3.15.0, delve 1.28.0 (`dlv`/`delve`).
+- **`go` wrapper:** sets `GOFLAGS -toolexec=@BIN@/oc-run -exec=@BIN@/oc-run` (preserving user
+  flags), exports `OC_GO_EXEC_WRAPPER` for `go vet`/`go fix` flag probing (Go patch
+  `patches/go/0003-vet-oc-run-wrapper.patch`), and routes `go tool <name>` via oc-run. Manifest
+  env supplies `GOROOT`, `GOTOOLCHAIN=local`, `CC/CXX/AR`, `CGO_ENABLED=1`, `PKG_CONFIG`.
+
+## `0.9.11-local.23` (previous published, versionCode 23)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23>
 (versionCode 23, versionName `0.9.11-local.23`); previous published release is

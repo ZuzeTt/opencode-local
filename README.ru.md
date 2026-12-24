@@ -10,16 +10,16 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.11-local.23`
+## Текущий релиз: `0.9.11-local.24`
 
 | | |
 | --- | --- |
-| Версия | `0.9.11-local.23` (versionCode 23) |
-| APK | `OpenCode-Local-0.9.11-local.23-arm64.apk` — **113 654 850 байт** |
-| SHA-256 | `5e4aec1b0c6013b4da83fd85dad976b53eab8fe545bdd4cc949a151560c122df` |
+| Версия | `0.9.11-local.24` (versionCode 24) |
+| APK | `OpenCode-Local-0.9.11-local.24-arm64.apk` — **113 658 946 байт** |
+| SHA-256 | `30aade74d37a09df4de45f7f9336b2a3724a60b734307babc743d8b5a9a1ee76` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
@@ -55,6 +55,12 @@ payload.
   приложения.
 - **Репозиторий только для Android (`.18`)** — удалены upstream-каталог `ios/`, iOS-workflow релиза
   и варианты iOS в шаблонах issue; форк и его нативные payload'ы только для Android.
+- **Пак go-tools (`.24`)** — загружаемый пак `go-tools` 1.2: тулчейн **Go 1.27.5** для
+  Android arm64 (`go`, `gofmt`), **gh 2.108.0**, **shfmt 3.15.0**, **delve 1.28.0**
+  (`dlv`/`delve`). Загрузчик теперь умеет запускать Go-PIE (`rt0` со стеком внутри pthread-
+  стека), поэтому Go- и cgo-бинарники работают из app-хранилища; обёртка `go` направляет
+  инструменты `pkg/tool` и `go run`/`go test` через `oc-run`, а `go vet` использует
+  `OC_GO_EXEC_WRAPPER`.
 - **Пак build-tools (`.23`)** — новый загружаемый пак `build-tools` 1.3: **CMake 4.5.2**,
   **Ninja 1.13.2**, **Meson 1.13.0** (обёртка со встроенным Android cross-файлом), **m4 1.4.21**,
   **Perl 5.44.0**, **Autoconf 2.73**, **Automake 1.20**, **Libtool 2.6.2** (нативные инструменты
@@ -95,12 +101,12 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.11-local.23-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23) и
+Скачайте `OpenCode-Local-0.9.11-local.24-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24) и
 установите поверх текущей версии:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.23-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.24-arm64.apk
 ```
 
 Нужен Android 13+ на arm64-устройстве. **Не удаляйте приложение, если хотите сохранить сессии и
@@ -120,7 +126,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.23 OC_VERSION_CODE=23 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.24 OC_VERSION_CODE=24 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

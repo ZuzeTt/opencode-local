@@ -4,7 +4,29 @@ This is the detailed on-device verification log moved out of the README. Device:
 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi. Every release update used `adb install -r`
 with the same package/signing key, preserving app data and sessions.
 
-## `0.9.11-local.23` (latest published, versionCode 23)
+## `0.9.11-local.24` (latest published, versionCode 24)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24>
+(previous published release `v0.9.11-local.23`, versionCode 23, 113,654,850 bytes, SHA-256
+`5e4aec1b0c6013b4da83fd85dad976b53eab8fe545bdd4cc949a151560c122df`).
+
+- **Build/APK:** `0.9.11-local.24` (versionCode 24, versionName `0.9.11-local.24`), Android
+  13+/arm64-v8a, package `ai.opencode.mobilecode.local`. Built with
+  `OC_VERSION_NAME=0.9.11-local.24 OC_VERSION_CODE=24 ./gradlew :app:assembleRelease -x lint`,
+  signed with `scripts/sign-release.sh` (release key + v3 rotation lineage). APK
+  `OpenCode-Local-0.9.11-local.24-arm64.apk`: **113,658,946 bytes**, SHA-256 `30aade74d37a09df4de45f7f9336b2a3724a60b734307babc743d8b5a9a1ee76`.
+- **`go-tools` 1.2 pack verified on phone (debug app + MCP clean install, requires clang):**
+  `go version` → go1.27.5 android/arm64; `gofmt`, `gh version 2.108.0`, `shfmt v3.15.0`,
+  `dlv`/`delve` 1.28.0; `go build` + `oc-run ./hello` → "hello from go"; `go run .` → ok;
+  cgo build + `oc-run` → C + Go output; `net.LookupHost("example.com")` → 4 addresses; `go test`
+  and `go vet` ok; `go tool compile -V` ok. Pack zip 84,334,681 bytes, SHA-256
+  `39f76cc034c6cb1e18054407b476eb7e9e2f45b97ee930459c39c1f9021702ce`.
+- **Release `.24` in-place install:** `adb install -r OpenCode-Local-0.9.11-local.24-arm64.apk`
+  over `.23` on the Realme GT Neo 6; versionCode 24 / versionName `0.9.11-local.24`;
+  `firstInstallTime` preserved, data/sessions preserved. Debug package uninstalled, adb forwards
+  cleaned, `svc power stayon false` restored; release `.24` left installed.
+
+## `0.9.11-local.23` (previous published, versionCode 23)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23>
 (previous published release `v0.9.11-local.22`, versionCode 22, 113,642,562 bytes, SHA-256

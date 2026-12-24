@@ -483,6 +483,121 @@ static int run_dynamic(const struct Config *cfg, int argc, char **argv, char **e
   return ((main_fn)mainp)(argc, argv, envp ? envp : environ);
 }
 
+/* --- Go PIE binaries ---
+ * Go on Android links an ET_DYN PIE with PT_INTERP and no C `main`. Its entry point is Go's
+ * rt0 stub, which reads argc/argv/envp/auxv from the initial stack pointer. Map it like a DSO
+ * (relocations via android_dlopen_ext) and enter its e_entry with a fresh Linux-style stack. */
+static uint16_t rd16(const unsigned char *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
+static uint32_t rd32(const unsigned char *p) {
+  return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+static uint64_t rd64(const unsigned char *p) {
+  return (uint64_t)rd32(p) | ((uint64_t)rd32(p + 4) << 32);
+}
+static int elf_is_go(const char *path) {
+  int fd = open(path, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return 0;
+  unsigned char eh[64];
+  if (read(fd, eh, sizeof eh) != (ssize_t)sizeof eh || memcmp(eh, ELFMAG, SELFMAG) != 0 ||
+      eh[4] != ELFCLASS64 || rd16(eh + 18) != EM_AARCH64) { close(fd); return 0; }
+  uint64_t shoff = rd64(eh + 40);
+  uint16_t shentsize = rd16(eh + 58), shnum = rd16(eh + 60), shstrndx = rd16(eh + 62);
+  if (!shoff || !shnum || shstrndx >= shnum || shentsize < 64) { close(fd); return 0; }
+  unsigned char *sh = malloc((size_t)shentsize * shnum);
+  if (!sh) { close(fd); return 0; }
+  if (pread(fd, sh, (size_t)shentsize * shnum, (off_t)shoff) != (ssize_t)((size_t)shentsize * shnum)) { free(sh); close(fd); return 0; }
+  const unsigned char *strsh = sh + (size_t)shstrndx * shentsize;
+  uint64_t stroff = rd64(strsh + 24), strsize = rd64(strsh + 32);
+  char *names = strsize && strsize < (16u << 20) ? malloc((size_t)strsize) : NULL;
+  int found = 0;
+  if (names && pread(fd, names, (size_t)strsize, (off_t)stroff) == (ssize_t)strsize) {
+    for (uint16_t i = 0; i < shnum && !found; i++) {
+      uint32_t noff = rd32(sh + (size_t)i * shentsize);
+      if (noff < strsize) {
+        const char *nm = names + noff;
+        if (!strcmp(nm, ".gopclntab") || !strcmp(nm, ".note.go.buildid")) found = 1;
+      }
+    }
+  }
+  free(names); free(sh); close(fd);
+  return found;
+}
+static int run_go(const struct Config *cfg, int argc, char **argv, char **envp) {
+  for (int i = 0; i < cfg->n_preloads; i++) {
+    const char *path = cfg->preloads[i];
+    if (!dlopen_pack_file(path, base_name(path))) return 127;
+  }
+  const char *bin = cfg->binary;
+  const char *link = "liboctool_go.so";
+  off_t size = 0;
+  int fd = file_to_memfd(bin, "octool_go", &size);
+  if (fd < 0) return 127;
+  android_dlextinfo ext; memset(&ext, 0, sizeof ext);
+  ext.flags = ANDROID_DLEXT_USE_LIBRARY_FD; ext.library_fd = (uint64_t)fd;
+  dlerror();
+  void *h = android_dlopen_ext(link, RTLD_NOW | RTLD_GLOBAL, &ext);
+  close(fd);
+  if (!h) { const char *e = dlerror(); fprintf(stderr, "%s: load Go image %s: %s\n", g_cmd, bin, e ? e : "failed"); return 127; }
+  struct MainSearch ms; memset(&ms, 0, sizeof ms); ms.needle = "octool_go";
+  dl_iterate_phdr(find_main_phdr, &ms);
+  if (!ms.found_base) { fprintf(stderr, "%s: Go image base not found\n", g_cmd); return 127; }
+  uintptr_t base = ms.base;
+  /* Go's first PT_LOAD may start at vaddr 0x10000 (offset 0), so the ELF header is not at
+   * `base`; read e_entry/phdrs from the file. */
+  Elf64_Ehdr eh;
+  int efd = open(bin, O_RDONLY | O_CLOEXEC);
+  if (efd < 0 || read(efd, &eh, sizeof eh) != (ssize_t)sizeof eh) { if (efd >= 0) close(efd); return 127; }
+  Elf64_Phdr phdrs[32];
+  int nph = eh.e_phnum > 32 ? 32 : eh.e_phnum;
+  if (pread(efd, phdrs, (size_t)nph * sizeof(Elf64_Phdr), (off_t)eh.e_phoff) != (ssize_t)((size_t)nph * sizeof(Elf64_Phdr))) { close(efd); return 127; }
+  close(efd);
+  uintptr_t entry = base + (uintptr_t)eh.e_entry;
+  uintptr_t phdr_addr = 0;
+  for (int i = 0; i < nph; i++) {
+    if (phdrs[i].p_type == PT_LOAD && eh.e_phoff >= phdrs[i].p_offset &&
+        eh.e_phoff < phdrs[i].p_offset + phdrs[i].p_filesz) {
+      phdr_addr = base + (uintptr_t)(phdrs[i].p_vaddr + (eh.e_phoff - phdrs[i].p_offset));
+    }
+  }
+  int envc = 0; while (envp && envp[envc]) envc++;
+  int afd = open("/proc/self/auxv", O_RDONLY);
+  if (afd < 0) { perror("auxv"); return 127; }
+  size_t au_raw[256]; ssize_t an = read(afd, au_raw, sizeof au_raw); close(afd);
+  if (an <= 0) return 127;
+  size_t aux[512]; int ac = 0;
+  for (int i = 0; i + 1 < an / (ssize_t)sizeof(size_t); i += 2) {
+    size_t t = au_raw[i], v = au_raw[i + 1];
+    if (t == AT_NULL) break;
+    if (t == AT_PHDR) v = phdr_addr;
+    else if (t == AT_PHENT) v = eh.e_phentsize;
+    else if (t == AT_PHNUM) v = eh.e_phnum;
+    else if (t == AT_PAGESZ) v = 4096;
+    else if (t == AT_BASE) v = 0;
+    else if (t == AT_ENTRY) v = entry;
+    else if (t == AT_EXECFN) v = (size_t)(argv && argc ? argv[0] : bin);
+    else if (t == AT_SECURE) v = 0;
+    aux[ac++] = t; aux[ac++] = v;
+  }
+  aux[ac++] = AT_NULL; aux[ac++] = 0;
+  /* Keep the initial stack inside the process's pthread stack: runtime/cgo validates
+   * pthread_getattr_np() bounds against g0.stackhi (the entry SP). A fresh mmap stack
+   * trips "runtime/cgo: bad stack bounds" for cgo/net binaries. */
+  char stack_frame[65536] __attribute__((aligned(16)));
+  size_t words = 1 + (size_t)argc + 1 + (size_t)envc + 1 + (size_t)ac;
+  if (words * sizeof(uintptr_t) + 64 > sizeof(stack_frame)) return 127;
+  uintptr_t top = (uintptr_t)(stack_frame + sizeof(stack_frame)) & ~15ULL;
+  uintptr_t *sp = (uintptr_t *)(top - words * sizeof(uintptr_t));
+  sp = (uintptr_t *)((uintptr_t)sp & ~15ULL);
+  uintptr_t *w = sp;
+  *w++ = (uintptr_t)argc;
+  for (int i = 0; i < argc; i++) *w++ = (uintptr_t)argv[i];
+  *w++ = 0;
+  for (int i = 0; i < envc; i++) *w++ = (uintptr_t)envp[i];
+  *w++ = 0;
+  for (int i = 0; i < ac; i++) *w++ = (uintptr_t)aux[i];
+  jump_to_entry((uintptr_t)sp, entry);
+}
+
 int main(int argc, char **argv, char **envp) {
   if (argc < 1 || !argv[0]) return 127;
   install_crash_handler();
@@ -557,5 +672,6 @@ int main(int argc, char **argv, char **envp) {
   nargv[out] = NULL;
   char **env = environ;
   if (cfg.type_static) return run_static(cfg.binary, out, nargv, env);
+  if (elf_is_go(cfg.binary)) return run_go(&cfg, out, nargv, env);
   return run_dynamic(&cfg, out, nargv, env);
 }

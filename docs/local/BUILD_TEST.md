@@ -99,7 +99,7 @@ PATH, or configure `buildPython` in `OpenCodePlugins.kt`).
 ```sh
 cd android
 ANDROID_HOME=/mnt/disk_sdb3/Android-Studio/Sdk JAVA_HOME=/usr/lib/jvm/openjdk-25 \
-  OC_VERSION_NAME=0.9.11-local.23 OC_VERSION_CODE=23 \
+  OC_VERSION_NAME=0.9.11-local.24 OC_VERSION_CODE=24 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ../scripts/sign-release.sh
 ```
@@ -112,16 +112,16 @@ the debug keystore). `scripts/sign-release.sh` then signs
 lineage (`--v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true`, and
 `--lineage keystore/rotation.lin --rotation-min-sdk-version 33` when the lineage file exists),
 verifies with `apksigner verify --print-certs`, and chmods the result. Output is
-`android/app/build/outputs/apk/release/app-release.apk` (`.23`: 113,654,850 bytes, ~108 MiB;
-`.22`: 113,642,562 bytes).
+`android/app/build/outputs/apk/release/app-release.apk` (`.24`: 113,658,946 bytes, ~108 MiB;
+`.23`: 113,654,850 bytes).
 Debug compile check: `./gradlew :app:compileDebugKotlin --console=plain -x lint` (~7 s incremental).
 
 `OC_VERSION_NAME`/`OC_VERSION_CODE` are read from env in `app/build.gradle.kts`; bump
 `versionCode` on every update (current 22). Copy the signed release APK to repo root as
 `OpenCode-Local-<version>-arm64.apk` (gitignored) and compute `sha256sum` for the README/release.
-Build `.23` (2026‑12‑24) is **published** as release `v0.9.11-local.23` and installed on the phone
-(via `adb install -r` over `.22`, data/sessions preserved, app + local server running); previous
-published release is `v0.9.11-local.22`; `.21` is older.
+Build `.24` (2026‑12‑24) is **published** as release `v0.9.11-local.24` and installed on the phone
+(via `adb install -r` over `.23`, data/sessions preserved, app + local server running); previous
+published release is `v0.9.11-local.23`; `.22` is older.
 
 ## Downloadable toolchain packs (`.19`)
 
@@ -134,7 +134,7 @@ bytes, pack `23.1.8-2`) and `scripts/build-rust.sh` + `scripts/package-rust.sh` 
 by the app). Publish updated packs with `gh release upload packs-v1 dist/<zip> --clobber` and bump the
 pack `version` in `manifest.json`.
 
-## Release signing (`.17` onward, including `.23`)
+## Release signing (`.17` onward, including `.24`)
 
 The fork previously shipped `.1`–`.16` signed with the local debug keystore. `.17` is the first
 build signed with a dedicated release key so future releases no longer depend on the debug
@@ -295,16 +295,16 @@ adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 've
   ```
   Release URL pattern: `https://github.com/ZuzeTt/opencode-local/releases/tag/v<version>`.
   **Status (2026‑12‑24):** latest published release is
-  `v0.9.11-local.23` (<https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23>,
-  versionCode 23, APK `OpenCode-Local-0.9.11-local.23-arm64.apk`, 113,654,850 bytes, SHA-256
-  `5e4aec1b0c6013b4da83fd85dad976b53eab8fe545bdd4cc949a151560c122df`). Previous published release: `v0.9.11-local.22` (versionCode 22, APK 113,642,562
-  bytes, SHA-256 `c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83`). Older:
-  `v0.9.11-local.21` (versionCode 21, APK 113,638,466 bytes, SHA-256
-  `b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e`). Do not publish future
+  `v0.9.11-local.24` (<https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24>,
+  versionCode 24, APK `OpenCode-Local-0.9.11-local.24-arm64.apk`, 113,658,946 bytes, SHA-256
+  `30aade74d37a09df4de45f7f9336b2a3724a60b734307babc743d8b5a9a1ee76`). Previous published release: `v0.9.11-local.23` (versionCode 23, APK 113,654,850
+  bytes, SHA-256 `5e4aec1b0c6013b4da83fd85dad976b53eab8fe545bdd4cc949a151560c122df`). Older:
+  `v0.9.11-local.22` (versionCode 22, APK 113,642,562 bytes, SHA-256
+  `c70385bf9aa2cdf11594f9431b6236f09b985788a57a061f6f9ea07ef3db3d83`). Do not publish future
   releases until the user explicitly asks.
 - README files live at root in English and Russian only: `README.md` (English + language switcher
   to Russian), `README.ru.md`. The older non-English/Russian translations were removed in `.17`;
-  both were updated to `.23`. Since `.18` the fork is Android-only: the entire upstream `ios/`
+  both were updated to `.24`. Since `.18` the fork is Android-only: the entire upstream `ios/`
   tree (2139 files, ~43 MB) and `.github/workflows/ios-release.yml` were removed; issue templates
   and `label-issue-platform.yml` are Android-only.
   Detailed verification evidence lives in [VERIFICATION.md](VERIFICATION.md); license/third-party
