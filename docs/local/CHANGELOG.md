@@ -1,9 +1,40 @@
-## `0.9.15-local.26` (local rename, not built/published yet)
+## `0.9.15-local.1` (latest published, versionCode 26)
 
-Local version scheme renamed from `0.9.11-local.N` to `0.9.15-local.N` to match the fork's upstream
-base `android/v0.9.15` (latest official Android release; Android tree unchanged in upstream `dev`).
-Next local build uses `OC_VERSION_NAME=0.9.15-local.26 OC_VERSION_CODE=26`. Previous published
-release remains `v0.9.11-local.25` (artifact/hash unchanged).
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.1>
+(versionCode 26, versionName `0.9.15-local.1`); previous published release is
+`v0.9.11-local.25`. APK `OpenCode-Local-0.9.15-local.1-arm64.apk`: 113,699,963 bytes, SHA-256
+`1fc27e11845b9facd083c3ff316640d7e96008cc99f05cd235bb50378ee7b54b`, signed with the release key + v3 rotation lineage. Base upstream `android/v0.9.15`
+(latest official Android release; Android tree unchanged in upstream `dev`).
+
+Local version scheme reset from `0.9.11-local.N` to `0.9.15-local.N`: the local counter resets
+whenever the upstream main version bumps. This build is `0.9.15-local.1`; later builds on 0.9.15
+increment `.2`, `.3`, … and the next upstream bump (e.g. 0.9.16) starts again at `.1`. The Android
+`versionCode` stays globally monotonic (26, 27, …) so in-place updates always install. The in-app
+updater compares the full version (main semver first, then local counter) and still verifies the
+APK's actual `versionCode` before installing.
+
+### In-app app updates
+
+- **Settings → Updates** (also a row with an “Available” badge on the Settings root): shows the
+  installed version, latest GitHub release version, status, release notes, and actions to check,
+  download and install. Checks run on app start-up (throttled to 6 h) and when the page opens.
+- **Download + verification:** downloads the `OpenCode-Local-*-arm64.apk` asset into app-private
+  `files/updates/` with `Range` resume and `.part` cleanup; checks SHA-256 from the GitHub asset
+  digest when present, then verifies package name, a matching signing certificate and a higher
+  `versionCode` before installing. Installation uses `PackageInstaller` with a system confirmation
+  (unknown-apps permission requested from the page); data and sessions stay intact with the same
+  package/signing key. New manifest declarations: `REQUEST_INSTALL_PACKAGES` and non-exported
+  `AppUpdateInstallReceiver`.
+- **Notifications:** channel `app_updates`; posts an available-update alert (once per version),
+  ongoing download progress (percent/bytes) and a ready-to-install notification. If notifications
+  or install permission are missing, the page explains and links to the corresponding Android
+  settings; the download runs on `AppUpdater`'s own IO scope, so leaving the page keeps it going.
+- **Release verification:** debug build `0.9.11-local.24` (`ai.opencode.mobilecode.local.debug`)
+  verified the check, exact 113,658,946-byte `.25` download, background continuation, progress/ready
+  notifications and permission refresh; the debug package-name guard rejected the release APK as
+  designed. The published `v0.9.15-local.1` APK was then installed on the release app
+  (`0.9.11-local.25`, versionCode 25 → `0.9.15-local.1`, versionCode 26) via Settings → Updates
+  and Android's confirmation dialog, preserving app data/sessions. Debug package was removed.
 
 ## `0.9.11-local.25` (latest published, versionCode 25)
 

@@ -10,20 +10,25 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.11-local.25`
+## Текущий релиз: `0.9.15-local.1`
 
 | | |
 | --- | --- |
-| Версия | `0.9.11-local.25` (versionCode 25) |
-| APK | `OpenCode-Local-0.9.11-local.25-arm64.apk` — **113 658 946 байт** |
-| SHA-256 | `3ec2a16ebc5c98edc927702b8712af95ea040e9c4eda6b224489fa6425dc6732` |
+| Версия | `0.9.15-local.1` (versionCode 26) |
+| APK | `OpenCode-Local-0.9.15-local.1-arm64.apk` — **113 699 963 байт** |
+| SHA-256 | `1fc27e11845b9facd083c3ff316640d7e96008cc99f05cd235bb50378ee7b54b` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.1> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
 
+- **Обновления приложения внутри приложения (`0.9.15-local.1`)** — раздел
+  «Настройки → Обновления» проверяет GitHub-релизы форка, скачивает новый APK с прогрессом,
+  проверяет SHA-256/пакет/подпись и передаёт его системному установщику Android с сохранением
+  данных. Показывает бейдж доступного обновления, уведомления о новой версии и прогресс загрузки,
+  а при нехватке разрешений — ссылки на их выдачу в настройках Android.
 - **Сервер OpenCode 2.6.7 на устройстве** — самособранный `libopencode_server.so` на `127.0.0.1`,
   с приватным HOME, каталогами XDG и рабочим пространством, случайным паролем Basic-auth на
   установку и foreground-сервисом, который держит сервер живым в фоне.
@@ -108,12 +113,12 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.11-local.25-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25) и
-установите поверх текущей версии:
+Скачайте `OpenCode-Local-0.9.15-local.1-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.1) и
+установите поверх текущей версии (или обновитесь в «Настройки → Обновления» внутри приложения):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.25-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.1-arm64.apk
 ```
 
 Нужен Android 13+ на arm64-устройстве. **Не удаляйте приложение, если хотите сохранить сессии и
@@ -133,7 +138,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.26 OC_VERSION_CODE=26 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.1 OC_VERSION_CODE=26 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

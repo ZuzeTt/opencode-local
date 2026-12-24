@@ -164,6 +164,7 @@ private fun SettingsPageContent(store: SettingsStore, page: SettingsPage) {
         SettingsPage.Playgrounds -> PlaygroundsSettingsView(store)
         SettingsPage.MotionPlayground -> MotionPlaygroundSettingsView(store)
         SettingsPage.Toolchains -> ToolchainsSettingsView(store)
+        SettingsPage.Updates -> UpdatesSettingsView(store)
     }
 }
 
@@ -262,6 +263,7 @@ private fun SettingsRootPage(store: SettingsStore) {
     val toolConfirmationEnabled by remember { shared(SharedKeys.toolConfirmationEnabled).flow }.collectAsState()
     val hideModels by remember { shared(ExperimentalFeature.hideModels.key).flow }.collectAsState()
     val notificationPermission by store.observe { it.notifications.permission }
+    val updateState by AppUpdater.state.collectAsState()
     val context = LocalContext.current
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val canUseFullScreen = remember(lifecycleState) { canUseFullScreenIntent(context) }
@@ -301,6 +303,14 @@ private fun SettingsRootPage(store: SettingsStore) {
                 SettingsRow(stringResource(R.string.settings_sync_title), "arrow.triangle.2.circlepath", SettingsTint.Teal) {
                     store.send(SettingsFeature.Action.Delegate(SettingsFeature.SettingsDelegate.OpenSync))
                 }
+                SettingsDivider(inset = true)
+                SettingsRow(
+                    stringResource(R.string.settings_updates_title),
+                    "arrow.down.circle.fill",
+                    SettingsTint.Blue,
+                    modifier = returnFocus.on(SettingsPage.Updates),
+                    badge = if (updateState.updateAvailable) stringResource(R.string.settings_updates_badge) else null,
+                ) { push(SettingsPage.Updates) }
                 if (ExperimentalFeature.hideModels.isActive(hideModels)) {
                     SettingsDivider(inset = true)
                     SettingsRow(stringResource(R.string.settings_models_title), "cpu", SettingsTint.Teal, modifier = returnFocus.on(SettingsPage.Models)) { push(SettingsPage.Models) }

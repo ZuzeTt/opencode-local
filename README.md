@@ -9,21 +9,26 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.11-local.25`
+## Current release: `0.9.15-local.1`
 
 | | |
 | --- | --- |
-| Version | `0.9.11-local.25` (versionCode 25) |
-| APK | `OpenCode-Local-0.9.11-local.25-arm64.apk` — **113,658,946 bytes** |
-| SHA-256 | `3ec2a16ebc5c98edc927702b8712af95ea040e9c4eda6b224489fa6425dc6732` |
+| Version | `0.9.15-local.1` (versionCode 26) |
+| APK | `OpenCode-Local-0.9.15-local.1-arm64.apk` — **113,699,963 bytes** |
+| SHA-256 | `1fc27e11845b9facd083c3ff316640d7e96008cc99f05cd235bb50378ee7b54b` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.1> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 | Fork base | upstream `android/v0.9.15` (latest official Android release) |
 
 ## Highlights
 
+- **In-app app updates (`0.9.15-local.1`)** — Settings → Updates checks the fork's
+  GitHub Releases, downloads the next APK with progress, verifies SHA-256/package/signature, and
+  hands it to Android's system installer with data preserved. Shows an available-update badge,
+  notification alerts and ongoing download-progress notifications, with links to grant install
+  and notification permissions when needed.
 - **On-device OpenCode 2.6.7 server** — self-built `libopencode_server.so` on `127.0.0.1`, with a
   private HOME, XDG dirs and workspace, a random per-install Basic-auth password, and a foreground
   service that keeps it alive in the background.
@@ -102,12 +107,12 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.11-local.25-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.25), then install
-in place:
+Download `OpenCode-Local-0.9.15-local.1-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.1), then install
+in place (or update from Settings → Updates inside the app):
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.25-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.1-arm64.apk
 ```
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -127,7 +132,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.26 OC_VERSION_CODE=26 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.1 OC_VERSION_CODE=26 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 

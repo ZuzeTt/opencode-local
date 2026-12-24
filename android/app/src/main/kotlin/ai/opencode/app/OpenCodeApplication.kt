@@ -28,6 +28,7 @@ import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.devtools.DevToolsClient
+import ai.opencode.feature.settings.AppUpdater
 import ai.opencode.feature.settings.AppVersion
 import ai.opencode.feature.system.liveactivity.DictationLiveActivityClient
 import ai.opencode.feature.system.liveactivity.SessionLiveActivityClient
@@ -127,6 +128,8 @@ class OpenCodeApplication : Application(), Configuration.Provider {
         AudioSessionHaptics.isDictating = { SceneWindows.all.any { it.isResolved && it.store.state.home?.dictationActivity != null } }
         // Version, distribution, model, system.
         val device = dependency(DevToolsClient).device()
+        // Throttled GitHub Releases check; posts an available-update notification when allowed.
+        runCatching { AppUpdater.checkOnStartup(this) }
         AppLog.app.notice { "Launch: ${AppVersion.current.label}, ${device.distribution}, ${device.model}, ${device.system}" }
         // A call, a recording or a followed run never outlives its process: end any ongoing
         // notification a killed process left behind.

@@ -77,6 +77,8 @@ sealed interface SettingsPage {
     data object MotionPlayground : SettingsPage
     /** Settings › Phone tools › Compiler toolchains. */
     data object Toolchains : SettingsPage
+    /** Settings › App updates (GitHub Releases → download → system installer). */
+    data object Updates : SettingsPage
 }
 
 /**
