@@ -9,16 +9,16 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (31 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.11-local.19`
+## Current release: `0.9.11-local.20`
 
 | | |
 | --- | --- |
-| Version | `0.9.11-local.19` (versionCode 19) |
-| APK | `OpenCode-Local-0.9.11-local.19-arm64.apk` — **113,351,670 bytes** |
-| SHA-256 | `dd3cc1fd57886427be3638aadcf6c554c26f83b937f4a8cbc7c9a50299498727` |
+| Version | `0.9.11-local.20` (versionCode 20) |
+| APK | `OpenCode-Local-0.9.11-local.20-arm64.apk` — **113,638,466 bytes** |
+| SHA-256 | `a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Highlights
@@ -51,6 +51,13 @@ scripting runtimes and a self-built native payload.
   `singleTop`/`onNewIntent` and queues requests, so it appears even when the app is minimized.
 - **Android-only repository (`.18`)** — removed the upstream `ios/` tree, the iOS release workflow
   and iOS issue-form options; the fork and its native payloads are Android-only.
+- **Toolchain and runtime polish (`.20`)** — ThinLTO rebuilds of both downloadable compiler packs
+  (Clang/LLVM/LLD 23.1.8 with `LLVM_ENABLE_LTO=Thin`, Rust 1.100.1 with `lto = "thin"`), automatic
+  toolchain dependency installation (Rust pulls/updates Clang first) and a compact one-card
+  Compilers screen. Adds a standalone `python`/`python3` CLI (real separate CPython process,
+  extension modules via memfd, `pip`/`pytest` console scripts), persistent `python_run` state with
+  a 600 s timeout, GNU make + pkg-config in the userland, `rg` in `PATH`, TCC header fixes, stale
+  `bin`/`ul-libs` symlink cleanup and automatic cleanup of cached pack downloads.
 - **Downloadable self-built compiler toolchains (`.19`)** — Settings → Phone tools → Compilers
   downloads optional self-built clang/LLD 23.1.8 and Rust 1.100.1 (rustc + cargo + std) packs from
   the separate [`ZuzeTt/opencode-local-toolchains`](https://github.com/ZuzeTt/opencode-local-toolchains)
@@ -61,12 +68,12 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.11-local.19-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19), then install
+Download `OpenCode-Local-0.9.11-local.20-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20), then install
 in place:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.19-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.20-arm64.apk
 ```
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -86,7 +93,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.19 OC_VERSION_CODE=19 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.20 OC_VERSION_CODE=20 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 

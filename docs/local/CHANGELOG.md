@@ -1,6 +1,14 @@
 # Changelog — local fork
 
-## Unreleased on `main` (after `.19`)
+## `0.9.11-local.20` (latest published, versionCode 20)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20>
+(versionCode 20, versionName `0.9.11-local.20`); previous published release is
+`v0.9.11-local.19`. APK `OpenCode-Local-0.9.11-local.20-arm64.apk`: 113,638,466 bytes, SHA-256
+`a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88`, signed with the dedicated release key + v3 rotation lineage, installed in place over
+`.19` (data/sessions preserved). Root `README.md`/`README.ru.md`, `docs/local/*` and
+`THIRD_PARTY_NOTICES.md` updated to `.20`.
+
 
 - **ThinLTO toolchains:** `opencode-local-toolchains` Clang/LLVM 23.1.8 + LLD rebuilt with
   `-DLLVM_ENABLE_LTO=Thin` and Rust 1.100.1 (`rustc`, `cargo`, std) rebuilt with
@@ -52,7 +60,7 @@
   stale old-`nativeLibraryDir` symlinks were cleaned after APK update (0 old refs, 143 current);
   compact one-card Compilers screen verified (installed/remove and not-installed/download rows).
 
-## `0.9.11-local.19` (latest published, versionCode 19)
+## `0.9.11-local.19` (previous published, versionCode 19)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19>
 (versionCode 19, versionName `0.9.11-local.19`); previous published release is
@@ -105,7 +113,7 @@ release key + v3 rotation lineage, installed in place over `.18` (data/sessions 
   Settings → Compilers loads the remote manifest, shows `Требуется: Clang/LLVM 23.1.8 + LLD` for
   Rust when Clang is absent, and both packs installed successfully from the release UI.
 
-## `0.9.11-local.18` (previous published, versionCode 18)
+## `0.9.11-local.18` (older published, versionCode 18)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>
 (versionCode 18, versionName `0.9.11-local.18`); previous published release is

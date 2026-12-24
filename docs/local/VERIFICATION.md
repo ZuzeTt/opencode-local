@@ -4,7 +4,65 @@ This is the detailed on-device verification log moved out of the README. Device:
 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi. Every release update used `adb install -r`
 with the same package/signing key, preserving app data and sessions.
 
-## `0.9.11-local.19` (latest published, versionCode 19)
+## `0.9.11-local.20` (latest published, versionCode 20)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20>
+(previous published release `v0.9.11-local.19`, versionCode 19, 113,351,670 bytes, SHA-256
+`dd3cc1fd57886427be3638aadcf6c554c26f83b937f4a8cbc7c9a50299498727`). Root
+`README.md`/`README.ru.md` and docs updated to `.20`.
+
+- **Build/APK:** `0.9.11-local.20` (versionCode 20, versionName `0.9.11-local.20`), Android
+  13+/arm64-v8a, package `ai.opencode.mobilecode.local`. Built with
+  `OC_VERSION_NAME=0.9.11-local.20 OC_VERSION_CODE=20 ./gradlew :app:assembleRelease -x lint`,
+  signed with `scripts/sign-release.sh` (dedicated release key + v3 rotation lineage; signer cert
+  SHA-256 `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`). APK
+  `OpenCode-Local-0.9.11-local.20-arm64.apk`: **113,638,466 bytes**, SHA-256 `a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88`.
+- **ThinLTO toolchains (toolchains repo commit `60cf813`):** Clang/LLVM/LLD 23.1.8 rebuilt with
+  `LLVM_ENABLE_LTO=Thin` + `LLVM_USE_LINKER=lld` (pack `23.1.8-2`, `clang-23.1.8-arm64.zip`
+  63,198,211 bytes, SHA-256
+  `5663439159b6354c9325ad915bf5cc4695fd8486947c066f1632d505edf4c99f`); Rust 1.100.1 rebuilt with
+  `[rust] lto = "thin"` and ThinLTO LLVM 23 (pack `1.100.1-3`, `rust-1.100.1-arm64.zip` 86,489,560
+  bytes, SHA-256 `f584f810e50e983743ebfc95d49522b4d5902bd2991b58d5e0946cbc4a34ab5e`, driver
+  `librustc_driver-07bf6a22b5260a09.so`). Both assets uploaded to `packs-v1`; manifest on `main`.
+- **Debug-build on-device verification (`.debug`, Realme GT Neo 6, Android 17, `untrusted_app`;
+  debug package uninstalled afterwards; release `.19` untouched during debug testing):**
+  - Auto dependency: tapping Rust install/downloaded Clang `23.1.8-2` automatically first, then
+    Rust `1.100.1-3`; `files/toolchains/downloads` was empty after completion and metadata had
+    both packs; `bin` had `clang`, `gcc`, `g++`, `rustc`, `cargo`, `oc-run`, `make`, `pkg-config`,
+    `pkgconf`, `rg`, `python`, `python3`.
+  - Toolchains runtime: `gcc` compiled C (`C_THIN_OK`, exit 7 via `oc-run`), `g++` compiled C++
+    (`CPP_THIN_OK`), `clang 23.1.8`, `rustc 1.100.1` compiled and `oc-run` ran `RUST_THIN_OK 42`;
+    `cargo 1.100.1` + `cargo run` with `build.rs` printed `CARGO_THIN_OK build_ok`.
+  - Standalone Python CLI: `python --version` → Python 3.14.8; `sys.prefix` at
+    `files/local-opencode/python`; `python phello.py a b` → `SCRIPT_OK ['a', 'b'] 7`; background
+    `python bgtest.py &` wrote `bg_done` file; `python -m pip --version` → pip 26.3.1; extension
+    modules `ssl`, `sqlite3`, `ctypes`, `zlib`, `json`, `math`, `_struct`, `hashlib`, `asyncio`,
+    `decimal`, `socket`, `select`, `uuid` imported via memfd `dlopen` interposer (`IMPORTS_OK`);
+    `python -m pip install pytest` installed pytest 9.2.0; `pytest --version` worked via
+    `local-opencode/bin/pytest` symlink dispatch; `pytest -q pt` → `1 passed`; pip-installed
+    `pytest` and `python/bin` survived an in-place APK update.
+  - `python_run` MCP persistence verified in app: `x = 41` then `print(x + 1)` → stdout `42
+`
+    (timeout limit now 600 s).
+  - `make --version` → GNU Make 4.4.1 (aarch64 musl); `make -C mktest` ran Makefile and wrote
+    `MAKE_BUILD_OK`; `pkg-config --version` → 2.5.1, custom `.pc` `--modversion` → 1.2.3,
+    `--cflags` → `-DFOO=1`, `--libs` → `-lfoo`; `rg --version` → ripgrep 16.0.0 and `echo ... |
+    rg rg` worked.
+  - TCC header fixes: `tcc -run tcctest2.c` printed `TCC_LIMITS 9223372036854775807
+    18446744073709551615 8 2147483647 -32768 4` and `TCC_MATH inf inf nan inf 2`.
+  - Stale symlink cleanup: after APK update changed `nativeLibraryDir`, `bin`/`ul-libs` contained
+    0 symlinks to the old `/data/app` path and 143 to the current one.
+  - Compilers UI: one grey card; each pack one row with title, `version · size` or
+    `Установлено: <ver> · <size>`, trailing `Скачать`/`Удалить`; removing Rust reverted row to
+    `1.100.1-3 · 82.5 MB` + `Скачать`; no descriptions/licences/headers/footers.
+- **Release `.20` in-place install verified:** `adb install -r OpenCode-Local-0.9.11-local.20-arm64.apk`
+  over `.19` on the Realme GT Neo 6; versionCode 20 / versionName `0.9.11-local.20`; first install
+  data/sessions preserved. Compilers screen opened in the release app; tapping download on Rust
+  updated/installed Clang `23.1.8-2` automatically first, then Rust `1.100.1-3`; `downloads`
+  directory empty afterwards; both rows show installed versions/sizes. Debug package uninstalled,
+  `svc power stayon false` restored; release `.20` left installed.
+
+## `0.9.11-local.19` (previous published, versionCode 19)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19>
 (previous published release `v0.9.11-local.18`, versionCode 18, 113,318,825 bytes, SHA-256

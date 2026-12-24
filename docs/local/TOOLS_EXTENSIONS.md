@@ -1,4 +1,4 @@
-# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/reworked in `.18`; downloadable self-built toolchains in `.19`, latest published)
+# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/reworked in `.18`; downloadable self-built toolchains in `.19`; ThinLTO packs, auto deps, standalone Python CLI, make/pkg-config and cleanup in `.20`, latest published)
 
 ## Architecture: in-app MCP bridge
 
@@ -78,7 +78,7 @@ No dangerous permission needed:
   `code`, optional `timeout_ms` (default 30 s, max 600 s); returns JSON
   `{ok, stdout, stderr, duration_ms, error?}`; cwd is the OpenCode workspace, variables/functions/
   imported modules persist between calls in the same app process, output clipped at 64 KB.
-- **Standalone Python CLI (main after `.19`)**: `libpython_cli.so` in nativeLibraryDir is
+- **Standalone Python CLI (`.20`)**: `libpython_cli.so` in nativeLibraryDir is
   symlinked as `python`/`python3` in `local-opencode/bin`; it dlopen()s Chaquopy's
   `libpython3.14.so`, sets `PYTHONHOME` to `files/local-opencode/python` (extracted from the
   Chaquopy `.imy` assets once per APK update by `PythonCliRuntime.kt`) and calls `Py_BytesMain`.
@@ -108,7 +108,7 @@ No dangerous permission needed:
   pkgconf 2.5.1 (`pkg-config`/`pkgconf`) — ~143 command names symlinked into
   `local-opencode/bin` first in `PATH` (plus `rg` -> `librg.so` and `python`/`python3` from
   CliRuntimes). `make` (~352 KB) and `pkgconf` (~119 KB) are static musl PIE payloads added to
-  `libcli_payloads.so` (main after `.19`, built from source by `build-selfbuilt-userland.sh`). Executables are `libcli_*.so` and bionic
+  `libcli_payloads.so` (since `.20`, built from source by `build-selfbuilt-userland.sh`). Executables are `libcli_*.so` and bionic
   network shared libraries `libul_*.so` in `jniLibs/arm64-v8a`, built by
   `scripts/build-selfbuilt-userland.sh` (static musl PIE via Zig 0.17.1 for CLI tools, LTO enabled
   in `.16` except QuickJS; NDK r28c bionic dynamic for curl/wget/git + OpenSSL 4.1.1/libcurl 8.24.0;
@@ -180,8 +180,7 @@ permissions).
 
 Settings → Phone tools → Compilers (`ToolchainManager.kt`, `ToolchainsSettingsView.kt`) lists
 optional compiler packs from `https://raw.githubusercontent.com/ZuzeTt/opencode-local-toolchains/main/manifest.json`
-and installs them into `files/toolchains/packs/<id>` after SHA-256 verification. On `main` after
-`.19`, missing dependencies in `requires` are downloaded and installed automatically (e.g. tapping
+and installs them into `files/toolchains/packs/<id>` after SHA-256 verification. Since `.20`, missing dependencies in `requires` are downloaded and installed automatically (e.g. tapping
 download on Rust installs/updates Clang first); all packs are shown in one grey card as compact
 rows (title, one version/size or installed/size line, trailing download/remove action), with
 manifest descriptions kept short for the data layer only. The APK itself

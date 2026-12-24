@@ -10,16 +10,16 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (31 инструмент телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.11-local.19`
+## Текущий релиз: `0.9.11-local.20`
 
 | | |
 | --- | --- |
-| Версия | `0.9.11-local.19` (versionCode 19) |
-| APK | `OpenCode-Local-0.9.11-local.19-arm64.apk` — **113 351 670 байт** |
-| SHA-256 | `dd3cc1fd57886427be3638aadcf6c554c26f83b937f4a8cbc7c9a50299498727` |
+| Версия | `0.9.11-local.20` (versionCode 20) |
+| APK | `OpenCode-Local-0.9.11-local.20-arm64.apk` — **113 638 466 байт** |
+| SHA-256 | `a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
@@ -55,6 +55,14 @@ payload.
   приложения.
 - **Репозиторий только для Android (`.18`)** — удалены upstream-каталог `ios/`, iOS-workflow релиза
   и варианты iOS в шаблонах issue; форк и его нативные payload'ы только для Android.
+- **Доработка тулчейнов и среды выполнения (`.20`)** — ThinLTO-пересборка обоих загружаемых
+  пакетов компиляторов (Clang/LLVM/LLD 23.1.8 с `LLVM_ENABLE_LTO=Thin`, Rust 1.100.1 с
+  `lto = "thin"`), автоматическая установка зависимостей тулчейнов (Rust сам ставит/обновляет
+  Clang) и компактный экран «Компиляторы» в одной карточке. Добавлены отдельный CLI
+  `python`/`python3` (полноценный отдельный процесс CPython, extension-модули через memfd,
+  консольные скрипты `pip`/`pytest`), сохранение состояния `python_run` и таймаут 600 с,
+  GNU make и pkg-config в userland, `rg` в `PATH`, исправления заголовков TCC, очистка устаревших
+  симлинков `bin`/`ul-libs` и автоматическая очистка кэша скачанных пакетов.
 - **Загружаемые самособранные тулчейны (`.19`)** — «Настройки → Инструменты телефона →
   Компиляторы» скачивают необязательные самособранные пакеты clang/LLD 23.1.8 и Rust 1.100.1
   (rustc + cargo + std) из отдельного репозитория
@@ -66,12 +74,12 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.11-local.19-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19) и
+Скачайте `OpenCode-Local-0.9.11-local.20-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20) и
 установите поверх текущей версии:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.19-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.20-arm64.apk
 ```
 
 Нужен Android 13+ на arm64-устройстве. **Не удаляйте приложение, если хотите сохранить сессии и
@@ -91,7 +99,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.19 OC_VERSION_CODE=19 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.20 OC_VERSION_CODE=20 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 
