@@ -129,7 +129,9 @@ No dangerous permission needed:
   compile+run in memory, `tcc -c file.c` for object files, `tcc -o prog file.c` to link, and shared
   objects work. Linked binaries written under app storage cannot be exec'd directly (Android 17
   W^X); use `tcc -run` or `android_c_run` to run C. Runtime zip `assets/toolchains/tcc-runtime.zip`
-  contains Termux `ndk-sysroot_30_aarch64.deb` headers/CRT + self-built TinyCC internals; marker
+  contains Termux `ndk-sysroot_30_aarch64.deb` headers/CRT + self-built TinyCC internals, with
+  TCC-compat fixes applied at packaging (C99 limits in `limits.h`, `HUGE_VAL`/`INFINITY`/`NAN`
+  builtins in `math.h`, `__CHAR16_TYPE__`/`__CHAR32_TYPE__` in `uchar.h`); marker
   `.ready-v2` re-extracts it after the `.16` update.
 - **Python packaging**: `pip` 26.3.1 + `setuptools` 84.2.1 are embedded via Chaquopy pip; a small
   `ensurepip` shim exposes `version()`/`bootstrap()` (no bundled wheels to install).
@@ -165,7 +167,10 @@ permissions).
 
 Settings → Phone tools → Compilers (`ToolchainManager.kt`, `ToolchainsSettingsView.kt`) lists
 optional compiler packs from `https://raw.githubusercontent.com/ZuzeTt/opencode-local-toolchains/main/manifest.json`
-and installs them into `files/toolchains/packs/<id>` after SHA-256 verification. The APK itself
+and installs them into `files/toolchains/packs/<id>` after SHA-256 verification. On `main` after
+`.19`, missing dependencies in `requires` are downloaded and installed automatically (e.g. tapping
+install on Rust installs/updates Clang first), the UI no longer blocks on a manual dependency
+notice, and pack descriptions in the manifest are one short line to keep the screen compact. The APK itself
 keeps only the ~14 KB generic loader `libtool_loader.so` (`scripts/tool_loader.c`); the in-APK
 server/Python/Chaquopy/TinyCC/QuickJS/userland stack is untouched and works without any pack.
 
@@ -195,11 +200,15 @@ server/Python/Chaquopy/TinyCC/QuickJS/userland stack is untouched and works with
   `--target=aarch64-linux-android33` flags. `ToolchainManager.refreshLinks` symlinks
   `libc++*.so` from all packs into `local-opencode/ul-libs`; `Userland.libraryPath` appends pack
   `lib` dirs; `ToolEnvironment` adds `OC_TOOLCHAINS_DIR`.
-- **On-device usage:** `clang/gcc/g++ file.c -o out` then `oc-run ./out`; `rustc main.rs -o app`
+- **On-device usage:** with ThinLTO packs (Clang/LLVM rebuilt with `LLVM_ENABLE_LTO=Thin`,
+  Rust rebuilt with `rust.lto = "thin"`) the same commands work: `clang/gcc/g++ file.c -o out`
+  then `oc-run ./out`; `rustc main.rs -o app`
   then `oc-run ./app`; `cargo build`, `cargo run`, `cargo test` work in the real app shell
   (`untrusted_app`), including build scripts, proc-macros, crates.io downloads over HTTPS, and
   `cc`-crate C dependencies. Direct `./app` from app-private storage is blocked by Android W^X;
-  `oc-run` (or `cargo run`) is the supported way to execute produced binaries.
+  `oc-run` (or `cargo run`) is the supported way to execute produced binaries. ThinLTO pack
+  rebuilds are verified on the host by build logs/ELF inspection; on-device re-verification is
+  pending a phone session.
 - **Pack maintenance:** build scripts `build-llvm.sh`/`package-clang.sh` and
   `build-rust.sh`/`package-rust.sh` live in the toolchains repo; publish zips to release
   `packs-v1` (`gh release upload packs-v1 dist/<zip> --clobber`), bump `version`/`sha256`/`size` in

@@ -59,7 +59,7 @@ fun ToolchainsSettingsView(store: SettingsStore) {
                 append(pack.description)
                 val details = infoFormat.format(pack.version, ToolchainManager.formatSize(pack.size), pack.license)
                 if (details.isNotBlank()) {
-                    if (isNotEmpty()) append("\n\n")
+                    if (isNotEmpty()) append("\n")
                     append(details)
                 }
             }
@@ -81,26 +81,10 @@ fun ToolchainsSettingsView(store: SettingsStore) {
                             onClick = { scope.launch { ToolchainManager.remove(context, pack.id) } },
                         )
                     }
-                    else -> {
-                        val missing = pack.requires.filter { req ->
-                            val dep = state.packs.firstOrNull { it.pack.id == req }
-                            dep == null || !dep.installed || dep.installedVersion != dep.pack.version
-                        }
-                        if (missing.isNotEmpty()) {
-                            val titles = missing.map { req ->
-                                state.packs.firstOrNull { it.pack.id == req }?.pack?.title ?: req
-                            }
-                            SettingsValueRow(
-                                title = stringResource(R.string.settings_toolchains_requires, titles.joinToString()),
-                                value = "",
-                            )
-                        } else {
-                            SettingsButtonRow(
-                                title = downloadText,
-                                onClick = { scope.launch { ToolchainManager.install(context, pack) } },
-                            )
-                        }
-                    }
+                    else -> SettingsButtonRow(
+                        title = downloadText,
+                        onClick = { scope.launch { ToolchainManager.install(context, pack) } },
+                    )
                 }
                 status.error?.let { error ->
                     SettingsDivider(inset = true)

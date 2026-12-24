@@ -574,6 +574,86 @@ try:
             shutil.copytree(sp, dp, symlinks=True)
         else:
             shutil.copy2(sp, dp, follow_symlinks=False)
+    # TCC compatibility fixes for the bionic sysroot headers (TCC lacks clang's built-in
+    # <limits.h> macros, HUGE_VAL/INFINITY/NAN builtins and __CHAR16_TYPE__/__CHAR32_TYPE__).
+    limits_path = stage + "/include/limits.h"
+    with open(limits_path, "a", encoding="utf-8") as f:
+        f.write("""
+
+/* OpenCode Local TCC fix: C99 integer limits normally provided by clang's <limits.h>. */
+#ifndef CHAR_BIT
+#define CHAR_BIT __CHAR_BIT__
+#endif
+#ifndef SCHAR_MIN
+#define SCHAR_MIN (-128)
+#define SCHAR_MAX 127
+#define UCHAR_MAX 255
+#endif
+#ifdef __CHAR_UNSIGNED__
+#ifndef CHAR_MIN
+#define CHAR_MIN 0
+#define CHAR_MAX UCHAR_MAX
+#endif
+#else
+#ifndef CHAR_MIN
+#define CHAR_MIN SCHAR_MIN
+#define CHAR_MAX SCHAR_MAX
+#endif
+#endif
+#ifndef SHRT_MIN
+#define SHRT_MIN (-32768)
+#define SHRT_MAX 32767
+#define USHRT_MAX 65535
+#endif
+#ifndef INT_MIN
+#define INT_MIN (-__INT_MAX__ - 1)
+#define INT_MAX __INT_MAX__
+#define UINT_MAX (__INT_MAX__ * 2U + 1U)
+#endif
+#ifndef LONG_MIN
+#define LONG_MIN (-__LONG_MAX__ - 1L)
+#define LONG_MAX __LONG_MAX__
+#define ULONG_MAX (__LONG_MAX__ * 2UL + 1UL)
+#endif
+#ifndef LLONG_MAX
+#define LLONG_MAX __LONG_LONG_MAX__
+#define LLONG_MIN (-__LONG_LONG_MAX__ - 1LL)
+#define ULLONG_MAX (__LONG_LONG_MAX__ * 2ULL + 1ULL)
+#endif
+#ifndef MB_LEN_MAX
+#define MB_LEN_MAX 16
+#endif
+""")
+    math_path = stage + "/include/math.h"
+    math_src = open(math_path, encoding="utf-8").read()
+    if "OpenCode Local TCC fix" not in math_src:
+        compat = """/* OpenCode Local TCC fix: TCC has no clang builtins for HUGE_VAL/INFINITY/NAN. */
+#ifndef __TINYC__
+/* nothing */
+#else
+#define __builtin_huge_val()      (1.0/0.0)
+#define __builtin_huge_valf()     (1.0f/0.0f)
+#define __builtin_huge_vall()     (1.0L/0.0L)
+#define __builtin_inff()          ((float)(1.0/0.0))
+#define __builtin_nanf(s)         ((float)(0.0/0.0))
+#endif
+
+"""
+        math_src = math_src.replace("#define HUGE_VAL __builtin_huge_val()", compat + "#define HUGE_VAL __builtin_huge_val()", 1)
+        open(math_path, "w", encoding="utf-8").write(math_src)
+    uchar_path = stage + "/include/uchar.h"
+    uchar_src = open(uchar_path, encoding="utf-8").read()
+    if "OpenCode Local TCC fix" not in uchar_src:
+        guard = """/* OpenCode Local TCC fix: TCC does not predefine __CHAR16_TYPE__/__CHAR32_TYPE__. */
+#ifndef __CHAR16_TYPE__
+#define __CHAR16_TYPE__ unsigned short
+#endif
+#ifndef __CHAR32_TYPE__
+#define __CHAR32_TYPE__ unsigned int
+#endif
+"""
+        uchar_src = uchar_src.replace("typedef __CHAR16_TYPE__ char16_t;", guard + "typedef __CHAR16_TYPE__ char16_t;", 1)
+        open(uchar_path, "w", encoding="utf-8").write(uchar_src)
     for name in sorted(os.listdir(os.path.join(sysroot, "lib"))):
         p = os.path.join(sysroot, "lib", name)
         if os.path.isfile(p) or os.path.islink(p):

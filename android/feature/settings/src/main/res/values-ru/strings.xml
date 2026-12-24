@@ -345,6 +345,5 @@
     <string name="settings_toolchains_installing">Установка…</string>
     <string name="settings_toolchains_installed">Установлено: %1$s</string>
     <string name="settings_toolchains_info">Версия %1$s · %2$s · %3$s</string>
-    <string name="settings_toolchains_requires">Требуется: %1$s</string>
     <string name="settings_toolchains_failed">Не удалось загрузить список: %1$s</string>
 </resources>

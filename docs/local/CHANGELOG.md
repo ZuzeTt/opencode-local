@@ -1,5 +1,26 @@
 # Changelog — local fork
 
+## Unreleased on `main` (after `.19`)
+
+- **ThinLTO toolchains:** `opencode-local-toolchains` Clang/LLVM 23.1.8 + LLD rebuilt with
+  `-DLLVM_ENABLE_LTO=Thin` and Rust 1.100.1 (`rustc`, `cargo`, std) rebuilt with
+  `[rust] lto = "thin"`. Pack versions bumped (`clang` 23.1.8-2, `rust` 1.100.1-3).
+- **Automatic toolchain dependencies:** `ToolchainManager.install` now downloads/installs missing
+  `requires` packs first (Rust automatically installs/updates Clang/LLVM), propagates dependency
+  failures with context and keeps install-state progress on both cards. The Compilers screen no
+  longer blocks Rust behind a manual “Требуется: …” row.
+- **Compact Compilers screen:** pack descriptions in `manifest.json` shortened to one line; footer
+  separator compacted; unused `settings_toolchains_requires` strings removed.
+- **TinyCC runtime header fixes:** `scripts/build-selfbuilt-userland.sh` now patches the staged
+  bionic headers in `tcc-runtime.zip`: `limits.h` gets the C99 integer-limit macros
+  (`LLONG_MAX/MIN`, `ULLONG_MAX`, `CHAR_BIT`, `*_MIN/MAX`, `MB_LEN_MAX`) that clang normally
+  provides; `math.h` maps `__builtin_huge_val*`/`__builtin_inff`/`__builtin_nanf` to constant
+  expressions under `__TINYC__`; `uchar.h` defines `__CHAR16_TYPE__`/`__CHAR32_TYPE__` before the
+  `char16_t`/`char32_t` typedefs. The checked-in `assets/toolchains/tcc-runtime.zip` was patched
+  the same way (fixes building Lua with `<limits.h>`).
+- **Host verification only:** app compiles (`assembleDebug`); ThinLTO packs built on the host.
+  On-device verification is pending a phone session (phone unavailable during this change).
+
 ## `0.9.11-local.19` (latest published, versionCode 19)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19>

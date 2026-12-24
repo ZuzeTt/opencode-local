@@ -128,20 +128,35 @@ object ToolchainManager {
     }
 
     suspend fun install(context: Context, pack: ToolchainPack) = withContext(Dispatchers.IO) {
-        synchronized(lock) {
-            val current = _state.value.packs.firstOrNull { it.pack.id == pack.id }
-            if (current?.busy == true) return@withContext
+        installWithDependencies(context, pack, mutableSetOf())
+    }
+
+    private suspend fun installWithDependencies(
+        context: Context,
+        pack: ToolchainPack,
+        chain: MutableSet<String>,
+    ) {
+        if (!chain.add(pack.id)) {
+            throw IllegalStateException("Dependency cycle: ${chain.joinToString(" -> ")} -> ${pack.id}")
         }
-        val missing = pack.requires.filter { req ->
-            val status = _state.value.packs.firstOrNull { it.pack.id == req }
-            status == null || !status.installed || status.installedVersion != status.pack.version
-        }
-        if (missing.isNotEmpty()) {
-            updatePack(pack.id) { it.copy(error = "Requires installed pack(s): ${missing.joinToString()}") }
-            return@withContext
-        }
-        updatePack(pack.id) { it.copy(busy = true, error = null, progress = 0f) }
+        val current = _state.value.packs.firstOrNull { it.pack.id == pack.id }
+        if (current?.busy == true) return
+        updatePack(pack.id) { it.copy(busy = true, error = null, progress = null) }
         try {
+            // Missing prerequisites (e.g. Clang for Rust) are downloaded and installed automatically.
+            for (req in pack.requires) {
+                val dep = _state.value.packs.firstOrNull { it.pack.id == req }
+                    ?: throw IllegalStateException("Unknown required pack: $req")
+                if (!dep.installed || dep.installedVersion != dep.pack.version) {
+                    installWithDependencies(context, dep.pack, chain)
+                    val after = _state.value.packs.firstOrNull { it.pack.id == req }
+                    if (after?.installed != true || after.installedVersion != dep.pack.version) {
+                        val detail = after?.error?.let { ": $it" }.orEmpty()
+                        throw IllegalStateException("Could not install required pack ${dep.pack.title}$detail")
+                    }
+                }
+            }
+            updatePack(pack.id) { it.copy(progress = 0f) }
             val root = root(context)
             val downloads = downloadsDir(context).apply { mkdirs() }
             val zipFile = File(downloads, "${pack.id}-${pack.version}.zip")
@@ -195,6 +210,8 @@ object ToolchainManager {
             updatePack(pack.id) {
                 it.copy(busy = false, progress = null, error = error.message ?: error.javaClass.simpleName)
             }
+        } finally {
+            chain.remove(pack.id)
         }
     }
 
