@@ -16,16 +16,21 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 
 ## Current state (as of 2026‑12‑24)
 
-- Latest published local fork build: **`0.9.15-local.1`** (versionCode 26), base upstream `android/v0.9.15`.
-  APK `OpenCode-Local-0.9.15-local.1-arm64.apk`: 113,699,963 bytes (~108 MiB), SHA-256 `1fc27e11845b9facd083c3ff316640d7e96008cc99f05cd235bb50378ee7b54b`.
-  Version scheme: local counter resets when the upstream main version bumps; Android `versionCode`
-  remains globally monotonic.
+- Latest published local fork build: **`0.9.15-local.1`** (versionCode 26), base upstream `android/v0.9.15`,
+  installed on the user's Realme GT Neo 6 (Android 17, arm64-v8a) alongside the untouched official
+  app `ai.opencode.mobilecode` (0.9.15). APK `OpenCode-Local-0.9.15-local.1-arm64.apk`:
+  113,699,963 bytes (~108 MiB), SHA-256 `1fc27e11845b9facd083c3ff316640d7e96008cc99f05cd235bb50378ee7b54b`.
+  Installed over `0.9.11-local.25` with `adb install -r` (firstInstallTime and data/sessions
+  preserved; `.25` predates the in-app updater). Version scheme: local counter resets when the
+  upstream main version bumps; Android `versionCode` remains globally monotonic.
 - **`0.9.15-local.1` changes:** Settings → Updates with GitHub Releases check (full version
   comparison: main semver then local counter), resumable APK download, SHA-256/package/signature/
   actual-versionCode validation, `PackageInstaller` install flow, available/progress/ready
   notifications, and permission links. Debug-tested before release (check, 113,658,946-byte
   download, background continuation, notifications, permission refresh, package guard); release
-  published to GitHub and installed via the app's own update flow.
+  build verified on the phone: Updates page shows installed `0.9.15-local.1 (26)`, latest
+  `0.9.15-local.1`, “up to date”. A successful PackageInstaller self-install on a shipped release
+  still awaits the next version (debug package-name guard rejected the release APK as designed).
 - **`.25` changes (published):** `run_static` maps ET_EXEC at fixed vaddrs, computes AT_PHDR,
   zeroes GPRs before entry (fixes static glibc atexit crash from loader x0 as rtld_fini), 8MB
   static stack; `media-tools` 1.1 (`media-tools-1.1-arm64.zip`, 34,440,570 bytes, SHA-256

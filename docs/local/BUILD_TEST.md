@@ -121,8 +121,10 @@ Debug compile check: `./gradlew :app:compileDebugKotlin --console=plain -x lint`
 counter resets with a new upstream main version). Copy the signed release APK to repo root as
 `OpenCode-Local-<version>-arm64.apk` (gitignored) and compute `sha256sum` for the README/release.
 Build `0.9.15-local.1` (versionCode 26, base upstream `android/v0.9.15`) is **published** as release
-`v0.9.15-local.1` and installed on the phone through the in-app updater over `0.9.11-local.25`
-(data/sessions preserved); previous published release is `v0.9.11-local.25`.
+`v0.9.15-local.1` and installed on the phone with `adb install -r` over `0.9.11-local.25`
+(firstInstallTime and data/sessions preserved; `.25` predates the in-app updater). The Updates page
+was verified on the release build; successful in-app self-install awaits the next release.
+Previous published release is `v0.9.11-local.25`.
 
 ## Downloadable toolchain packs (`.19`)
 

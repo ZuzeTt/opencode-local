@@ -115,6 +115,9 @@ in place (or update from Settings → Updates inside the app):
 adb install -r OpenCode-Local-0.9.15-local.1-arm64.apk
 ```
 
+The in-app updater ships starting with `0.9.15-local.1`: if you are on `0.9.11-local.25`, install
+`.1` once manually, then future releases can be installed from Settings → Updates.
+
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
 keys:** uninstalling clears private app storage. In-place updates preserve data.
 

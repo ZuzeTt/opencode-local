@@ -32,9 +32,12 @@ APK's actual `versionCode` before installing.
 - **Release verification:** debug build `0.9.11-local.24` (`ai.opencode.mobilecode.local.debug`)
   verified the check, exact 113,658,946-byte `.25` download, background continuation, progress/ready
   notifications and permission refresh; the debug package-name guard rejected the release APK as
-  designed. The published `v0.9.15-local.1` APK was then installed on the release app
-  (`0.9.11-local.25`, versionCode 25 → `0.9.15-local.1`, versionCode 26) via Settings → Updates
-  and Android's confirmation dialog, preserving app data/sessions. Debug package was removed.
+  designed. The published `v0.9.15-local.1` APK was installed on the release app
+  (`0.9.11-local.25`, versionCode 25 → `0.9.15-local.1`, versionCode 26) with `adb install -r`,
+  preserving firstInstallTime and app data/sessions (`.25` predates the in-app updater). The
+  release build's Settings → Updates page shows installed `0.9.15-local.1 (26)`, latest
+  `0.9.15-local.1` and “up to date”. A successful PackageInstaller self-install on a shipped
+  release still awaits the next version. Debug package was removed.
 
 ## `0.9.11-local.25` (latest published, versionCode 25)
 
