@@ -1,4 +1,4 @@
-# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`)
+# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/expanded post-`.17` on `main`, unreleased)
 
 ## Architecture: in-app MCP bridge
 
@@ -10,14 +10,15 @@ The fork ships an in-process **MCP (Model Context Protocol) server** written in 
   `POST /mcp`: `initialize`, `notifications/initialized` → 202, `tools/list`, `tools/call`; `GET`
   returns 405), verified against OpenCode's MCP client.
 - `local/AndroidTools.kt` — tool definitions (`definitions`) + handlers; `ToolOutcome(text, isError)`.
-  `AndroidTools.call` first checks `ToolConfirmation.requiresConfirmation(name)` and blocks on the
-  confirmation dialog before running the handler (see **Confirmation gate** below).
+  `AndroidTools.call` first checks `ToolConfirmation.requiresConfirmation(name)` and asks
+  `ToolConfirmation.requireApproval` before running the handler (see **Confirmation gate** below).
 - `local/ToolConfirmation.kt` — `ToolConfirmation` object + `ToolConfirmationActivity` dialog
-  (`Theme.OpenCode.Confirm`, excluded from recents, no history): dangerous tools wait on a
-  `CountDownLatch` while the activity shows **Allow once / Deny**; 90 s timeout fails the call;
-  denial or timeout returns a tool error without executing the handler. `AndroidMcpServer`
-  appends `" Requires the user to confirm in the app before it runs."` to those tool descriptions
-  in `tools/list`.
+  (`Theme.OpenCode.Confirm`, `singleTop`, excluded from recents, no history, implements
+  `onNewIntent`): dangerous tools wait on a `CountDownLatch` while the activity shows **Allow once /
+  Allow for this session / Deny**; 90 s timeout fails the call; denial, timeout or inability to
+  show the notification returns a tool error without executing the handler. Only one request is
+  active at a time (FIFO queue). `AndroidMcpServer` appends `" Requires the user to confirm in the
+  app before it runs."` to those tool descriptions in `tools/list`.
 - `local/PythonRuntime.kt` + `src/main/python/opencode_python.py` — embedded CPython via Chaquopy (JNI,
   in-process) with stdout/stderr capture and a trace-based timeout; powers `python_run` / `python_info`.
 - `local/CliRuntimes.kt` — CLI runtimes extracted to `nativeLibraryDir` and symlinked into
@@ -58,22 +59,19 @@ No dangerous permission needed:
 - `device_info` → `android_device_info` — model/Android/SDK/ABIs, battery %/charging/temp, screen on,
   network transports, volumes, storage free/total, uptime, locale/timezone, display size/density.
 - `clipboard_get` / `clipboard_set` → `android_clipboard_get` / `android_clipboard_set` — read/write
-  clipboard text (Android may restrict clipboard reads when app is not foreground; `clipboard_set`
-  requires confirmation).
+  clipboard text (Android may restrict clipboard reads when app is not foreground).
 - `apps_list` → `android_apps_list` — launchable apps (package + label), filter/limit (uses `<queries>`
   MAIN/LAUNCHER visibility).
-- `open_url` → `android_open_url` — ACTION_VIEW (requires confirmation).
-- `launch_app` → `android_launch_app` — launch by package name (requires confirmation).
-- `share_text` → `android_share_text` — share sheet or direct package (requires confirmation).
+- `open_url` → `android_open_url` — ACTION_VIEW.
+- `launch_app` → `android_launch_app` — launch by package name.
+- `share_text` → `android_share_text` — share sheet or direct package.
 - `open_settings` → `android_open_settings` — app_details, app_notifications, notification_listener,
   accessibility, wifi, bluetooth, location, sound, display, battery, storage, nfc, language, date,
-  device_info, settings (requires confirmation).
+  device_info, settings.
 - `media_control` → `android_media_control` — play/pause/toggle/next/previous/volume_up/volume_down/
-  mute/unmute/set_volume on music/ring/notification/alarm/call stream (MODIFY_AUDIO_SETTINGS;
-  requires confirmation).
-- `vibrate` → `android_vibrate` — vibration one-shot (VIBRATE; requires confirmation).
-- `tts_speak` / `tts_stop` → `android_tts_speak` / `android_tts_stop` — Android TextToSpeech
-  (require confirmation).
+  mute/unmute/set_volume on music/ring/notification/alarm/call stream (MODIFY_AUDIO_SETTINGS).
+- `vibrate` → `android_vibrate` — vibration one-shot (VIBRATE).
+- `tts_speak` / `tts_stop` → `android_tts_speak` / `android_tts_stop` — Android TextToSpeech.
 - `permissions_status` → `android_permissions_status` — granted runtime perms + listener/accessibility
   state.
 - `python_run` → `android_python_run` — run Python 3.14 code in the embedded CPython (JNI); args
@@ -110,15 +108,22 @@ No dangerous permission needed:
   Termux `fetch-userland.py`/`build-userland.py` are deleted. `Userland.kt` creates command and
   SONAME symlinks, extracts `cert.pem`, configures `WGETRC`, sets `GIT_EXEC_PATH`/`GIT_TEMPLATE_DIR`/
   `GIT_PAGER=cat` and CA env vars, and points `SHELL` at bundled bash.
-- **Confirmation gate (`.17`)**: side-effecting `android_*` tools listed in
-  `ToolConfirmation.DANGEROUS_TOOLS` are `clipboard_set`, `notify`, `open_url`, `launch_app`,
-  `share_text`, `open_settings`, `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`,
-  `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`. Every call blocks the MCP worker thread while
-  `ToolConfirmationActivity` shows `Allow android_<name>?` / allow-once / deny. Allow proceeds;
-  Deny returns `User denied confirmation for android_<name>`; no response for 90 s returns
-  `Confirmation timed out for android_<name>`; both errors leave the phone unchanged. Verified on
-  the phone: dialog title `Разрешить android_vibrate?`, Deny reply `User denied confirmation for
-  android_vibrate`. Strings `tool_confirm_*` are in English + Russian.
+- **Confirmation gate (post-`.17` follow-up on `main`, unreleased)**: `ToolConfirmation.DANGEROUS_TOOLS`
+  is narrowed to exactly **`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`**; the other 11 previously
+  listed tools (`clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
+  `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`) run without confirmation. With
+  Settings → Phone tools → "Confirm dangerous tools" ON (default), calls block the MCP worker
+  while `ToolConfirmationActivity` shows `Allow android_<name>?` with **Allow once / Allow for this
+  session / Deny**. "Allow for this session" adds that tool to the in-memory `allowedForSession`
+  set, so later calls of that tool skip the dialog until app process restart. Deny returns
+  `User denied confirmation for android_<name>`; no response for 90 s returns
+  `Confirmation timed out for android_<name> (no response from user)`; both errors leave the phone
+  unchanged. Setting OFF makes `requireApproval` a no-op. On Android 14+, Settings shows "Allow
+  full-screen confirmations" when `canUseFullScreenIntent()` is false; if notification permission
+  is missing/notifications disabled/full-screen not allowed, `requireApproval` fails fast with a
+  clear `ToolException` instead of waiting 90 s. Details and device verification: **Confirmation
+  gate** section in [ARCHITECTURE.md](ARCHITECTURE.md) and [VERIFICATION.md](VERIFICATION.md).
+  Strings `tool_confirm_*` are in English + Russian.
 - **TinyCC CLI runtime (self-built bionic since `.16`)**: `tcc` 0.9.28 in `PATH` (symlink to
   `libtcc_cli.so` via `libtcc_wrap.so`; old `libtcc.so` removed); use `tcc -run file.c` to
   compile+run in memory, `tcc -c file.c` for object files, `tcc -o prog file.c` to link, and shared
@@ -130,11 +135,10 @@ No dangerous permission needed:
   `ensurepip` shim exposes `version()`/`bootstrap()` (no bundled wheels to install).
 
 Permission-gated:
-- `notify` → `android_notify` — local notification (POST_NOTIFICATIONS on Android 13+; requires
-  confirmation).
+- `notify` → `android_notify` — local notification (POST_NOTIFICATIONS on Android 13+).
 - `notifications_list` → `android_notifications_list` — active notifications via Notification access
   (user enables Settings → Notifications → Device & app notifications → OpenCode Local).
-- `torch` → `android_torch` — camera flashlight (CAMERA runtime permission; requires confirmation).
+- `torch` → `android_torch` — camera flashlight (CAMERA runtime permission).
 - `contacts_search` → `android_contacts_search` — READ_CONTACTS.
 - `sms_list` / `sms_send` → `android_sms_list` / `android_sms_send` — READ_SMS / SEND_SMS
   (`sms_send` requires confirmation).
@@ -179,17 +183,19 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
   lineage from previous debug cert `523216b34119a43b5f6bb2d85889d26158f65a35ed4a86ec80ab05aa82d5e45e`;
   `scripts/sign-release.sh` + `app/build.gradle.kts` (release keystore when properties exist,
   otherwise unsigned; no debug fallback). `adb install -r` from debug-signed `.16` preserved data.
-- **Confirmation gate**: `ToolConfirmation.kt` + `ToolConfirmationActivity`; dangerous tools
-  `clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
+- **Confirmation gate (as shipped in `.17`; superseded by the post-`.17` follow-up on `main`)**:
+  `ToolConfirmation.kt` + `ToolConfirmationActivity`; the `.17` dangerous list had 15 tools
+  (`clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
   `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`, `sms_send`, `ui_tap`, `ui_swipe`,
-  `ui_type`. MCP `AndroidTools.call` blocks on Allow once / Deny dialog; 90 s timeout → error;
-  denial/timeout returns tool error without executing. Verified on phone: dialog shows
+  `ui_type`) and a two-button Allow once / Deny dialog. Verified on phone: dialog shows
   `Разрешить android_vibrate?`, Deny returns `User denied confirmation for android_vibrate`.
-- Tests/CI: `PcSyncTests` 24 tests; `android/scripts/check.sh` runs `translations.py ru` + gate
-  `assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`;
-  legacy upstream app tests (18) excluded; passed locally (`BUILD SUCCESSFUL`). CI rewritten in
-  `.github/workflows/ci.yml`. README trimmed to English + Russian only; license/compliance notices
-  added in `THIRD_PARTY_NOTICES.md` + `docs/local/licenses/`.
+- Tests/CI (`.17` as shipped; CI rewritten again post-`.17`): `PcSyncTests` 24 tests;
+  `android/scripts/check.sh` ran `translations.py ru` + gate `assembleDebug lintDebug
+  :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`; legacy upstream app tests (18)
+  excluded; passed locally (`BUILD SUCCESSFUL`). `.17` `ci.yml` also built native payloads (NDK,
+  Zig, Rust, `fetch-native.sh`); post-`.17` `ci.yml` is the fast gate and `native-payloads.yml`
+  builds payloads on tags `v*`/dispatch. README trimmed to English + Russian only;
+  license/compliance notices added in `THIRD_PARTY_NOTICES.md` + `docs/local/licenses/`.
 
 ## Previous: verified self-built remaining binaries (`.16`, published; superseded by `.17`)
 
@@ -332,13 +338,14 @@ Installed in place with `adb install -r` (data/sessions preserved, package 0.9.1
    `AndroidTools.definitions` (MCP name **without** `android_`; namespace adds it).
 2. Implement handler in `AndroidTools`; return a string (JSON/text) or throw `ToolException`.
 3. Add manifest permission/service/query if needed; handle runtime permission via
-   `requirePermission(context, Manifest.permission.X, "X")`. For any side-effecting tool that
-   changes phone state, sends data, opens external UI or controls other apps, add the MCP name to
-   `ToolConfirmation.DANGEROUS_TOOLS`; it will then block on Allow once / Deny and block on
-   timeout/denial automatically.
+   `requirePermission(context, Manifest.permission.X, "X")`. Only tools that should trigger the
+   confirmation gate belong in `ToolConfirmation.DANGEROUS_TOOLS`; currently that set is exactly
+   `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`. A listed tool automatically blocks on the three-
+   button Allow once / Allow for this session / Deny dialog (unless allowed for the session or the
+   Settings toggle is OFF) and blocks/fails on timeout or denial.
 4. Tools are discovered dynamically via MCP `tools/list`; no config changes needed. Rebuild release,
    sign with `scripts/sign-release.sh`, `adb install -r`, and test via a chat prompt (free model
-   tool calling works). Test both Allow and Deny for dangerous tools.
+   tool calling works). Test Allow once, Allow for this session and Deny for dangerous tools.
 5. Update `docs/local/TOOLS_EXTENSIONS.md`, `CHANGELOG.md`, `VERIFICATION.md`, `README.md` and
    `README.ru.md` current build/SHA, and `THIRD_PARTY_NOTICES.md` if adding any third-party code or
    native library (README is English + Russian only since `.17`).

@@ -16,7 +16,10 @@ if [[ $# -gt 0 ]]; then
   for module in "$@"; do tasks+=("$module:assembleDebug" "$module:lintDebug" "$module:testDebugUnitTest"); done
   exec ./gradlew "${tasks[@]}"
 fi
-# Fork CI: full build + lint, plus the fork-specific PcSync/safeTarget/credential-merge unit tests.
-# Legacy upstream onboarding/live-activity app tests still assume a remote-only Home and are not
-# part of the fork gate until they are updated for the always-local primary Home.
-exec ./gradlew assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'
+# Fork check: full build + lint, plus the fork-specific PcSync/safeTarget/credential-merge and
+# tool-confirmation-gate unit tests. Legacy upstream onboarding/live-activity app tests still
+# assume a remote-only Home and are not part of the fork gate until they are updated for the
+# always-local primary Home.
+exec ./gradlew assembleDebug lintDebug :app:testDebugUnitTest \
+  --tests 'ai.opencode.app.sync.PcSyncTests' \
+  --tests 'ai.opencode.app.local.ToolConfirmationTests'

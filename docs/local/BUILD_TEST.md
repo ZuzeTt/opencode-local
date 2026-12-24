@@ -144,19 +144,30 @@ See also `scripts/sign-release.sh`, `app/build.gradle.kts` and `TROUBLESHOOTING.
 
 ## CI (`check.sh` gate)
 
-- `.github/workflows/ci.yml` was rewritten in `.17` for the fork: triggers on push/PR to `main`
-  + `workflow_dispatch`; `ubuntu-24.04`, JDK 21 (`setup-java` temurin), Android SDK platform
-  `37.1` + `build-tools;37.0.0` + NDK `28.2.13676358`; host deps including `zstd`, `cmake`, `clang`,
-  `perl`, `patch`, `curl`, `git`, `file`; Zig `0.17.1`; Rust stable with `aarch64-linux-android`;
-  caches `~/.cache/opencode-local-selfbuild`/Gradle; builds payloads with `JOBS=4
-  scripts/fetch-native.sh`; runs `android/scripts/check.sh`; uploads the debug APK artifact (and
-  reports on failure). Upstream relay/dev-latest/release jobs were removed from `ci.yml`.
+- `.github/workflows/ci.yml` (post-`.17` follow-up on `main`, unreleased) is now the **fast fork
+  gate only**: triggers on push/PR `main` + `workflow_dispatch`; `ubuntu-24.04`, JDK 21
+  (`setup-java` temurin), Android SDK platform `37.1` + `build-tools;37.0.0`; **no** NDK, Zig,
+  Rust, host deps, `fetch-native`, lint or translations. Runs
+  `./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain --tests
+  'ai.opencode.app.sync.PcSyncTests' --tests 'ai.opencode.app.local.ToolConfirmationTests'`.
+  Verified locally with `jniLibs` and `assets/toolchains` temporarily hidden →
+  `BUILD SUCCESSFUL`.
+- New `.github/workflows/native-payloads.yml` (tags `v*` + `workflow_dispatch`) holds the previous
+  heavy pipeline: SDK platform/build-tools + NDK `28.2.13676358`, host deps incl.
+  `zstd`/cmake/clang/etc, Zig `0.17.1`, Rust stable + `aarch64-linux-android`, cache, `JOBS=4
+  scripts/fetch-native.sh`, `:app:assembleDebug -x lint`, uploads `native-payloads-<ref>` artifact
+  (`jniLibs` + `assets/toolchains`) and a debug APK artifact.
+  `.github/workflows/close-outside-prs.yml` was deleted. Upstream release workflows
+  (`android-release.yml`, `ios-release.yml`, `relay-deploy.yml`, `label-issue-platform.yml`)
+  remain present unchanged. (`.17` shipped with the heavy build inside `ci.yml`; superseded.)
 - `android/scripts/check.sh` runs `python3 scripts/translations.py ru` (fork UI maintained in
-  English + Russian; other locales fall back to English) and then
-  `./gradlew assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`.
+  English + Russian; other locales fall back to English), then `assembleDebug`, `lintDebug`, and
+  `:app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests' --tests
+  'ai.opencode.app.local.ToolConfirmationTests'` (24 `PcSyncTests` + 5 `ToolConfirmationTests`).
   Legacy upstream onboarding/live-activity app tests (18) are excluded because they assume a
-  remote-only Home and are not updated yet. `check.sh` passed locally (`BUILD SUCCESSFUL`; 24
-  `PcSyncTests`). Lint fixes in `.17`: `<uses-feature>` for camera/telephony with
+  remote-only Home and are not updated yet. `@SuppressLint("MissingPermission")` on
+  `postNotification` because notification permission/enabled state is checked in
+  `confirmationBlocker`. Lint fixes in `.17`: `<uses-feature>` for camera/telephony with
   `required=false` and `@SuppressLint("MissingPermission")` on the location helper (runtime
   permission checks preserved).
 
@@ -232,10 +243,21 @@ adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 've
    `libcli_payloads.so`; verified in the release app: server running, `grep -E`, `sed s///`, `qjs`,
    `git --version`, `tar --version`. `.16` LTO static musl binaries (everything except QuickJS) were
    verified in `.16` (`grep -E`, `sed s///`, `bash` from APK).
-9. **Confirmation gate (`.17`, verified on phone):** dangerous `android_*` tools block on the
-   in-app dialog (e.g. `Разрешить android_vibrate?`); Deny returns
-   `User denied confirmation for android_vibrate` without executing; 90 s timeout returns an error.
-   See [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) and [VERIFICATION.md](VERIFICATION.md).
+9. **Confirmation gate (post-`.17` follow-up on `main`, verified on phone):** only the 4 dangerous
+   tools (`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`) prompt by default; the in-app dialog has
+   Allow once / Allow for this session / Deny (session allowance is in-memory per tool until
+   process restart). Settings → Phone tools → "Confirm dangerous tools" (default ON; OFF runs
+   without prompting) and Android 14+ "Allow full-screen confirmations" when
+   `canUseFullScreenIntent()` is false. Deny returns `User denied confirmation for android_<name>`
+   without executing; 90 s timeout returns `Confirmation timed out for android_<name> (no response
+   from user)`; missing notification permission/disabled notifications/full-screen not allowed
+   fails fast with a clear `ToolException`. Device verification (Realme GT Neo 6, Android 17,
+   debug build `ai.opencode.mobilecode.local.debug` installed separately; release `.17` app/data
+   untouched): app on Home, background MCP `sms_send` → dialog `Разрешить android_sms_send?` with
+   all three buttons; Deny → JSON-RPC error `User denied confirmation for android_sms_send`;
+   "Разрешить на эту сессию" → `approved=true` in logs. `.17`'s 15-tool Allow once / Deny behavior
+   and `android_vibrate` check are historical. See
+   [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) and [VERIFICATION.md](VERIFICATION.md).
 
 ## GitHub publishing
 
@@ -274,8 +296,10 @@ adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 've
 ## Debug build notes
 
 - Debug variant (`:app:assembleDebug`, application id suffix `.debug`, label `OpenCode Local Dev`)
-  was used only for early testing and then uninstalled (package `.local.debug` removed). It can be
-  installed alongside release, but do not confuse data dirs. Debug builds emit a system "Android
-  app compatibility / 16 KB page size" warning on this phone because prebuilt `.so` LOAD segments
-  are 4 KB aligned; release non-debuggable build does not show that debug warning and runs fine on
-  the phone (page size 4 KB). Final shipping builds must stay non-debuggable.
+  can be installed alongside release (package `ai.opencode.mobilecode.local.debug`) but do not
+  confuse data dirs. Post-`.17` confirmation-gate device verification used this separate debug
+  package; the release `.17` app on the phone was not replaced and its data stayed untouched.
+  Debug builds emit a system "Android app compatibility / 16 KB page size" warning on this phone
+  because prebuilt `.so` LOAD segments are 4 KB aligned; release non-debuggable build does not
+  show that debug warning and runs fine on the phone (page size 4 KB). Final shipping builds must
+  stay non-debuggable.

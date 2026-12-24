@@ -27,9 +27,11 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 - Release signing materials (gitignored): `/home/akula/Projects/opencode-mobile-local/keystore/`
   (`release.p12`, `release.properties`, `rotation.lin`, `debug-legacy.keystore`) — must be backed
   up; see [BUILD_TEST.md](BUILD_TEST.md).
-- Repo status: `.17` changes are committed, pushed, and **released** — GitHub release
-  `v0.9.11-local.17` is published (latest). Do not publish future releases without an explicit user
-  request.
+- Repo status: `.17` is committed, pushed, and **released** — GitHub release `v0.9.11-local.17` is
+  published (latest). Post-`.17` follow-up work is on `main` (confirmation gate narrowing/UX/launch
+  fixes, `ToolConfirmationTests`, fast `ci.yml` + new `native-payloads.yml`, removed
+  `close-outside-prs.yml`), **unreleased** — version is still `0.9.11-local.17`, no new APK/release.
+  Do not commit/push/publish future releases without an explicit user request.
 
 ## Done / verified
 
@@ -59,12 +61,21 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
   from old debug cert (`523216b34119a43b5f6bb2d85889d26158f65a35ed4a86ec80ab05aa82d5e45e`);
   `scripts/sign-release.sh` signs Gradle's release APK (v3 only, `--rotation-min-sdk-version 33`);
   `adb install -r` from debug-signed `.16` to release-key-signed `.17` verified with data preserved.
-- Confirmation gate (`.17`): dangerous `android_*` tools (clipboard_set, notify, open_url,
-  launch_app, share_text, open_settings, media_control, vibrate, tts_speak, tts_stop, torch,
-  sms_send, ui_tap, ui_swipe, ui_type) block on in-app Allow once / Deny dialog (`ToolConfirmation`
-  + `ToolConfirmationActivity`); 90 s timeout/denial returns tool error without executing. Verified
-  on phone: dialog shows `Разрешить android_vibrate?`, Deny returns
-  `User denied confirmation for android_vibrate`.
+- Confirmation gate (post-`.17` follow-up on `main`, unreleased): `DANGEROUS_TOOLS` is exactly
+  `sms_send`, `ui_tap`, `ui_swipe`, `ui_type` (the other 11 `.17` tools run without confirmation).
+  Dialog has Allow once / Allow for this session / Deny; session allowance is in-memory per tool
+  until process restart. Settings → Phone tools → "Confirm dangerous tools" (default ON; OFF makes
+  `requireApproval` a no-op) + Android 14+ "Allow full-screen confirmations" helper. Launch uses a
+  high-priority `tool_confirmations` notification (`FGSI`, tag `tool_confirmation` id 4100, 90 s
+  timeout) + explicit PendingIntent when screen on/unlocked; singleTop activity with `onNewIntent`;
+  FIFO queue, one dialog at a time. Deny → `User denied confirmation for android_<name>`; timeout →
+  `Confirmation timed out for android_<name> (no response from user)`; fail-fast `ToolException`
+  if notifications/permission/full-screen unavailable. Device verification on Realme GT Neo 6
+  (Android 17, debug `.debug` package separate; release data untouched): app on Home, MCP
+  `sms_send` while backgrounded → `Разрешить android_sms_send?` with three buttons; Deny returned
+  JSON-RPC error `User denied confirmation for android_sms_send`; "Разрешить на эту сессию"
+  resolved `approved=true` in logs. `.17` historical behavior (15 tools, Allow once / Deny) is
+  superseded.
 - Self-built GNU CLI userland (`.12`, self-built since `.16`, zstd-compressed in `.17`):
   bash/coreutils/sed/gawk/findutils/tar/xz/zstd/diffutils/grep/gzip/bzip2/jq/QuickJS + bionic
   curl/wget/git/ripgrep/TinyCC; static musl tools (18 payloads, 129 aliases) compressed in
@@ -113,14 +124,51 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
    downloads). See `PC_SYNC.md` and `TROUBLESHOOTING.md`.
 8. New UI strings → add English + Russian `values-ru`; update `README.md`/`README.ru.md` current
    build/SHA, `docs/local/CHANGELOG.md`, `docs/local/VERIFICATION.md`, and docs when behavior
-   changes. Run `android/scripts/check.sh` (translations + assembleDebug/lintDebug + `PcSyncTests`;
-   legacy upstream app tests excluded). Keep CI `.github/workflows/ci.yml` and license notices
-   (`THIRD_PARTY_NOTICES.md`, `docs/local/licenses/`) current.
-9. **Never bypass the confirmation gate:** dangerous `android_*` tools must go through
-   `ToolConfirmation` (Allow once / Deny dialog; 90 s timeout). Add new side-effecting tools to
-   `ToolConfirmation.DANGEROUS_TOOLS` and test denial doesn't execute.
+   changes. Run `android/scripts/check.sh` (translations + assembleDebug/lintDebug + `PcSyncTests`
+   + `ToolConfirmationTests`; legacy upstream app tests excluded). Keep CI
+   `.github/workflows/ci.yml` (fast fork gate) + `native-payloads.yml` (tags `v*`/dispatch; heavy
+   native build) and license notices (`THIRD_PARTY_NOTICES.md`, `docs/local/licenses/`) current.
+9. **Never bypass the confirmation gate:** the 4 dangerous `android_*` tools (`sms_send`,
+   `ui_tap`, `ui_swipe`, `ui_type`) must go through `ToolConfirmation` (Allow once / Allow for this
+   session / Deny dialog; 90 s timeout; Settings toggle ON by default). Add new tools to
+   `ToolConfirmation.DANGEROUS_TOOLS` deliberately and test denial doesn't execute.
 
-## Latest feature: zstd loaders, release signing, confirmation gate, tests/CI, licenses (`0.9.11-local.17`, published)
+## Post-`.17` follow-up (unreleased on `main`, version still `0.9.11-local.17`)
+
+- **Confirmation gate** (`ToolConfirmation.kt` + `ToolConfirmationActivity`): `DANGEROUS_TOOLS` =
+  `sms_send`, `ui_tap`, `ui_swipe`, `ui_type` only; three-button Allow once / Allow for this
+  session / Deny; in-memory per-tool `allowedForSession` until process restart; Settings → Phone
+  tools → "Confirm dangerous tools" (`SharedKeys.toolConfirmationEnabled`, default ON; OFF is
+  no-op) + Android 14+ "Allow full-screen confirmations" (`ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`,
+  fallback app notification settings); `requireApproval` fails fast if notifications disabled /
+  permission missing / full-screen not allowed. Launch is a high-priority `NotificationCompat`
+  notification (channel `tool_confirmations`, `IMPORTANCE_HIGH`, category call, ongoing,
+  `timeoutAfter` 90 s, tag `tool_confirmation` id `4100`) with `setFullScreenIntent` +
+  `contentIntent` and `USE_FULL_SCREEN_INTENT`; on Android 17 when
+  `PowerManager.isInteractive && !KeyguardManager.isKeyguardLocked` the same PendingIntent is sent
+  explicitly. Activity is `singleTop` + `onNewIntent`; FIFO queue shows one request at a time and
+  cancels notification on resolve/timeout. Device verification (Realme GT Neo 6, Android 17, debug
+  `.debug` package separate, release `.17` data untouched): background `sms_send` → dialog
+  `Разрешить android_sms_send?` with all three buttons; Deny → JSON-RPC error
+  `User denied confirmation for android_sms_send`; session allow → `approved=true` in logs.
+- **Tests**: new `ToolConfirmationTests.kt` (5 tests) + 24 `PcSyncTests`; `check.sh` runs
+  translations ru, `assembleDebug`, `lintDebug`, `:app:testDebugUnitTest --tests
+  'ai.opencode.app.sync.PcSyncTests' --tests 'ai.opencode.app.local.ToolConfirmationTests'`;
+  full app test suite still has 18 legacy upstream failures, excluded. `@SuppressLint(
+  "MissingPermission")` on `postNotification`.
+- **CI**: `ci.yml` fast fork gate (push/PR `main`, dispatch, ubuntu-24.04, JDK 21, SDK platform
+  37.1 + build-tools 37.0.0; no NDK/Zig/Rust/host deps/`fetch-native`/lint/translations;
+  `:app:assembleDebug :app:testDebugUnitTest --console=plain --tests PcSyncTests --tests
+  ToolConfirmationTests`; verified locally with `jniLibs` + `assets/toolchains` hidden →
+  `BUILD SUCCESSFUL`). New `native-payloads.yml` (tags `v*` + dispatch) holds the old heavy
+  pipeline (NDK 28.2.13676358, host deps incl zstd/cmake/clang, Zig 0.17.1, Rust stable +
+  aarch64-linux-android, cache, `JOBS=4 scripts/fetch-native.sh`, `:app:assembleDebug -x lint`,
+  uploads `native-payloads-<ref>` + debug APK). `close-outside-prs.yml` deleted. Upstream
+  release workflows unchanged. Root `README.md`/`README.ru.md` and `THIRD_PARTY_NOTICES.md`
+  unchanged from `.17`. `.17` remains latest published release (APK 113,310,633 bytes, SHA-256
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`); follow-up is on `main` only.
+
+## Feature (`.17`, published): zstd loaders, release signing, confirmation gate, tests/CI, licenses
 
 - **Custom zstd loader** (`scripts/build-zstd-loaders.sh`, `scripts/zstd_server_loader.c`,
   `scripts/zstd_cli_loader.c`): server compressed `zstd -22 --ultra` into
@@ -141,24 +189,17 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
   `scripts/sign-release.sh` + `app/build.gradle.kts` (release keystore when properties exist, else
   unsigned, no debug fallback). Verified `adb install -r` from `.16` to `.17` preserving data.
   Back up key/passwords/lineage; `.16` was debug-key-signed, `.17` first release-key-signed.
-- **Confirmation gate**: `ToolConfirmation.kt` + `ToolConfirmationActivity`; dangerous tools
-  `clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
+- **Confirmation gate (`.17` as shipped; superseded by the post-`.17` follow-up)**: 15 dangerous
+  tools (`clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
   `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`, `sms_send`, `ui_tap`, `ui_swipe`,
-  `ui_type`. MCP `AndroidTools.call` blocks on Allow once / Deny dialog; 90 s timeout → error;
-  denial/timeout returns tool error without executing. Verified on phone: dialog shows
-  `Разрешить android_vibrate?`, Deny returns `User denied confirmation for android_vibrate`.
-- **Tests/CI**: `PcSync.kt` refactored with internal `safeTarget` (rejects blank), `isDeniedConfigPath`,
-  `isDeniedFile`, `safeSkillDir`, pure `planCredential`/`CredentialAction`/`CredentialPlan`; new
-  `PcSyncTests.kt` 24 tests (path traversal/symlink escape/denied paths/skill dir/credential merge
-  branches + activation). `android/scripts/check.sh` runs `translations.py ru` + gate
-  `assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`;
-  legacy upstream onboarding/live-activity tests (18) excluded; passed locally (`BUILD SUCCESSFUL`).
-  `.github/workflows/ci.yml` rewritten for fork: main push/PR/dispatch, ubuntu-24.04, JDK 21,
-  Android SDK 37.1/build-tools 37.0.0 + NDK 28.2.13676358, host deps incl `zstd`/cmake/clang/perl/
-  patch/curl/git/file, Zig 0.17.1, Rust stable + `aarch64-linux-android`, cache, `JOBS=4
-  scripts/fetch-native.sh`, `android/scripts/check.sh`, upload debug APK artifact; upstream
-  relay/dev-latest/release jobs removed. Lint fixes: camera/telephony `<uses-feature required=false>`,
-  `@SuppressLint("MissingPermission")` on location (runtime checks kept).
+  `ui_type`), two-button Allow once / Deny dialog; verified on phone with `android_vibrate`.
+- **Tests/CI (`.17` as shipped; CI rewritten again post-`.17`)**: `PcSyncTests` 24 tests;
+  `check.sh` ran translations + `assembleDebug lintDebug` + `PcSyncTests`; legacy upstream tests
+  (18) excluded. `.17` `ci.yml` built native payloads (NDK 28.2.13676358, Zig 0.17.1, Rust,
+  `JOBS=4 scripts/fetch-native.sh`) then ran `check.sh`; post-`.17`, native payloads moved to
+  `native-payloads.yml` and `ci.yml` is the fast gate without `fetch-native`. Lint fixes:
+  camera/telephony `<uses-feature required=false>`, `@SuppressLint("MissingPermission")` on
+  location (runtime checks kept).
 - **GPL/LGPL compliance**: root `THIRD_PARTY_NOTICES.md` + `docs/local/licenses/` (GPL-2.0, GPL-3.0,
   LGPL-2.1, Apache-2.0, MIT variants, BSD/0BSD, bzip2, curl, jq, PCRE2, zlib, Unlicense) with
   source URLs, build scripts/patches, written offer, TinyCC LGPL notice, Maven third-party note;
@@ -317,13 +358,15 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 
 - Test/confirm permission-gated tools with the user (camera torch, notifications list, accessibility
   UI control, contacts/SMS/calendar/location) and optionally add an in-app permission setup screen.
-  Remember dangerous tools now require the in-app Allow once / Deny confirmation dialog (`.17`).
+  Remember only the 4 dangerous tools (`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`) require the
+  in-app Allow once / Allow for this session / Deny dialog post-`.17` (Settings toggle ON by
+  default).
 - Future tools not yet implemented: screen capture/MediaProjection, camera photo/audio recording,
-  shared-storage file manager via SAF/MediaStore, KDE excluded. Any new side-effecting tool must be
-  added to `ToolConfirmation.DANGEROUS_TOOLS` and covered by tests.
+  shared-storage file manager via SAF/MediaStore, KDE excluded. Any new tool that should prompt
+  must be added to `ToolConfirmation.DANGEROUS_TOOLS` and covered by tests.
 - Optional smaller items: progress bar in `AppSyncSheet`; add more CLI runtimes (Node.js) or
   Chaquopy pip wheels (numpy/pandas) if needed; optional permission setup UI; extend unit test
-  coverage (e.g. `ToolConfirmation`, loader behavior); verify CI on a remote run if not yet seen.
+  coverage (e.g. loader behavior); verify CI on a remote run if not yet seen.
 - Keep release signing keystore backed up; all future releases must be signed with
   `keystore/release.p12` + lineage (`scripts/sign-release.sh`) and published only on explicit user
   request.

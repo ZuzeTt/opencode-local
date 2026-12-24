@@ -47,6 +47,9 @@ object SharedKeys {
     /** Settings › Sessions › Dictation: the composer shows the mic. On by default. */
     val dictation = SharedKey.appStorage("dictation", true)
 
+    /** Settings › Phone tools: ask before dangerous android_* MCP tools (`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`). On by default. */
+    val toolConfirmationEnabled = SharedKey.appStorage("tool-confirmation-enabled", true)
+
     /** The file viewer's Wrap Lines choice, kept across files and launches. Off by default. */
     val fileViewerWrapsLines = SharedKey.appStorage("file-viewer-wraps-lines", false)
 

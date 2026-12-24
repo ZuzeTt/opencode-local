@@ -187,12 +187,15 @@ Real PC via `opencode pair --remote` OpenTunnel (`https://<id>.opentunnel.xyz`):
   credential branch (external skip, identical key/OAuth unchanged, changed key activation rules,
   changed OAuth/non-key unchanged, new credential activation rules).
 - `android/scripts/check.sh` runs `python3 scripts/translations.py ru` (fork UI maintained in
-  English + Russian; other locales fall back to English) and then the default gate
-  `./gradlew assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`.
-  Legacy upstream onboarding/live-activity app tests (18) are excluded because they assume a
-  remote-only Home and are not updated yet. `check.sh` passed locally (`BUILD SUCCESSFUL`).
-  `.github/workflows/ci.yml` runs the same gate after `JOBS=4 scripts/fetch-native.sh` (rewritten in
-  `.17`; see [BUILD_TEST.md](BUILD_TEST.md)). Sync behavior itself is unchanged in `.17`.
+  English + Russian; other locales fall back to English), `assembleDebug`, `lintDebug`, and
+  `:app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests' --tests
+  'ai.opencode.app.local.ToolConfirmationTests'` (post-`.17` follow-up on `main`; `.17` ran only
+  `PcSyncTests`). Legacy upstream onboarding/live-activity app tests (18) are excluded because they
+  assume a remote-only Home and are not updated yet. `check.sh` passed locally
+  (`BUILD SUCCESSFUL`). `.github/workflows/ci.yml` is now the fast fork gate and runs
+  `:app:assembleDebug :app:testDebugUnitTest --tests PcSyncTests --tests ToolConfirmationTests`
+  **without** `fetch-native`; the heavy native payload build moved to `native-payloads.yml`
+  (tags `v*`/dispatch; see [BUILD_TEST.md](BUILD_TEST.md)). Sync behavior itself is unchanged.
 
 ## Known limitations / possible improvements
 

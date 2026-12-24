@@ -265,7 +265,7 @@ object AndroidMcpServer {
                 add(buildJsonObject {
                     put("name", tool.name)
                     val description = if (ToolConfirmation.requiresConfirmation(tool.name)) {
-                        tool.description + " Requires the user to confirm in the app before it runs."
+                        tool.description + " Requires user confirmation in the app before it runs (unless allowed for the session or disabled in Settings)."
                     } else tool.description
                     put("description", description)
                     put("inputSchema", tool.inputSchema)

@@ -7,6 +7,7 @@ import ai.opencode.core.store.combine
 import ai.opencode.core.store.ifLet
 import ai.opencode.core.store.map
 import ai.opencode.core.store.scope
+import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.feature.settings.serverdetails.ServerDetailsFeature
 import ai.opencode.feature.settings.whatsnew.WhatsNewEntry
 import ai.opencode.feature.settings.whatsnew.WhatsNewFeature
@@ -146,6 +147,9 @@ class SettingsFeature : Reducer<SettingsFeature.State, SettingsFeature.Action> {
         /** Home's notification state changed. */
         data class NotificationsChanged(val status: NotificationsStatus) : Action
 
+        /** Settings › Phone tools: ask before dangerous android_* MCP tools. */
+        data class ToolConfirmationChanged(val on: Boolean) : Action
+
         /** Push a page. */
         data class PagePushed(val page: SettingsPage) : Action
         /** Back from the top page; at the root it closes Settings (`SettingsNavigator.escape`). */
@@ -252,6 +256,10 @@ class SettingsFeature : Reducer<SettingsFeature.State, SettingsFeature.Action> {
             Reduced(state.copy(server = server, voice = state.voice.copy(server = server)))
         }
         Action.ServersTapped -> Reduced(state)
+        is Action.ToolConfirmationChanged -> {
+            shared(SharedKeys.toolConfirmationEnabled).set(action.on)
+            Reduced(state)
+        }
         is Action.HomeChanged -> {
             val serverChanged = state.server?.persistenceID != action.server?.persistenceID
             var next = state.copy(

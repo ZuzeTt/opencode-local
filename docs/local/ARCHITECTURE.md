@@ -45,9 +45,9 @@ connect the UI to loopback", and adds an optional PC pull-sync path.
 | `ai/opencode/feature/settings/...` | `SettingsView` adds row «Синхронизация с ПК» / "Sync with PC" sending `SettingsDelegate.OpenSync`; `SettingsFeature.SettingsDelegate.OpenSync` added. |
 | `ai/opencode/feature/drawer/HomeFeature*.kt` | `HomeFeature.DelegateAction.SyncRequested` added and wired from `SettingsDelegate.OpenSync`; AppFeature opens the sheet. Existing `AddServerRequested` from drawer/server switcher still opens Resonance, which now becomes sync-pairing when local Home is active. |
 | `app/build.gradle.kts` | `applicationId = "ai.opencode.mobilecode.local"`, `packaging.jniLibs.useLegacyPackaging = true`, `keepDebugSymbols` for bundled native libs (`libopencode_server.so`, `libopencode_server_payload.so`, `libcli_loader.so`, `libcli_payloads.so`, `librg.so`, `libqjs_cli.so`, …), release signed with the dedicated release keystore when `keystore/release.properties` exists (otherwise unsigned; never debug fallback). |
-| `app/src/main/AndroidManifest.xml` | `android:extractNativeLibs="true"`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` permissions, `LocalServerService` declaration, `ToolConfirmationActivity` (`Theme.OpenCode.Confirm`, not exported, no history/excluded from recents), camera/telephony `<uses-feature required=false>`. Debug app id suffix `.debug`, label `OpenCode Local Dev`. |
-| `local/ToolConfirmation.kt` | Confirmation gate for dangerous `android_*` tools: `DANGEROUS_TOOLS` set, `requireApproval` blocks MCP worker on Allow once / Deny dialog (90 s timeout), `ToolConfirmationActivity`. |
-| `local/AndroidMcpServer.kt` / `local/AndroidTools.kt` | MCP tools/list description appends confirmation note for dangerous tools; `AndroidTools.call` invokes `ToolConfirmation.requireApproval` before the handler. |
+| `app/src/main/AndroidManifest.xml` | `android:extractNativeLibs="true"`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `USE_FULL_SCREEN_INTENT` permissions, `LocalServerService` declaration, `ToolConfirmationActivity` (`android:launchMode="singleTop"`, `Theme.OpenCode.Confirm`, not exported, no history/excluded from recents), camera/telephony `<uses-feature required=false>`. Debug app id suffix `.debug`, label `OpenCode Local Dev`. |
+| `local/ToolConfirmation.kt` | Confirmation gate for dangerous `android_*` tools: `DANGEROUS_TOOLS` (exactly `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`), `requireApproval` (high-priority notification/FGSI, FIFO queue, 90 s timeout, three-button `ToolConfirmationActivity`, per-tool in-memory `allowedForSession`, Settings toggle `toolConfirmationEnabled`, `confirmationBlocker` fail-fast, explicit PendingIntent on unlocked screen). |
+| `local/AndroidMcpServer.kt` / `local/AndroidTools.kt` | MCP tools/list description appends confirmation note for dangerous tools; `AndroidTools.call` invokes `ToolConfirmation.requireApproval` before the handler (no-op for non-dangerous tools or when the Settings toggle is OFF). |
 | `build-logic/.../OpenCodePlugins.kt` | `jvmToolchain(21)` (upstream uses 17) so local builds work with JDK 21/25 daemon. |
 | `app/src/main/jniLibs/arm64-v8a/` (gitignored) | Self-built payloads from `scripts/fetch-native.sh` (`.17`): `libopencode_server.so` ~59 KB zstd loader stub + `libopencode_server_payload.so` (46,504,634-byte `OCZSTD1` container, raw OpenCode 2.6.7 bionic arm64 158,992,648 bytes); `libcli_loader.so` + `libcli_payloads.so` (3,519,851-byte `OCZCLI1` container with 18 static musl PIE payloads, 129 aliases); `librg.so` ~3.5 MB (self-built ripgrep 16.0.0 Rust bionic, **no PCRE2**); `libqjs_cli.so` (self-built QuickJS-NG 0.18.0 static-PIE); `libtcc_cli.so` + `libtcc_wrap.so` + `assets/toolchains/tcc-runtime.zip` (self-built TinyCC 0.9.28; no `libtcc.so`); bionic dynamic `libcli_*.so` for curl/wget/git and `libul_*.so` (`libul_libcrypto.so`/`libul_libssl.so` OpenSSL 4.1.1, `libul_libcurl.so` libcurl 8.24.0). Removed in `.16`: `libpcre2-8.so`, `libqjs.so`, `libtcc.so`; raw static `libcli_*.so` no longer shipped since `.17`. |
 
@@ -83,9 +83,9 @@ Since `.17` all bulky self-built executables are stored compressed in gitignored
   `keepDebugSymbols` so AGP does not strip/rename them. Details & failure modes in
   [BUILD_TEST.md](BUILD_TEST.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
-## Release signing, confirmation gate and CI (`.17`)
+## Release signing, confirmation gate and CI (`.17` + post-`.17` follow-up on `main`)
 
-- **Release signing**: `.1`–`.16` used the local debug keystore. Since `.17`, when
+- **Release signing** (unchanged from `.17`): `.1`–`.16` used the local debug keystore. Since `.17`, when
   `keystore/release.properties` exists, `app/build.gradle.kts` configures the release signing config
   from the dedicated PKCS12 keystore `keystore/release.p12` (gitignored `keystore/`); otherwise the
   release APK is unsigned (no debug fallback). `scripts/sign-release.sh` signs Gradle's
@@ -94,20 +94,74 @@ Since `.17` all bulky self-built executables are stored compressed in gitignored
   `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`; lineage chains from old debug
   cert `523216b34119a43b5f6bb2d85889d26158f65a35ed4a86ec80ab05aa82d5e45e`. Back up `keystore/`; a
   changed key without lineage would break `adb install -r` data preservation.
-- **Confirmation gate**: `AndroidMcpServer` exposes 31 tools; `AndroidTools.call` checks
-  `ToolConfirmation.requiresConfirmation(name)` and blocks on `ToolConfirmation.requireApproval`
-  (`ToolConfirmationActivity`: Allow once / Deny, 90 s timeout) for `clipboard_set`, `notify`,
-  `open_url`, `launch_app`, `share_text`, `open_settings`, `media_control`, `vibrate`,
-  `tts_speak`, `tts_stop`, `torch`, `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`. Deny/timeout
-  returns a tool error without invoking the handler. See [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md).
-- **Tests/CI**: `PcSync.kt` exposes internal pure helpers (`safeTarget`, `isDeniedConfigPath`,
-  `isDeniedFile`, `safeSkillDir`, `planCredential`/`CredentialAction`/`CredentialPlan`) covered by
-  24 `PcSyncTests`; `android/scripts/check.sh` runs `scripts/translations.py ru` then
-  `assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`.
-  Legacy upstream onboarding/live-activity tests (18) are excluded. `.github/workflows/ci.yml`
-  runs on `main` push/PR + dispatch: `ubuntu-24.04`, JDK 21, Android SDK 37.1/build-tools 37.0.0,
-  NDK 28.2.13676358, host deps incl. `zstd`, Zig 0.17.1, Rust stable + `aarch64-linux-android`,
-  caches, `JOBS=4 scripts/fetch-native.sh`, `android/scripts/check.sh`, debug APK artifact upload.
+- **Confirmation gate (post-`.17` follow-up on `main`, unreleased)**: `AndroidMcpServer` exposes
+  31 tools; `AndroidTools.call` checks `ToolConfirmation.requiresConfirmation(name)` and calls
+  `ToolConfirmation.requireApproval`. `DANGEROUS_TOOLS` is narrowed to exactly **4 tools**:
+  `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`. The other 11 tools that `.17` listed
+  (`clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
+  `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`) no longer require confirmation.
+  - **Dialog & session allowance**: `ToolConfirmationActivity` shows three buttons — **Allow once /
+    Allow for this session / Deny**. `ToolConfirmation` keeps an in-memory per-tool
+    `allowedForSession` set; "Allow for this session" adds that tool so later calls of that tool
+    skip the dialog until app process restart. Deny returns
+    `User denied confirmation for android_<name>`; 90 s timeout returns
+    `Confirmation timed out for android_<name> (no response from user)`.
+  - **Settings**: Settings → Phone tools has **"Confirm dangerous tools"** (`SharedKeys.
+    toolConfirmationEnabled`, default ON). When OFF, `requireApproval` is a no-op (tools run without
+    prompting); when ON it asks unless the tool is allowed for the session. On Android 14+, if
+    `NotificationManager.canUseFullScreenIntent()` is false, Settings shows **"Allow full-screen
+    confirmations"** opening `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT` (fallback: app notification
+    settings). `requireApproval` calls `confirmationBlocker` and fails fast with a clear
+    `ToolException` if notifications are disabled, `POST_NOTIFICATIONS` permission is missing, or
+    full-screen intent is not allowed — instead of waiting 90 s.
+  - **Launch mechanism**: no direct `startActivity`. `ToolConfirmation` posts a high-priority
+    `NotificationCompat` notification on channel `tool_confirmations` (`IMPORTANCE_HIGH`), category
+    call, ongoing, `timeoutAfter` 90 s, tag `tool_confirmation` id `4100`, with
+    `setFullScreenIntent(pendingIntent, true)` + `contentIntent`; manifest declares
+    `USE_FULL_SCREEN_INTENT`. On Android 17 the system suppresses full-screen intents while the
+    screen is on/unlocked, so when `PowerManager.isInteractive && !KeyguardManager.
+    isKeyguardLocked` the code also sends the same notification PendingIntent explicitly; when
+    locked/screen off the full-screen intent handles it.
+  - **Single-top + FIFO**: `ToolConfirmationActivity` is `android:launchMode="singleTop"`
+    (`noHistory`, excludes recents, `exported=false`) and implements `onNewIntent` (reuses the
+    instance and replaces the dialog). Requests are serialized through a FIFO queue: only one
+    active notification/dialog at a time; the next is posted when the active one resolves or
+    cancels, and the notification is cancelled on resolve/timeout.
+  - **Device verification** (Realme GT Neo 6, Android 17, debug build
+    `ai.opencode.mobilecode.local.debug` installed separately; release `.17` app/data untouched):
+    app minimized to Home, MCP `sms_send` call triggered while backgrounded → full dialog appeared
+    with title `Разрешить android_sms_send?` and all three buttons; tapping Deny returned JSON-RPC
+    error `User denied confirmation for android_sms_send`; tapping "Разрешить на эту сессию"
+    resolved `approved=true` in logs. No broader device claim.
+  See [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) and [VERIFICATION.md](VERIFICATION.md).
+- **Tests/CI (post-`.17` follow-up on `main`)**: `PcSync.kt` exposes internal pure helpers
+  (`safeTarget`, `isDeniedConfigPath`, `isDeniedFile`, `safeSkillDir`,
+  `planCredential`/`CredentialAction`/`CredentialPlan`) covered by 24 `PcSyncTests`; new
+  `ToolConfirmationTests` has 5 tests (exact 4 dangerous tools, requiresConfirmation true/false for
+  old tools/benign, per-tool session allowance + reset, summarize relevant args/truncation/no
+  args). `android/scripts/check.sh` runs `scripts/translations.py ru`, `assembleDebug`, `lintDebug`
+  and `:app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests' --tests
+  'ai.opencode.app.local.ToolConfirmationTests'`. `@SuppressLint("MissingPermission")` on
+  `postNotification` because notification permission/enabled state is checked in
+  `confirmationBlocker`. Full `:app:testDebugUnitTest` still has 18 legacy upstream app-test
+  failures (remote-only Home assumptions), excluded from the fork gate as before.
+  `.github/workflows/ci.yml` is now the **fast fork gate only**: push/PR `main` +
+  `workflow_dispatch`, `ubuntu-24.04`, JDK 21, Android SDK platform 37.1 + build-tools 37.0.0 (no
+  NDK, Zig, Rust, host deps, `fetch-native`, lint or translations), runs
+  `./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain --tests
+  'ai.opencode.app.sync.PcSyncTests' --tests 'ai.opencode.app.local.ToolConfirmationTests'`.
+  Verified locally with `jniLibs` and `assets/toolchains` temporarily hidden → `BUILD SUCCESSFUL`.
+  New `.github/workflows/native-payloads.yml` (tags `v*` + `workflow_dispatch`) carries the old
+  heavy pipeline: SDK platform/build-tools + NDK 28.2.13676358, host deps incl.
+  zstd/cmake/clang/etc, Zig 0.17.1, Rust stable + `aarch64-linux-android`, cache, `JOBS=4
+  scripts/fetch-native.sh`, `:app:assembleDebug -x lint`, uploads `native-payloads-<ref>` artifact
+  with `jniLibs` + `assets/toolchains` and a debug APK artifact.
+  `.github/workflows/close-outside-prs.yml` was deleted. Upstream release workflows
+  (`android-release.yml`, `ios-release.yml`, `relay-deploy.yml`, `label-issue-platform.yml`) remain
+  unchanged.
+  `.17` as shipped had the 15-tool list, two-button Allow once / Deny dialog, no Settings toggle,
+  and a heavier `ci.yml`; those `.17` historical notes below/other docs are superseded by this
+  follow-up (still unreleased: no new version/APK; `.17` remains latest published).
 
 ## Server process environment
 

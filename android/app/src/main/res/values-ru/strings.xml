@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tool_confirm_title">Разрешить %1$s?</string>
-    <string name="tool_confirm_message">Локальный агент хочет выполнить инструмент телефона:\n\n%1$s\n\nРазрешить один раз?</string>
+    <string name="tool_confirm_message">Локальный агент хочет выполнить инструмент телефона:\n\n%1$s\n\nРазрешить его?</string>
     <string name="tool_confirm_allow">Разрешить один раз</string>
+    <string name="tool_confirm_allow_session">Разрешить на эту сессию</string>
     <string name="tool_confirm_deny">Запретить</string>
+    <string name="tool_confirm_channel_name">Подтверждения инструментов</string>
+    <string name="tool_confirm_channel_description">Спрашивает перед отправкой SMS и управлением интерфейсом телефона локальным агентом</string>
 
     <!-- On-device OpenCode server (this fork) -->
     <string name="local_server_channel_name">OpenCode Local</string>

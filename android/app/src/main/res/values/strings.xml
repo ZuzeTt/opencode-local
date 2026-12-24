@@ -15,9 +15,12 @@
     <string name="android_notification_listener_label">OpenCode Local notifications</string>
 
     <string name="tool_confirm_title">Allow %1$s?</string>
-    <string name="tool_confirm_message">The local agent wants to run this phone tool:\n\n%1$s\n\nAllow it once?</string>
+    <string name="tool_confirm_message">The local agent wants to run this phone tool:\n\n%1$s\n\nAllow it?</string>
     <string name="tool_confirm_allow">Allow once</string>
+    <string name="tool_confirm_allow_session">Allow for this session</string>
     <string name="tool_confirm_deny">Deny</string>
+    <string name="tool_confirm_channel_name">Tool confirmations</string>
+    <string name="tool_confirm_channel_description">Asks before the local agent sends an SMS or controls the phone UI</string>
 
     <!-- App alerts -->
     <string name="app_alert_share_failed_title">Couldn’t Add Shared Items</string>

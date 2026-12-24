@@ -100,6 +100,11 @@
     <!-- Connections -->
     <string name="settings_connections_title">Connections</string>
     <string name="settings_sync_title">Sync with PC</string>
+    <string name="settings_phone_tools_header">Phone tools</string>
+    <string name="settings_tool_confirmation_title">Confirm dangerous tools</string>
+    <string name="settings_tool_confirmation_footer">Ask before the local agent sends an SMS or taps, swipes and types on the phone. Off: those tools run without asking.</string>
+    <string name="settings_tool_confirmation_full_screen">Allow full-screen confirmations</string>
+    <string name="settings_tool_confirmation_full_screen_footer">Android needs full-screen notification access so the confirmation dialog can appear while OpenCode Local is in the background.</string>
     <string name="settings_connections_connected_header">Connected</string>
     <string name="settings_connections_none">No providers connected yet</string>
     <string name="settings_connections_add_provider">Add Provider</string>

@@ -59,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -69,8 +70,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings as AndroidSettings
 import kotlinx.coroutines.delay
 
 /** Every Settings store page composables take (pages, not list rows, may hold a store). */
@@ -249,8 +258,15 @@ fun SettingsPageScaffold(
 private fun SettingsRootPage(store: SettingsStore) {
     val voiceModeEnabled by remember { shared(SharedKeys.voiceModeEnabled).flow }.collectAsState()
     val developerMode by remember { shared(SharedKeys.developerMode).flow }.collectAsState()
+    val toolConfirmationEnabled by remember { shared(SharedKeys.toolConfirmationEnabled).flow }.collectAsState()
     val hideModels by remember { shared(ExperimentalFeature.hideModels.key).flow }.collectAsState()
     val notificationPermission by store.observe { it.notifications.permission }
+    val context = LocalContext.current
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val canUseFullScreen = remember(lifecycleState) { canUseFullScreenIntent(context) }
+    val phoneToolsHeader = stringResource(R.string.settings_phone_tools_header)
+    val toolConfirmationFooter = stringResource(R.string.settings_tool_confirmation_footer)
+    val fullScreenFooter = stringResource(R.string.settings_tool_confirmation_full_screen_footer)
     val returnFocus = rememberSettingsReturnFocus(store, page = null)
     val push = { page: SettingsPage ->
         returnFocus.opened(page)
@@ -301,6 +317,25 @@ private fun SettingsRootPage(store: SettingsStore) {
             }
             settingsSection(key = "whats-new") {
                 SettingsRow(stringResource(R.string.settings_whats_new_title), "sparkles", SettingsTint.Orange, modifier = returnFocus.on(SettingsPage.WhatsNew)) { push(SettingsPage.WhatsNew) }
+            }
+            settingsSection(
+                key = "phone-tools",
+                header = phoneToolsHeader,
+                footer = footerText(if (canUseFullScreen) toolConfirmationFooter else "$toolConfirmationFooter\n\n$fullScreenFooter"),
+            ) {
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_tool_confirmation_title),
+                    checked = toolConfirmationEnabled,
+                    onCheckedChange = { store.send(SettingsFeature.Action.ToolConfirmationChanged(it)) },
+                    symbol = "lock.fill",
+                )
+                if (!canUseFullScreen) {
+                    SettingsDivider(inset = true)
+                    SettingsButtonRow(
+                        title = stringResource(R.string.settings_tool_confirmation_full_screen),
+                        onClick = { openFullScreenIntentSettings(context) },
+                    )
+                }
             }
             settingsSection(
                 key = "experimental",
@@ -372,4 +407,28 @@ internal fun LazyListScope.footerOnly(key: Any, content: @Composable ColumnScope
     item(key = key) {
         androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 32.dp, vertical = 8.dp), content = content)
     }
+}
+
+/** Whether Android will launch our full-screen confirmation activity (API 34+ needs the user's permission). */
+private fun canUseFullScreenIntent(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < 34) return true
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return true
+    return manager.canUseFullScreenIntent()
+}
+
+/** Opens Android's "Full-screen notifications" screen for this app (falls back to app notification settings). */
+private fun openFullScreenIntentSettings(context: Context) {
+    val intent = if (Build.VERSION.SDK_INT >= 34) {
+        Intent(AndroidSettings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
+    } else {
+        Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure {
+            val fallback = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(fallback) }
+        }
 }

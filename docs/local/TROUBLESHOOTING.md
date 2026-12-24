@@ -138,27 +138,47 @@ calls `POST /api/location/reload`. Local server log lives at
   Android DNS (no `/etc/resolv.conf` / netd resolver path). Therefore network tools/libs are built
   with NDK r28c **bionic dynamic**, while local-only CLI tools stay static musl PIE via Zig.
 - **Release status:** `.17` is published as `v0.9.11-local.17` (latest published release; previous
-  `v0.9.11-local.16`). Do not publish future releases without an explicit user request. Full
-  verification log: [VERIFICATION.md](VERIFICATION.md).
+  `v0.9.11-local.16`; APK 113,310,633 bytes, SHA-256
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`). Post-`.17` follow-up work
+  is on `main` only, unreleased (version still `0.9.11-local.17`); no new APK/release. Do not
+  publish future releases without an explicit user request. Full verification log:
+  [VERIFICATION.md](VERIFICATION.md).
 
 ## Confirmation dialog not showing / times out / Deny behavior
 
-- Dangerous `android_*` tools (`clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`,
-  `open_settings`, `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`, `sms_send`,
-  `ui_tap`, `ui_swipe`, `ui_type`) block the MCP worker while `ToolConfirmationActivity` shows
-  «Разрешить android_<name>?» / Allow once / Deny. If the dialog cannot be shown (background launch
-  restriction, locked screen, activity launch failure), the call fails with
-  `Could not show confirmation dialog for android_<name>: …` or waits until
-  `Confirmation timed out for android_<name> (no response from user)` after 90 s.
+- Post-`.17` follow-up on `main` (unreleased): only 4 dangerous `android_*` tools require
+  confirmation — `sms_send`, `ui_tap`, `ui_swipe`, `ui_type` (the other 11 `.17` tools no longer
+  prompt). By default (Settings → Phone tools → "Confirm dangerous tools" ON) they block the MCP
+  worker while `ToolConfirmationActivity` shows «Разрешить android_<name>?» with **Allow once /
+  Allow for this session / Deny**. "Allow for this session" skips the dialog for that tool until
+  the app process restarts. If the Settings toggle is OFF, `requireApproval` is a no-op.
+- The dialog is launched by a high-priority notification (`tool_confirmations` channel,
+  `setFullScreenIntent` + `USE_FULL_SCREEN_INTENT`); on Android 17 with screen on/unlocked the
+  PendingIntent is sent explicitly. `ToolConfirmationActivity` is `singleTop` + `onNewIntent`;
+  requests are FIFO-queued (one dialog at a time). If notifications are disabled,
+  `POST_NOTIFICATIONS` is missing, or Android 14+ full-screen intent is not allowed,
+  `requireApproval` fails fast with a clear `ToolException` (`Could not show confirmation for
+  android_<name>: … notification permission is not granted` / `notifications are disabled` /
+  `full-screen notifications are not allowed (open Settings → Phone tools → Allow full-screen
+  confirmations)`). Fix the permission/toggle; on Android 14+ tap "Allow full-screen
+  confirmations" in Settings → Phone tools (`ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`, fallback
+  app notification settings).
 - **Deny returns** `User denied confirmation for android_<name>` as a tool error and does not run
-  the handler. Verified on phone: `Разрешить android_vibrate?` → Deny →
-  `User denied confirmation for android_vibrate`. Allow once runs the tool; there is no persistent
-  allow. Test with a harmless tool like `android_vibrate`.
+  the handler. No response for 90 s returns
+  `Confirmation timed out for android_<name> (no response from user)`. Neither persists an allow;
+  only "Allow for this session" persists in memory (per tool) until process restart. Device
+  verification (Realme GT Neo 6, Android 17, debug `.debug` package separate; release `.17` app
+  untouched): background `sms_send` → dialog `Разрешить android_sms_send?` with all three buttons;
+  Deny → JSON-RPC error `User denied confirmation for android_sms_send`; "Разрешить на эту сессию"
+  → `approved=true` in logs. `.17` historical check used `android_vibrate` (no longer prompts
+  post-`.17`).
 - Tool descriptions in MCP `tools/list` append `" Requires the user to confirm in the app before
-  it runs."`; if a model never calls the tool, check `tools/list` includes that suffix and
-  `ToolConfirmation.DANGEROUS_TOOLS` contains the exact MCP name (without `android_`).
-- Do not bypass the gate for tests or "convenience"; add new side-effecting tools to
-  `ToolConfirmation.DANGEROUS_TOOLS` and verify both Allow and Deny.
+  it runs."` for the 4 dangerous tools; if a model never calls a tool that should prompt, check
+  `tools/list` includes that suffix and `ToolConfirmation.DANGEROUS_TOOLS` contains the exact MCP
+  name (without `android_`).
+- Do not bypass the gate for tests or "convenience"; add new tools to
+  `ToolConfirmation.DANGEROUS_TOOLS` deliberately and verify Allow once, Allow for this session and
+  Deny.
 
 ## Release signing fails / `adb install -r` signature mismatch
 
@@ -181,24 +201,35 @@ calls `POST /api/location/reload`. Local server log lives at
 
 ## CI / check gate failures
 
-- `.github/workflows/ci.yml` (rewritten in `.17`): triggers on `main` push/PR + dispatch,
-  `ubuntu-24.04`, JDK 21 (`setup-java` temurin), Android SDK `platforms;android-37.1` +
-  `build-tools;37.0.0` + NDK `28.2.13676358`, host deps incl. `zstd`/cmake/clang/perl/patch/curl/
-  git/file, Zig `0.17.1`, Rust stable with `aarch64-linux-android`, cache for
-  `~/.cache/opencode-local-selfbuild`, `JOBS=4 scripts/fetch-native.sh`, then
-  `android/scripts/check.sh`. Upstream relay/dev-latest/release jobs were removed.
-- Native payload step fails on CI: usually missing host dependency (`zstd` is new in `.17`), wrong
-  NDK path/version, Zig not 0.17.1, or Rust target not installed. Local `fetch-native.sh` requires
-  the same tools (see [BUILD_TEST.md](BUILD_TEST.md)).
+- Post-`.17` follow-up on `main` (unreleased): `.github/workflows/ci.yml` is the **fast fork gate
+  only** — triggers on `main` push/PR + `workflow_dispatch`, `ubuntu-24.04`, JDK 21 (`setup-java`
+  temurin), Android SDK `platforms;android-37.1` + `build-tools;37.0.0`; **no** NDK, Zig, Rust,
+  host deps, `fetch-native`, lint or translations. It runs
+  `./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain --tests
+  'ai.opencode.app.sync.PcSyncTests' --tests 'ai.opencode.app.local.ToolConfirmationTests'`.
+  Locally verified with `jniLibs` and `assets/toolchains` temporarily hidden → `BUILD SUCCESSFUL`.
+  If the CI job fails compiling app code, it is a real Kotlin/build issue, not missing native
+  payloads.
+- Heavy native-payload build moved to `.github/workflows/native-payloads.yml` (tags `v*` +
+  `workflow_dispatch`): SDK platform/build-tools + NDK `28.2.13676358`, host deps incl.
+  `zstd`/cmake/clang/etc, Zig `0.17.1`, Rust stable + `aarch64-linux-android`, cache for
+  `~/.cache/opencode-local-selfbuild`, `JOBS=4 scripts/fetch-native.sh`, `:app:assembleDebug -x
+  lint`; uploads `native-payloads-<ref>` (`jniLibs` + `assets/toolchains`) and a debug APK artifact.
+  If that workflow fails, check host deps (`zstd`), NDK path/version, Zig 0.17.1 and Rust target.
+  `.github/workflows/close-outside-prs.yml` was deleted; upstream release workflows remain
+  unchanged. (`.17`'s `ci.yml` itself built payloads; superseded.)
 - `check.sh` runs `python3 scripts/translations.py ru` first (fork UI is maintained in English +
-  Russian; other locales fall back to English), then
-  `./gradlew assembleDebug lintDebug :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`.
-  The 24 `PcSyncTests` cover path traversal/symlink escape/denied paths/skill dir and all
-  credential merge branches. Legacy upstream onboarding/live-activity app tests (18) are excluded
-  because they assume a remote-only Home — do not treat their absence/failure in the gate as a fork
-  regression until updated. `check.sh` passed locally (`BUILD SUCCESSFUL`). Lint fixes in `.17`
-  were camera/telephony `<uses-feature required=false>` and `@SuppressLint("MissingPermission")`
-  on location (runtime permission checks preserved).
+  Russian; other locales fall back to English), then `assembleDebug`, `lintDebug` and
+  `:app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests' --tests
+  'ai.opencode.app.local.ToolConfirmationTests'` (24 `PcSyncTests` + 5 `ToolConfirmationTests`).
+  The `ToolConfirmationTests` cover the exact 4 dangerous tools, requiresConfirmation for old/benign
+  tools, session allowance/reset and argument summary/truncation. Legacy upstream
+  onboarding/live-activity app tests (18) still fail in a full `testDebugUnitTest` because they
+  assume a remote-only Home — excluded from the fork gate until updated. `@SuppressLint(
+  "MissingPermission")` on `postNotification` because notification permission/enabled state is
+  checked in `confirmationBlocker`. Lint fixes in `.17` were camera/telephony `<uses-feature
+  required=false>` and `@SuppressLint("MissingPermission")` on location (runtime permission checks
+  preserved).
 
 ## `adb install -r` loses data / asks uninstall
 

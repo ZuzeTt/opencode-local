@@ -101,6 +101,11 @@
     <!-- Connections -->
     <string name="settings_connections_title">Подключения</string>
     <string name="settings_sync_title">Синхронизация с ПК</string>
+    <string name="settings_phone_tools_header">Инструменты телефона</string>
+    <string name="settings_tool_confirmation_title">Подтверждать опасные инструменты</string>
+    <string name="settings_tool_confirmation_footer">Спрашивать перед отправкой SMS и нажатиями, свайпами и вводом текста от локального агента. Выкл.: эти инструменты выполняются без подтверждения.</string>
+    <string name="settings_tool_confirmation_full_screen">Разрешить полноэкранные подтверждения</string>
+    <string name="settings_tool_confirmation_full_screen_footer">Android нужен доступ к полноэкранным уведомлениям, чтобы диалог подтверждения появлялся, когда OpenCode Local свёрнут.</string>
     <string name="settings_connections_connected_header">Подключено</string>
     <string name="settings_connections_none">Провайдеры пока не подключены</string>
     <string name="settings_connections_add_provider">Добавить провайдера</string>
