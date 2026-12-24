@@ -379,4 +379,13 @@
     <string name="settings_updates_notification_ready_title">Обновление готово к установке</string>
     <string name="settings_updates_notification_ready_text">OpenCode Local %1$s скачан. Откройте приложение, чтобы установить его.</string>
     <string name="settings_updates_install_failed">Не удалось установить обновление (%1$s)</string>
+    <string name="settings_toolchains_channel_name">Загрузка тулчейнов</string>
+    <string name="settings_toolchains_notification_downloading_title">Загрузка %1$s</string>
+    <string name="settings_toolchains_notification_downloading_text">%1$d%% из %2$s</string>
+    <string name="settings_toolchains_notification_installing_title">Установка %1$s</string>
+    <string name="settings_toolchains_notification_installing_text">Распаковка и настройка тулчейна…</string>
+    <string name="settings_toolchains_notification_installed_title">%1$s установлен</string>
+    <string name="settings_toolchains_notification_installed_text">Версия %1$s готова к использованию.</string>
+    <string name="settings_toolchains_notification_failed_title">Не удалось установить %1$s</string>
+    <string name="settings_toolchains_notifications_disabled">Уведомления отключены, поэтому прогресс загрузки тулчейнов и сообщения о завершении не будут показываться. Загрузка всё равно продолжится в фоне.</string>
 </resources>

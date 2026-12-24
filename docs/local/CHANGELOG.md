@@ -1,3 +1,33 @@
+## `0.9.15-local.2` (latest published, versionCode 27)
+
+Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.2>
+(versionCode 27, versionName `0.9.15-local.2`); previous published release is
+`v0.9.15-local.1`. APK `OpenCode-Local-0.9.15-local.2-arm64.apk`: 113,704,115 bytes, SHA-256
+`ff0511bf0f6575bb3657d0bae4ed5a324d3f1a78fe958a64c1f8e3d8fe70abe5`, signed with the release key + v3 rotation lineage.
+
+- **Deeper / parallel toolchain dependencies:** `ToolchainManager` uses one single-flight job per
+  pack. Tapping a pack starts its transitive dependencies too; all missing packs download in
+  parallel into their own staging directories, and each commits its metadata/links only after its
+  dependencies succeed. Tapping another pack while `clang` is already downloading no longer fails
+  with “Could not install required pack” — the new job awaits the same dependency job.
+- **Background installs + notifications:** the Compilers screen calls the manager's IO-scope
+  `installAsync` instead of a screen-scoped coroutine, so leaving the page/backgrounding the app
+  keeps downloads running. New channel `toolchain_downloads` posts per-pack ongoing progress
+  (percent/size), installing stage, and completion/error notifications (channel + permission banner
+  on the page). `formatSize` shows bytes/KB for tiny packs.
+- **Cascade removal:** deleting a dependency removes all installed packs that transitively require
+  it (dependents first), instead of refusing with “Required by installed pack”.
+- **GCC pack:** new `gcc` 1.0 pack (`gcc-1.0-arm64.zip`, 426 bytes, SHA-256
+  `cddf641eed30eb1d75048f14559b553472dcdf4f6c6bf1f960c75b550e724898`, requires `clang`) provides
+  `gcc`, `g++`, `gcc-ar`, `gcc-ranlib` via Clang's GCC driver mode. This is a GCC-compatible
+  driver, not GNU GCC (GNU cc1/as/ld subprocesses are blocked by Android W^X in app storage).
+- **Debug verification (0.9.15-local.0 debug build):** tapped `gcc` → `clang` + `gcc` downloaded
+  concurrently (`clang` progress + `gcc` installing, then both installed); tapped `rust` while
+  `clang` was in flight → no error and all three completed; notifications `toolchain:clang/gcc/rust`
+  observed; left Compilers page during `build-tools` download → it completed in background with a
+  completion notification; removed `clang` → `gcc` and `rust` were removed too (metadata/packs
+  empty, notifications cleared). Debug package uninstalled after testing.
+
 ## `0.9.15-local.1` (latest published, versionCode 26)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.1>

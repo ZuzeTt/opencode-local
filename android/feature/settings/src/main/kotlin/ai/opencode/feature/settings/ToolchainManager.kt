@@ -1,6 +1,7 @@
 package ai.opencode.feature.settings
 
 import android.content.Context
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,6 +87,11 @@ object ToolchainManager {
     private val installScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(ToolchainState())
     val state: StateFlow<ToolchainState> = _state.asStateFlow()
+    private val jobsLock = Any()
+    /** Single-flight install jobs per pack; dependents await the same job instead of failing. */
+    private val jobs = HashMap<String, CompletableDeferred<Boolean>>()
+    /** Packs the user explicitly tapped/MCP-requested get completion/error notifications. */
+    private val explicitNotifications = mutableSetOf<String>()
 
     fun root(context: Context): File = File(context.filesDir, "toolchains")
     fun packsDir(context: Context): File = File(root(context), "packs")
@@ -133,134 +139,228 @@ object ToolchainManager {
     }
 
     suspend fun install(context: Context, pack: ToolchainPack) = withContext(Dispatchers.IO) {
-        installWithDependencies(context, pack, mutableSetOf())
+        ensureInstall(context.applicationContext, pack.id).await()
+        Unit
     }
 
-    /** Starts a background install (used by the MCP toolchain bridge); progress is in [state]. */
+    /** Starts a background install (used by the UI and MCP bridge); progress is in [state]. */
     fun installAsync(context: Context, pack: ToolchainPack) {
-        val current = _state.value.packs.firstOrNull { it.pack.id == pack.id }
-        if (current?.busy == true) return
-        updatePack(pack.id) { it.copy(busy = true, error = null, progress = null) }
         val appContext = context.applicationContext
-        installScope.launch {
-            installWithDependencies(appContext, pack, mutableSetOf(), alreadyMarkedBusy = true)
-        }
+        synchronized(jobsLock) { explicitNotifications.add(pack.id) }
+        ensureInstall(appContext, pack.id)
     }
 
-    private suspend fun installWithDependencies(
-        context: Context,
-        pack: ToolchainPack,
-        chain: MutableSet<String>,
-        alreadyMarkedBusy: Boolean = false,
-    ) {
-        if (!chain.add(pack.id)) {
-            if (alreadyMarkedBusy) updatePack(pack.id) { it.copy(busy = false, error = "Dependency cycle") }
-            throw IllegalStateException("Dependency cycle: ${chain.joinToString(" -> ")} -> ${pack.id}")
-        }
-        val current = _state.value.packs.firstOrNull { it.pack.id == pack.id }
-        if (current?.busy == true && !alreadyMarkedBusy) return
-        if (!alreadyMarkedBusy) updatePack(pack.id) { it.copy(busy = true, error = null, progress = null) }
+    private fun ensureInstall(context: Context, packId: String): CompletableDeferred<Boolean> {
+        synchronized(jobsLock) { jobs[packId]?.let { return it } }
+        val packs = _state.value.packs.associate { it.pack.id to it.pack }
         try {
-            // Missing prerequisites (e.g. Clang for Rust) are downloaded and installed automatically.
-            for (req in pack.requires) {
-                val dep = _state.value.packs.firstOrNull { it.pack.id == req }
-                    ?: throw IllegalStateException("Unknown required pack: $req")
-                if (!dep.installed || dep.installedVersion != dep.pack.version) {
-                    installWithDependencies(context, dep.pack, chain)
-                    val after = _state.value.packs.firstOrNull { it.pack.id == req }
-                    if (after?.installed != true || after.installedVersion != dep.pack.version) {
-                        val detail = after?.error?.let { ": $it" }.orEmpty()
-                        throw IllegalStateException("Could not install required pack ${dep.pack.title}$detail")
-                    }
-                }
-            }
-            updatePack(pack.id) { it.copy(progress = 0f) }
-            val root = root(context)
-            val downloads = downloadsDir(context).apply { mkdirs() }
-            val zipFile = File(downloads, "${pack.id}-${pack.version}.zip")
-            if (!zipFile.isFile || sha256(zipFile) != pack.sha256) {
-                val part = File(downloads, "${pack.id}-${pack.version}.zip.part")
-                download(pack.url, part) { fraction ->
-                    updatePack(pack.id) { it.copy(progress = fraction) }
-                }
-                if (sha256(part) != pack.sha256) {
-                    part.delete()
-                    throw IllegalStateException("SHA-256 mismatch for ${pack.id}")
-                }
-                if (zipFile.exists()) zipFile.delete()
-                if (!part.renameTo(zipFile)) {
-                    part.copyTo(zipFile, overwrite = true)
-                    part.delete()
-                }
-            }
-            updatePack(pack.id) { it.copy(progress = null) }
-            val packs = packsDir(context).apply { mkdirs() }
-            val staging = File(packs, ".${pack.id}.tmp")
-            val dest = File(packs, pack.id)
-            staging.deleteRecursively()
-            staging.mkdirs()
-            try {
-                unzip(zipFile, staging)
-                if (dest.exists()) dest.deleteRecursively()
-                if (!staging.renameTo(dest)) {
-                    staging.copyRecursively(dest, overwrite = true)
-                    staging.deleteRecursively()
-                }
-                relocatePlaceholders(dest, root, File(root.parentFile, "local-opencode/bin"))
-            } catch (error: Exception) {
-                staging.deleteRecursively()
-                throw error
-            }
-            metadataDir(context).apply { mkdirs() }
-            File(metadataDir(context), "${pack.id}.json").writeText(pack.raw.toString())
-            refreshLinks(context)
-            cleanupDownloads(context, pack.id)
-            val bytes = dirSize(dest)
-            updatePack(pack.id) {
-                it.copy(
-                    installed = true,
-                    installedVersion = pack.version,
-                    installedBytes = bytes,
-                    busy = false,
-                    progress = null,
-                    error = null,
-                )
-            }
+            dependencyOrder(packs, packId)
         } catch (error: Exception) {
-            updatePack(pack.id) {
-                it.copy(busy = false, progress = null, error = error.message ?: error.javaClass.simpleName)
+            val message = error.message ?: error.javaClass.simpleName
+            updatePack(packId) { it.copy(busy = false, progress = null, error = message) }
+            val explicit = synchronized(jobsLock) { explicitNotifications.remove(packId) }
+            val failedPack = packs[packId]
+            if (explicit && failedPack != null) ToolchainNotifier.failed(context, failedPack, message)
+            return CompletableDeferred(false)
+        }
+        val job = CompletableDeferred<Boolean>()
+        synchronized(jobsLock) {
+            jobs[packId]?.let { return it }
+            jobs[packId] = job
+        }
+        val pack = packs.getValue(packId)
+        val current = _state.value.packs.firstOrNull { it.pack.id == packId }
+        val installedCurrent = current?.installed == true && current.installedVersion == pack.version
+        updatePack(packId) {
+            if (installedCurrent) it.copy(error = null)
+            else it.copy(busy = true, error = null, progress = null)
+        }
+        installScope.launch {
+            var ok = false
+            var failure: String? = null
+            var staging: File? = null
+            var committed = false
+            try {
+                // Start dependency jobs first: their downloads and this pack's download run in
+                // parallel. Each pack unpacks into its own staging directory and only commits
+                // its metadata/pack directory after all of its dependencies succeeded.
+                val depJobs = pack.requires.map { req -> ensureInstall(context, req) }
+                staging = preparePack(context, pack, installedCurrent)
+                val depResults = depJobs.map { it.await() }
+                val failedIndex = depResults.indexOfFirst { !it }
+                if (failedIndex >= 0) {
+                    val depId = pack.requires[failedIndex]
+                    val dep = _state.value.packs.firstOrNull { it.pack.id == depId }
+                    val detail = dep?.error?.let { ": $it" }.orEmpty()
+                    throw IllegalStateException("Could not install required pack ${dep?.pack?.title ?: depId}$detail")
+                }
+                commitPack(context, pack, staging, installedCurrent)
+                committed = true
+                ok = true
+            } catch (error: Exception) {
+                failure = error.message ?: error.javaClass.simpleName
+                updatePack(packId) {
+                    it.copy(busy = false, progress = null, error = failure)
+                }
+            } finally {
+                if (!committed) staging?.deleteRecursively()
+                val explicit = synchronized(jobsLock) {
+                    if (jobs[packId] === job) jobs.remove(packId)
+                    explicitNotifications.remove(packId)
+                }
+                job.complete(ok)
+                if (ok) {
+                    if (explicit) ToolchainNotifier.installed(context, pack)
+                    else ToolchainNotifier.cancel(context, pack.id)
+                } else {
+                    if (explicit) ToolchainNotifier.failed(context, pack, failure ?: "Installation failed")
+                    else ToolchainNotifier.cancel(context, pack.id)
+                }
             }
-        } finally {
-            chain.remove(pack.id)
+        }
+        return job
+    }
+
+    /** Validates the manifest graph (unknown ids/cycles) and returns dependencies-first order. */
+    private fun dependencyOrder(packs: Map<String, ToolchainPack>, rootId: String): List<String> {
+        val result = ArrayList<String>()
+        val visiting = LinkedHashSet<String>()
+        val done = HashSet<String>()
+        fun visit(id: String) {
+            if (id in done) return
+            if (!visiting.add(id)) {
+                throw IllegalStateException("Dependency cycle: ${(visiting + id).joinToString(" -> ")}")
+            }
+            val pack = packs[id] ?: throw IllegalStateException("Unknown required pack: $id")
+            for (req in pack.requires) visit(req)
+            visiting.remove(id)
+            done.add(id)
+            result.add(id)
+        }
+        visit(rootId)
+        return result
+    }
+
+    /** Downloads (resumable) and unpacks a pack into its private staging directory. */
+    private suspend fun preparePack(context: Context, pack: ToolchainPack, alreadyInstalled: Boolean): File? {
+        if (alreadyInstalled) return null
+        val root = root(context)
+        val downloads = downloadsDir(context).apply { mkdirs() }
+        val zipFile = File(downloads, "${pack.id}-${pack.version}.zip")
+        if (!zipFile.isFile || sha256(zipFile) != pack.sha256) {
+            val part = File(downloads, "${pack.id}-${pack.version}.zip.part")
+            updatePack(pack.id) { it.copy(progress = 0f) }
+            ToolchainNotifier.downloading(context, pack, 0f)
+            download(pack.url, part) { fraction ->
+                updatePack(pack.id) { it.copy(progress = fraction) }
+                ToolchainNotifier.downloading(context, pack, fraction)
+            }
+            if (sha256(part) != pack.sha256) {
+                part.delete()
+                throw IllegalStateException("SHA-256 mismatch for ${pack.id}")
+            }
+            if (zipFile.exists()) zipFile.delete()
+            if (!part.renameTo(zipFile)) {
+                part.copyTo(zipFile, overwrite = true)
+                part.delete()
+            }
+        }
+        updatePack(pack.id) { it.copy(progress = null) }
+        ToolchainNotifier.installing(context, pack)
+        val packs = packsDir(context).apply { mkdirs() }
+        val staging = File(packs, ".${pack.id}.tmp")
+        staging.deleteRecursively()
+        staging.mkdirs()
+        try {
+            unzip(zipFile, staging)
+        } catch (error: Exception) {
+            staging.deleteRecursively()
+            throw error
+        }
+        return staging
+    }
+
+    /** Commits a prepared staging directory, metadata and symlinks after dependencies succeeded. */
+    private fun commitPack(context: Context, pack: ToolchainPack, staging: File?, alreadyInstalled: Boolean) {
+        val root = root(context)
+        val dest = File(packsDir(context), pack.id)
+        if (!alreadyInstalled) {
+            val prepared = staging ?: throw IllegalStateException("Missing staging directory for ${pack.id}")
+            if (dest.exists()) dest.deleteRecursively()
+            if (!prepared.renameTo(dest)) {
+                prepared.copyRecursively(dest, overwrite = true)
+                prepared.deleteRecursively()
+            }
+            relocatePlaceholders(dest, root, File(root.parentFile, "local-opencode/bin"))
+        }
+        metadataDir(context).apply { mkdirs() }
+        File(metadataDir(context), "${pack.id}.json").writeText(pack.raw.toString())
+        refreshLinks(context)
+        cleanupDownloads(context, pack.id)
+        val bytes = dirSize(dest)
+        updatePack(pack.id) {
+            it.copy(
+                installed = true,
+                installedVersion = pack.version,
+                installedBytes = bytes,
+                busy = false,
+                progress = null,
+                error = null,
+            )
         }
     }
 
+    /**
+     * Removes a pack and, recursively, every installed pack that depends on it. Dependents are
+     * deleted first so the dependency graph never keeps an installed pack whose requirement is gone.
+     */
     suspend fun remove(context: Context, packId: String) = withContext(Dispatchers.IO) {
-        val dependent = _state.value.packs.firstOrNull { status ->
-            status.installed && status.pack.requires.contains(packId)
+        val state = _state.value
+        val toRemove = LinkedHashSet<String>()
+        toRemove.add(packId)
+        val queue = ArrayDeque<String>()
+        queue.add(packId)
+        while (queue.isNotEmpty()) {
+            val id = queue.removeFirst()
+            for (status in state.packs) {
+                if (status.installed && status.pack.requires.contains(id) && toRemove.add(status.pack.id)) {
+                    queue.add(status.pack.id)
+                }
+            }
         }
-        if (dependent != null) {
-            updatePack(packId) { it.copy(error = "Required by installed pack: ${dependent.pack.id}") }
+        val active = synchronized(jobsLock) {
+            toRemove.any { id -> jobs[id]?.let { !it.isCompleted } == true }
+        }
+        if (active) {
+            updatePack(packId) { it.copy(error = "Cannot remove while installation is in progress") }
             return@withContext
         }
-        updatePack(packId) { it.copy(busy = true, error = null, progress = null) }
+        val order = toRemove.toList().reversed()
+        for (id in order) {
+            updatePack(id) { it.copy(busy = true, error = null, progress = null) }
+        }
         try {
-            File(packsDir(context), packId).deleteRecursively()
-            File(metadataDir(context), "$packId.json").delete()
-            cleanupDownloads(context, packId)
+            for (id in order) {
+                File(packsDir(context), id).deleteRecursively()
+                File(metadataDir(context), "$id.json").delete()
+                cleanupDownloads(context, id)
+                ToolchainNotifier.cancel(context, id)
+                updatePack(id) {
+                    it.copy(
+                        installed = false,
+                        installedVersion = null,
+                        installedBytes = 0L,
+                        busy = false,
+                        progress = null,
+                        error = null,
+                    )
+                }
+            }
             refreshLinks(context)
-            updatePack(packId) {
-                it.copy(installed = false, installedVersion = null, installedBytes = 0L, busy = false, progress = null, error = null)
-            }
-            // A stale "required by installed pack" error on a dependent pack no longer applies.
-            _state.update { state ->
-                state.copy(packs = state.packs.map { status ->
-                    if (status.error?.startsWith("Required by installed pack") == true) status.copy(error = null) else status
-                })
-            }
         } catch (error: Exception) {
-            updatePack(packId) {
-                it.copy(busy = false, error = error.message ?: error.javaClass.simpleName)
+            val message = error.message ?: error.javaClass.simpleName
+            for (id in order) {
+                updatePack(id) { if (it.busy) it.copy(busy = false, error = message) else it }
             }
         }
     }
@@ -546,6 +646,8 @@ object ToolchainManager {
     /** Human-readable byte size for the Settings row. */
     fun formatSize(bytes: Long): String {
         if (bytes <= 0) return "0 MB"
+        if (bytes < 1024) return "$bytes B"
+        if (bytes < 1024 * 1024) return String.format(Locale.US, "%.1f KB", bytes / 1024.0)
         val mb = bytes / (1024.0 * 1024.0)
         return if (mb >= 1000) String.format(Locale.US, "%.2f GB", mb / 1024.0) else String.format(Locale.US, "%.1f MB", mb)
     }

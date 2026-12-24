@@ -7,15 +7,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 
 /** Settings › Toolchains: optional self-built compilers downloaded from the toolchains repository. */
@@ -25,6 +32,17 @@ fun ToolchainsSettingsView(store: SettingsStore) {
     val scope = rememberCoroutineScope()
     val state by ToolchainManager.state.collectAsState()
     LaunchedEffect(Unit) { ToolchainManager.loadManifest(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var notificationsAllowed by remember { mutableStateOf(ToolchainNotifier.canPostNotifications(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsAllowed = ToolchainNotifier.canPostNotifications(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val loadingText = stringResource(R.string.settings_toolchains_loading)
     val emptyText = stringResource(R.string.settings_toolchains_empty)
@@ -41,6 +59,7 @@ fun ToolchainsSettingsView(store: SettingsStore) {
     val inlineErrorText = state.error?.takeIf { state.packs.isNotEmpty() }?.let {
         stringResource(R.string.settings_toolchains_failed, it)
     }
+    val notificationsDisabledText = stringResource(R.string.settings_toolchains_notifications_disabled)
 
     SettingsPageScaffold(title = stringResource(R.string.settings_toolchains_title), store = store) {
         when {
@@ -60,6 +79,14 @@ fun ToolchainsSettingsView(store: SettingsStore) {
         inlineErrorText?.let {
             settingsSection(key = "toolchains-error-inline", footer = footerText(it)) {
                 SettingsButtonRow(retryText, onClick = { scope.launch { ToolchainManager.loadManifest(context) } })
+            }
+        }
+        if (!notificationsAllowed) {
+            settingsSection(key = "toolchains-notifications", footer = footerText(notificationsDisabledText)) {
+                SettingsButtonRow(
+                    stringResource(R.string.settings_updates_open_notification_settings),
+                    onClick = { AppUpdater.openNotificationSettings(context) },
+                )
             }
         }
         if (state.packs.isNotEmpty()) {
@@ -99,7 +126,7 @@ fun ToolchainsSettingsView(store: SettingsStore) {
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .clickable(role = Role.Button) {
-                                        scope.launch { ToolchainManager.install(context, pack) }
+                                        ToolchainManager.installAsync(context, pack)
                                     }
                                     .padding(horizontal = 4.dp, vertical = 8.dp),
                             )

@@ -11,26 +11,29 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix for the problems already hit (sync, huge binaries, 16 KB warning, W^X/TCC/musl, zstd loader failures, confirmation dialog, release signing/rotation, CI, etc.). |
 | [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (31 tools) + confirmation gate, hybrid JNI/CLI scripting runtimes (Python 3.14 + pip/setuptools/ensurepip, self-built QuickJS-NG, self-built TinyCC), self-built GNU CLI userland behind zstd loaders, permissions, verification, how to add more. |
 | [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including `.20` ThinLTO/packs/Python CLI/make/pkg-config/TCC/cleanup and `.21` pip/pytest command + TCC re-extraction fixes. |
-| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.1` with what was verified. |
+| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.2` with what was verified. |
 | [licenses/](licenses/) + [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) | Third-party components, license texts, corresponding-source links and written offer (GPL/LGPL compliance). |
 
-## Current state (as of 2026‑12‑24)
+## Current state (as of 2026‑12‑25)
 
-- Latest published local fork build: **`0.9.15-local.1`** (versionCode 26), base upstream `android/v0.9.15`,
-  installed on the user's Realme GT Neo 6 (Android 17, arm64-v8a) alongside the untouched official
-  app `ai.opencode.mobilecode` (0.9.15). APK `OpenCode-Local-0.9.15-local.1-arm64.apk`:
-  113,699,963 bytes (~108 MiB), SHA-256 `1fc27e11845b9facd083c3ff316640d7e96008cc99f05cd235bb50378ee7b54b`.
-  Installed over `0.9.11-local.25` with `adb install -r` (firstInstallTime and data/sessions
-  preserved; `.25` predates the in-app updater). Version scheme: local counter resets when the
-  upstream main version bumps; Android `versionCode` remains globally monotonic.
+- Latest published local fork build: **`0.9.15-local.2`** (versionCode 27), base upstream `android/v0.9.15`.
+  APK `OpenCode-Local-0.9.15-local.2-arm64.apk`: 113,704,115 bytes (~108 MiB), SHA-256 `ff0511bf0f6575bb3657d0bae4ed5a324d3f1a78fe958a64c1f8e3d8fe70abe5`. Version scheme: local counter
+  resets when the upstream main version bumps; Android `versionCode` remains globally monotonic.
+- **`0.9.15-local.2` changes:** `ToolchainManager` install jobs are single-flight per pack with
+  parallel downloads for the tapped pack and all transitive dependencies; each pack unpacks in its
+  own staging dir and commits only after dependencies succeed. Installs run on the manager's IO
+  scope after leaving the page and post per-pack progress/completion/error notifications (channel
+  `toolchain_downloads`, with a notification-permission banner). Removing a dependency cascades to
+  all installed packs that transitively require it. New tiny `gcc` pack 1.0 (requires `clang`;
+  `gcc`/`g++`/`gcc-ar`/`gcc-ranlib` via Clang GCC driver mode; not GNU GCC). Debug-verified on
+  phone: `gcc` + `clang` parallel download/install, `rust` tapped while `clang` in flight, progress
+  and completion notifications, continue after leaving Compilers page, cascade removal of
+  `gcc`+`rust` by removing `clang`.
 - **`0.9.15-local.1` changes:** Settings → Updates with GitHub Releases check (full version
   comparison: main semver then local counter), resumable APK download, SHA-256/package/signature/
   actual-versionCode validation, `PackageInstaller` install flow, available/progress/ready
-  notifications, and permission links. Debug-tested before release (check, 113,658,946-byte
-  download, background continuation, notifications, permission refresh, package guard); release
-  build verified on the phone: Updates page shows installed `0.9.15-local.1 (26)`, latest
-  `0.9.15-local.1`, “up to date”. A successful PackageInstaller self-install on a shipped release
-  still awaits the next version (debug package-name guard rejected the release APK as designed).
+  notifications, and permission links; installed on phone via `adb install -r` over
+  `0.9.11-local.25` preserving data.
 - **`.25` changes (published):** `run_static` maps ET_EXEC at fixed vaddrs, computes AT_PHDR,
   zeroes GPRs before entry (fixes static glibc atexit crash from loader x0 as rtld_fini), 8MB
   static stack; `media-tools` 1.1 (`media-tools-1.1-arm64.zip`, 34,440,570 bytes, SHA-256

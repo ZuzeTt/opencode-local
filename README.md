@@ -9,21 +9,28 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.15-local.1`
+## Current release: `0.9.15-local.2`
 
 | | |
 | --- | --- |
-| Version | `0.9.15-local.1` (versionCode 26) |
-| APK | `OpenCode-Local-0.9.15-local.1-arm64.apk` — **113,699,963 bytes** |
-| SHA-256 | `1fc27e11845b9facd083c3ff316640d7e96008cc99f05cd235bb50378ee7b54b` |
+| Version | `0.9.15-local.2` (versionCode 27) |
+| APK | `OpenCode-Local-0.9.15-local.2-arm64.apk` — **113,704,115 bytes** |
+| SHA-256 | `ff0511bf0f6575bb3657d0bae4ed5a324d3f1a78fe958a64c1f8e3d8fe70abe5` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.1> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.2> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 | Fork base | upstream `android/v0.9.15` (latest official Android release) |
 
 ## Highlights
 
+- **Background toolchain installs, deeper dependencies and GCC pack (`.2`)** — Settings →
+  Compilers now downloads the tapped pack and all transitive dependencies in parallel (each
+  unpacks in its own staging dir and commits after dependencies succeed), keeps downloading in the
+  background with per-pack progress/completion notifications, and cascades removal: removing a
+  dependency removes every installed pack that depends on it. Adds the tiny `gcc` pack (`gcc`,
+  `g++`, `gcc-ar`, `gcc-ranlib`) as a GCC-compatible Clang driver mode; installs `clang`
+  automatically.
 - **In-app app updates (`0.9.15-local.1`)** — Settings → Updates checks the fork's
   GitHub Releases, downloads the next APK with progress, verifies SHA-256/package/signature, and
   hands it to Android's system installer with data preserved. Shows an available-update badge,
@@ -107,16 +114,17 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.15-local.1-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.1), then install
+Download `OpenCode-Local-0.9.15-local.2-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.2), then install
 in place (or update from Settings → Updates inside the app):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.1-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.2-arm64.apk
 ```
 
-The in-app updater ships starting with `0.9.15-local.1`: if you are on `0.9.11-local.25`, install
-`.1` once manually, then future releases can be installed from Settings → Updates.
+The in-app updater ships starting with `0.9.15-local.1`: if you are on `0.9.15-local.1` or newer,
+install `.2` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
+install `.1`/`.2` once manually, then future releases can be installed from Settings → Updates.
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
 keys:** uninstalling clears private app storage. In-place updates preserve data.
@@ -135,7 +143,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.1 OC_VERSION_CODE=26 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.2 OC_VERSION_CODE=27 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 
