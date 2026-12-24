@@ -4,12 +4,24 @@ This is the detailed on-device verification log moved out of the README. Device:
 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi. Every release update used `adb install -r`
 with the same package/signing key, preserving app data and sessions.
 
-## Post-`.17` follow-up (unreleased on `main`; version still `0.9.11-local.17`)
+## `0.9.11-local.18` (latest published, versionCode 18)
 
-No new version, APK or release was produced: `.17` remains the latest published release
-(113,310,633 bytes, SHA-256 `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`).
-Root `README.md`/`README.ru.md` and `THIRD_PARTY_NOTICES.md` are unchanged from `.17`.
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>
+(latest published; previous published release `v0.9.11-local.17`, versionCode 17, 113,310,633
+bytes, SHA-256 `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`). Root
+`README.md`/`README.ru.md` updated to `.18`; `THIRD_PARTY_NOTICES.md` unchanged.
 
+- **Build/APK:** `0.9.11-local.18` (versionCode 18, versionName `0.9.11-local.18`), Android
+  13+/arm64-v8a, package `ai.opencode.mobilecode.local`. Built with
+  `OC_VERSION_NAME=0.9.11-local.18 OC_VERSION_CODE=18 ./gradlew :app:assembleRelease -x lint`,
+  signed with `scripts/sign-release.sh`: dedicated release key + v3 proof-of-rotation lineage
+  (v3 signer cert SHA-256
+  `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`). APK
+  `OpenCode-Local-0.9.11-local.18-arm64.apk`: **113,318,825 bytes**, SHA-256
+  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`.
+- **In-place install verified:** on Realme GT Neo 6 (Android 17) with `adb install -r` over `.17`
+  (no uninstall/clear); `versionCode=18` / `versionName=0.9.11-local.18` verified, app data and
+  sessions preserved, app + local server running.
 - **Confirmation gate changes:** `DANGEROUS_TOOLS` narrowed to exactly `sms_send`, `ui_tap`,
   `ui_swipe`, `ui_type` (the other 11 `.17` tools no longer prompt). Dialog has Allow once / Allow
   for this session / Deny; session allowance is in-memory per tool until process restart. Settings →
@@ -23,31 +35,38 @@ Root `README.md`/`README.ru.md` and `THIRD_PARTY_NOTICES.md` are unchanged from 
   requests; notification cancelled on resolve/timeout. `requireApproval` fails fast with
   `ToolException` if notifications disabled/permission missing/full-screen not allowed.
 - **Device verification (Realme GT Neo 6, Android 17, debug build
-  `ai.opencode.mobilecode.local.debug` installed separately; release `.17` app/data untouched):**
-  app minimized to Home; MCP `sms_send` call triggered while backgrounded → full dialog appeared
-  with title `Разрешить android_sms_send?` and all three buttons; tapping Deny returned JSON-RPC
-  error `User denied confirmation for android_sms_send`; tapping "Разрешить на эту сессию" resolved
-  `approved=true` in logs. No release APK was replaced by this debug test.
+  `ai.opencode.mobilecode.local.debug` installed separately; release `.17` app/data untouched
+  during the debug test, debug package uninstalled afterwards):** app minimized to Home; MCP
+  `sms_send` call triggered while backgrounded → full dialog appeared with title
+  `Разрешить android_sms_send?` and all three buttons; tapping Deny returned JSON-RPC error
+  `User denied confirmation for android_sms_send`; tapping "Разрешить на эту сессию" resolved
+  `approved=true` in logs. The `.18` release was then installed in place over `.17` with data
+  preserved.
 - **Tests:** new `android/app/src/test/kotlin/ai/opencode/app/local/ToolConfirmationTests.kt`
   (5 tests: exact 4 dangerous tools; requiresConfirmation true/false for old tools/benign; per-tool
   session allowance + reset; summarize relevant args/truncation/no args); 24 `PcSyncTests` remain.
   `android/scripts/check.sh` runs translations ru, `assembleDebug`, `lintDebug`,
   `:app:testDebugUnitTest --tests PcSyncTests --tests ToolConfirmationTests`. Lint suppression
   `@SuppressLint("MissingPermission")` on `postNotification` (notification checks happen in
-  `confirmationBlocker`). Full `:app:testDebugUnitTest` still has 18 legacy upstream app-test
-  failures (remote-only Home assumptions), excluded from the fork gate as before.
-- **CI:** `.github/workflows/ci.yml` is now the fast fork gate only (push/PR `main` +
+  `confirmationBlocker`). Local `check.sh` passed (`BUILD SUCCESSFUL`); `:app:compileReleaseKotlin`
+  passed. Full plain `:app:testDebugUnitTest` still has 18 legacy upstream app-test failures
+  (remote-only Home assumptions), excluded from the fork gate as before.
+- **CI:** `.github/workflows/ci.yml` is the fast fork gate only (push/PR `main` +
   `workflow_dispatch`; ubuntu-24.04, JDK 21, SDK platform 37.1 + build-tools 37.0.0; **no** NDK,
   Zig, Rust, host deps, `fetch-native`, lint or translations; runs `./gradlew :app:assembleDebug
   :app:testDebugUnitTest --console=plain --tests 'ai.opencode.app.sync.PcSyncTests' --tests
   'ai.opencode.app.local.ToolConfirmationTests'`). Verified locally with `jniLibs` and
-  `assets/toolchains` temporarily hidden → `BUILD SUCCESSFUL`. Heavy pipeline moved to new
+  `assets/toolchains` temporarily hidden → `BUILD SUCCESSFUL`. Heavy pipeline lives in
   `.github/workflows/native-payloads.yml` (tags `v*` + `workflow_dispatch`; NDK 28.2.13676358,
   host deps incl zstd/cmake/clang, Zig 0.17.1, Rust stable + aarch64-linux-android, cache,
   `JOBS=4 scripts/fetch-native.sh`, `:app:assembleDebug -x lint`, uploads
   `native-payloads-<ref>` + debug APK artifacts). `.github/workflows/close-outside-prs.yml`
-  deleted; upstream release workflows (`android-release.yml`, `ios-release.yml`,
-  `relay-deploy.yml`, `label-issue-platform.yml`) unchanged.
+  deleted.
+- **Android-only cleanup:** entire upstream `ios/` tree removed (2139 files, ~43 MB) and
+  `.github/workflows/ios-release.yml` removed; issue templates + `label-issue-platform.yml`
+  made Android-only; root `AGENTS.md` refreshed. Upstream `android-release.yml`,
+  `relay-deploy.yml`, `label-issue-platform.yml` remain (`label-issue-platform.yml` Android-only);
+  `relay/` and `packages/` remain.
 
 - Local-only build: fresh launch opens a ready session on the local server; chat/streaming, title
   generation, `bash` and `grep` tools work in the private workspace.
@@ -134,19 +153,19 @@ Root `README.md`/`README.ru.md` and `THIRD_PARTY_NOTICES.md` are unchanged from 
     anonymous memory and starts musl `_start` with crafted auxv; `userland-map.txt` points static
     commands to `libcli_loader.so`. Verified: server running, `grep -E`, `sed s///`, `qjs`,
     `git --version`, `tar --version` all work through the zstd loader.
-  - **Confirmation gate verified (`.17` as shipped; superseded by the post-`.17` follow-up):**
+  - **Confirmation gate verified (`.17` as shipped; superseded by `.18`):**
     15 dangerous tools blocked on the two-button Allow once / Deny dialog (e.g.
     `Разрешить android_vibrate?`); tapping Deny returned
     `User denied confirmation for android_vibrate` without executing the action; 90 s timeout
     returns `Confirmation timed out for android_<name>` (code path). Tool descriptions from MCP
     note the confirmation requirement; English/Russian dialog strings added.
-  - **Tests/CI (`.17` as shipped; CI rewritten again post-`.17`):** `PcSyncTests` 24 tests (path
+  - **Tests/CI (`.17` as shipped; CI rewritten in `.18`):** `PcSyncTests` 24 tests (path
     traversal/symlink escape/denied paths/skill dir/credential merge branches + activation);
     `android/scripts/check.sh` ran `translations.py ru`, `assembleDebug`, `lintDebug`,
     `:app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`; legacy upstream
     onboarding/live-activity tests (18) excluded. Local run passed (`BUILD SUCCESSFUL`). `.17`
     `.github/workflows/ci.yml` built native payloads itself (NDK 28.2.13676358, Zig 0.17.1, Rust,
-    `JOBS=4 scripts/fetch-native.sh`) then ran `check.sh`; post-`.17` those moved to
+    `JOBS=4 scripts/fetch-native.sh`) then ran `check.sh`; in `.18` those moved to
     `native-payloads.yml` and `ci.yml` became the fast gate. Lint fixes
     (camera/telephony uses-feature required=false, missing-permission suppression on location) are
     in place.
@@ -155,6 +174,6 @@ Root `README.md`/`README.ru.md` and `THIRD_PARTY_NOTICES.md` are unchanged from 
     scripts/patches, written offer, TinyCC LGPL notice, Maven note); README trimmed to `README.md`
     (English) + `README.ru.md` (Russian) with other translations removed; detailed verification
     moved to this file.
-- The final build (`.17`, non-debuggable, release-key-signed with rotation lineage) is installed
-  alongside the untouched official app (`ai.opencode.mobilecode`, 0.9.15); all app data and
-  sessions were preserved across every in-place update.
+- The final build (`.18`, non-debuggable, release-key-signed with rotation lineage) is installed
+  in place over `.17` alongside the untouched official app (`ai.opencode.mobilecode`, 0.9.15);
+  all app data and sessions were preserved across every in-place update.

@@ -1,4 +1,4 @@
-# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/expanded post-`.17` on `main`, unreleased)
+# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/reworked in `.18`, latest published)
 
 ## Architecture: in-app MCP bridge
 
@@ -108,7 +108,7 @@ No dangerous permission needed:
   Termux `fetch-userland.py`/`build-userland.py` are deleted. `Userland.kt` creates command and
   SONAME symlinks, extracts `cert.pem`, configures `WGETRC`, sets `GIT_EXEC_PATH`/`GIT_TEMPLATE_DIR`/
   `GIT_PAGER=cat` and CA env vars, and points `SHELL` at bundled bash.
-- **Confirmation gate (post-`.17` follow-up on `main`, unreleased)**: `ToolConfirmation.DANGEROUS_TOOLS`
+- **Confirmation gate (`.18`, latest published)**: `ToolConfirmation.DANGEROUS_TOOLS`
   is narrowed to exactly **`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`**; the other 11 previously
   listed tools (`clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
   `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`) run without confirmation. With
@@ -156,17 +156,71 @@ a crash. Notification listener / accessibility need manual system-settings toggl
 open those screens via `android_open_settings`.
 
 Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SMS`, `SEND_SMS`,
-`READ_CALENDAR`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`; `<queries>` for launcher apps and
-`TTS_SERVICE`; services `AndroidNotificationListener` and `AndroidAccessibilityService` (protected by
-`BIND_*` permissions).
+`READ_CALENDAR`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `USE_FULL_SCREEN_INTENT`
+(confirmation notifications, `.18`); `<queries>` for launcher apps and `TTS_SERVICE`; services
+`AndroidNotificationListener` and `AndroidAccessibilityService` (protected by `BIND_*`
+permissions).
 
-## Verified zstd loader, release signing and confirmation gate (`.17`, published)
+## Verified `.18` release (confirmation gate rework, fast CI, Android-only cleanup)
+
+- **Published build `0.9.11-local.18`** (versionCode 18), release
+  <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>; APK
+  `OpenCode-Local-0.9.11-local.18-arm64.apk`, **113,318,825 bytes** (~108 MiB), SHA-256
+  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`; versionName
+  `0.9.11-local.18`, versionCode 18, Android 13+/arm64-v8a, package
+  `ai.opencode.mobilecode.local`. Built with
+  `OC_VERSION_NAME=0.9.11-local.18 OC_VERSION_CODE=18 ./gradlew :app:assembleRelease -x lint` and
+  signed with `scripts/sign-release.sh` (dedicated release key + v3 rotation lineage; v3 signer
+  cert SHA-256 `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`). Installed on
+  Realme GT Neo 6 (Android 17) with `adb install -r` over `.17`; versionCode=18/versionName
+  `0.9.11-local.18` verified, data/sessions preserved, app + local server running (no
+  uninstall/clear). Latest published release `v0.9.11-local.18`; previous `v0.9.11-local.17`.
+- **Confirmation gate**: `DANGEROUS_TOOLS` exactly `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`;
+  three-button Allow once / Allow for this session / Deny; per-tool in-memory `allowedForSession`
+  reset on process restart; Settings → Phone tools "Confirm dangerous tools"
+  (`SharedKeys.toolConfirmationEnabled`, default ON; OFF makes `requireApproval` no-op); Android
+  14+ "Allow full-screen confirmations" (`ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`, fallback app
+  notification settings) when `canUseFullScreenIntent()` is false; fail-fast `ToolException` if
+  notifications disabled/permission missing/full-screen not allowed. Launch via high-priority
+  `NotificationCompat` notification (channel `tool_confirmations` `IMPORTANCE_HIGH`, category
+  call, ongoing, `timeoutAfter` 90 s, tag `tool_confirmation` id 4100) with `setFullScreenIntent`
+  + `contentIntent` + `USE_FULL_SCREEN_INTENT`; on Android 17 with screen on/unlocked the same
+  PendingIntent is sent explicitly. `ToolConfirmationActivity` `singleTop` + `onNewIntent`; FIFO
+  queue, one active dialog/notification, notification cancelled on resolve/timeout. Device
+  verification on Realme GT Neo 6 (Android 17, debug `.debug` package separately installed,
+  release `.17` data untouched during test, debug package uninstalled afterwards): app minimized
+  to Home, MCP `sms_send` → dialog `Разрешить android_sms_send?` with all three buttons; Deny
+  returned JSON-RPC error `User denied confirmation for android_sms_send`; "Разрешить на эту
+  сессию" resolved `approved=true` in logs.
+- **Tests/CI**: new `ToolConfirmationTests.kt` 5 tests + 24 `PcSyncTests`; `check.sh` runs
+  translations ru, `assembleDebug`, `lintDebug`, `testDebugUnitTest` with both classes; local
+  `check.sh` passed (`BUILD SUCCESSFUL`), `:app:compileReleaseKotlin` passed; full plain
+  `:app:testDebugUnitTest` still has 18 legacy upstream failures excluded from the fork gate.
+  `.github/workflows/ci.yml` fast gate: push/PR `main` + `workflow_dispatch`, ubuntu-24.04, JDK 21,
+  SDK platform 37.1 + build-tools 37.0.0, no NDK/Zig/Rust/host deps/fetch-native/lint/translations,
+  runs `./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain --tests
+  'ai.opencode.app.sync.PcSyncTests' --tests 'ai.opencode.app.local.ToolConfirmationTests'`
+  (verified locally with `jniLibs` + `assets/toolchains` temporarily hidden → `BUILD SUCCESSFUL`).
+  `.github/workflows/native-payloads.yml` (tags `v*` + `workflow_dispatch`) holds the heavy
+  pipeline (SDK + NDK 28.2.13676358, host deps incl zstd/cmake/clang, Zig 0.17.1, Rust stable +
+  `aarch64-linux-android`, cache, `JOBS=4 scripts/fetch-native.sh`, `:app:assembleDebug -x lint`,
+  uploads `native-payloads-<ref>` with jniLibs + assets/toolchains and debug APK).
+  `close-outside-prs.yml` deleted.
+- **Android-only cleanup**: entire upstream `ios/` tree removed (2139 files, ~43 MB) and
+  `.github/workflows/ios-release.yml` removed; issue templates + `label-issue-platform.yml`
+  Android-only; root `AGENTS.md` refreshed. Upstream `android-release.yml`, `relay-deploy.yml`,
+  `label-issue-platform.yml` remain (`label-issue-platform.yml` Android-only); `relay/` and
+  `packages/` remain. Root `README.md`/`README.ru.md` updated to `.18`;
+  `THIRD_PARTY_NOTICES.md` unchanged.
+
+## Previous: verified zstd loader, release signing and confirmation gate (`.17`, previous published; superseded by `.18`)
 
 - Published build `0.9.11-local.17` (versionCode 17), APK `OpenCode-Local-0.9.11-local.17-arm64.apk`,
   **113,310,633 bytes** (~108 MiB), SHA-256
   `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`; installed in place with
-  `adb install -r` over `.16` (data/sessions preserved); Android 13+/arm64. Latest published
-  release `v0.9.11-local.17`; previous `v0.9.11-local.16`.
+  `adb install -r` over `.16` (data/sessions preserved); Android 13+/arm64. Published as
+  `v0.9.11-local.17` (previous published; superseded by `.18`); previous at the time
+  `v0.9.11-local.16`.
 - **Custom zstd loader**: server raw payload 158,992,648 bytes compressed `zstd -22 --ultra` into
   `libopencode_server_payload.so` (46,504,634-byte container); `libopencode_server.so` is a ~59 KB
   stub using `memfd` + `android_dlopen_ext(ANDROID_DLEXT_USE_LIBRARY_FD)` + `main` resolved via
@@ -183,27 +237,27 @@ Manifest additions: `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `READ_CONTACTS`, `READ_SM
   lineage from previous debug cert `523216b34119a43b5f6bb2d85889d26158f65a35ed4a86ec80ab05aa82d5e45e`;
   `scripts/sign-release.sh` + `app/build.gradle.kts` (release keystore when properties exist,
   otherwise unsigned; no debug fallback). `adb install -r` from debug-signed `.16` preserved data.
-- **Confirmation gate (as shipped in `.17`; superseded by the post-`.17` follow-up on `main`)**:
+- **Confirmation gate (as shipped in `.17`; superseded by `.18`)**:
   `ToolConfirmation.kt` + `ToolConfirmationActivity`; the `.17` dangerous list had 15 tools
   (`clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
   `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`, `sms_send`, `ui_tap`, `ui_swipe`,
   `ui_type`) and a two-button Allow once / Deny dialog. Verified on phone: dialog shows
   `Разрешить android_vibrate?`, Deny returns `User denied confirmation for android_vibrate`.
-- Tests/CI (`.17` as shipped; CI rewritten again post-`.17`): `PcSyncTests` 24 tests;
+- Tests/CI (`.17` as shipped; CI rewritten in `.18`): `PcSyncTests` 24 tests;
   `android/scripts/check.sh` ran `translations.py ru` + gate `assembleDebug lintDebug
   :app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests'`; legacy upstream app tests (18)
   excluded; passed locally (`BUILD SUCCESSFUL`). `.17` `ci.yml` also built native payloads (NDK,
-  Zig, Rust, `fetch-native.sh`); post-`.17` `ci.yml` is the fast gate and `native-payloads.yml`
+  Zig, Rust, `fetch-native.sh`); in `.18`, `ci.yml` is the fast gate and `native-payloads.yml`
   builds payloads on tags `v*`/dispatch. README trimmed to English + Russian only;
   license/compliance notices added in `THIRD_PARTY_NOTICES.md` + `docs/local/licenses/`.
 
-## Previous: verified self-built remaining binaries (`.16`, published; superseded by `.17`)
+## Older: verified self-built remaining binaries (`.16`, older published; superseded by `.17`/`.18`)
 
 - Published build `0.9.11-local.16` (versionCode 16), APK `128,688,189` bytes (vs `.15`
   `132,922,008` bytes; ~123 MB), SHA-256
   `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`; installed in place with
-  `adb install -r` (data/sessions preserved). Release `v0.9.11-local.16` is the previous published
-  release (superseded by `.17`).
+  `adb install -r` (data/sessions preserved). Release `v0.9.11-local.16` is an older published
+  release (superseded by `.17`/`.18`).
 - All remaining CLI/runtime binaries are now self-built from source (`libopencode_server.so` already
   self-built since `.15`): static musl PIE via Zig 0.17.1 built with **LTO** (`-flto` in
   `CFLAGS`/`LDFLAGS` for the static set except QuickJS, which grows ~26 KB with LTO; ~443 KB

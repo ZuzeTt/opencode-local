@@ -9,16 +9,16 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (31 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.11-local.17`
+## Current release: `0.9.11-local.18`
 
 | | |
 | --- | --- |
-| Version | `0.9.11-local.17` (versionCode 17) |
-| APK | `OpenCode-Local-0.9.11-local.17-arm64.apk` — **113,310,633 bytes** |
-| SHA-256 | `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b` |
+| Version | `0.9.11-local.18` (versionCode 18) |
+| APK | `OpenCode-Local-0.9.11-local.18-arm64.apk` — **113,318,825 bytes** |
+| SHA-256 | `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.17> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Highlights
@@ -32,7 +32,9 @@ scripting runtimes and a self-built native payload.
   working.
 - **Android MCP tools** — an in-app `android` bridge exposes 31 `android_*` tools: device info,
   clipboard, notifications, media, apps, settings, contacts, SMS, calendar, location and
-  accessibility UI control. Side-effecting tools require an **in-app Allow/Deny confirmation gate**.
+  accessibility UI control. Side-effecting tools go through an **in-app confirmation gate**; since
+  `.18` only `sms_send`, `ui_tap`, `ui_swipe` and `ui_type` prompt, with **Allow once / Allow for
+  this session / Deny**.
 - **Hybrid runtimes** — Python 3.14 through Chaquopy/JNI (with pip), QuickJS-NG 0.18, and TinyCC
   0.9.28 for C code, callable from tools or the shell.
 - **Self-built userland** — bash, GNU coreutils, sed, gawk, findutils, tar, xz, zstd, diffutils, jq,
@@ -42,15 +44,22 @@ scripting runtimes and a self-built native payload.
   The APK shrinks from 128.7 MB (`.16`) to 113.3 MB (`.17`): −15.4 MB (−11.95%).
 - **Dedicated release signing key** — with v3 rotation lineage from the earlier debug key, so `.16`
   installs update in place without losing data.
+- **Confirmation gate rework (`.18`)** — narrowed dangerous tools to SMS send and UI tap/swipe/type;
+  three-button dialog (Allow once / Allow for this session / Deny) with an in-memory per-tool session
+  allowance, plus a Settings → Phone tools toggle (default ON) and Android 14+ full-screen permission
+  helper. The gate posts a high-priority notification with `setFullScreenIntent`, handles
+  `singleTop`/`onNewIntent` and queues requests, so it appears even when the app is minimized.
+- **Android-only repository (`.18`)** — removed the upstream `ios/` tree, the iOS release workflow
+  and iOS issue-form options; the fork and its native payloads are Android-only.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.11-local.17-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.17), then install
+Download `OpenCode-Local-0.9.11-local.18-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18), then install
 in place:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.17-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.18-arm64.apk
 ```
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -70,20 +79,22 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.17 OC_VERSION_CODE=17 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.18 OC_VERSION_CODE=18 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 
 Native payloads and APKs are not committed to git; build outputs land under
 `android/app/build/outputs/apk/`. Signing secrets live in the gitignored `keystore/` directory —
-back it up. CI on `main` runs the same pipeline with JDK 21. Full instructions:
-[`docs/local/BUILD_TEST.md`](docs/local/BUILD_TEST.md).
+back it up. CI on `main` runs the fast `assembleDebug` + unit-test gate with JDK 21 (native
+payloads are not needed there); native payloads are built by `native-payloads.yml` on version tags.
+Full instructions: [`docs/local/BUILD_TEST.md`](docs/local/BUILD_TEST.md).
 
 ## Privacy and safety
 
 - The server listens only on loopback (`127.0.0.1`) and stores data in private app storage.
 - PC sync is strictly one-way (PC → phone); secret values are never logged.
-- Dangerous phone tools pass through the in-app Allow/Deny confirmation gate.
+- Dangerous phone tools pass through the in-app Allow once / Allow for this session / Deny gate
+  (can be turned off in Settings → Phone tools).
 - Android runtime permissions and service access (notifications, accessibility) still apply and are
   requested as needed.
 

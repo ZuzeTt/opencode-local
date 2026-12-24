@@ -10,34 +10,43 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 | [BUILD_TEST.md](BUILD_TEST.md) | Build prerequisites (JDK 21 / SDK 37 / host `zstd`), self-building + zstd-compressing native payloads (`scripts/fetch-native.sh`), release signing with rotation, in-place installs on the real phone, test checklist, CI, GitHub publishing. |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix for the problems already hit (sync, huge binaries, 16 KB warning, W^X/TCC/musl, zstd loader failures, confirmation dialog, release signing/rotation, CI, etc.). |
 | [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (31 tools) + confirmation gate, hybrid JNI/CLI scripting runtimes (Python 3.14 + pip/setuptools/ensurepip, self-built QuickJS-NG, self-built TinyCC), self-built GNU CLI userland behind zstd loaders, permissions, verification, how to add more. |
-| [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including the `.17` release-signing, zstd-loader and confirmation-gate checks plus the post-`.17` confirmation-gate follow-up verification. |
-| [CHANGELOG.md](CHANGELOG.md) | Post-`.17` follow-up (unreleased on `main`) and every local build `0.9.11-local` → `.17` with what was verified. |
+| [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including the `.17` release-signing/zstd-loader checks and the `.18` release verification (confirmation-gate rework, tests/CI, Android-only cleanup). |
+| [CHANGELOG.md](CHANGELOG.md) | Every local build `0.9.11-local` → `.18` with what was verified (`.18` latest published, `.17` previous). |
 | [licenses/](licenses/) + [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) | Third-party components, license texts, corresponding-source links and written offer (GPL/LGPL compliance). |
 
 ## Current state (as of 2026‑12‑24)
 
-- Local fork build: **`0.9.11-local.17`** (versionCode 17), installed on the user's Realme GT Neo 6
+- Local fork build: **`0.9.11-local.18`** (versionCode 18), installed on the user's Realme GT Neo 6
   (Android 17, arm64-v8a) **alongside** the untouched official app `ai.opencode.mobilecode` (0.9.15).
-  APK `OpenCode-Local-0.9.11-local.17-arm64.apk`: 113,310,633 bytes (~108 MiB), SHA-256
-  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`. Includes the in-app Android
+  APK `OpenCode-Local-0.9.11-local.18-arm64.apk`: 113,318,825 bytes (~108 MiB), SHA-256
+  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`. Includes the in-app Android
   MCP tool bridge (`android_*` tools) with a user confirmation gate for dangerous tools, all
   remaining CLI/runtime binaries self-built from source, and zstd-compressed server/CLI payloads
-  loaded in-process (saves 15,377,556 bytes / 11.95% vs `.16`). First release-key-signed build
-  (dedicated PKCS12 key + v3 proof-of-rotation lineage from the old debug key). Published.
-- **Post-`.17` follow-up on `main` (unreleased, no new version/APK):** confirmation gate narrowed
-  to exactly `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`; three-button dialog (Allow once / Allow
-  for this session / Deny), in-memory per-tool session allowance, "Confirm dangerous tools" setting
-  (default ON) + full-screen-intent settings helper; high-priority notification/FGSI launch with
-  singleTop activity and FIFO queue; new `ToolConfirmationTests` (5); `ci.yml` is now the fast fork
-  gate without native payloads, with the heavy payload build moved to `native-payloads.yml` (tags
-  `v*` / manual); `close-outside-prs.yml` removed. `.17` remains the latest published release;
-  root READMEs and `THIRD_PARTY_NOTICES.md` unchanged from `.17`.
-- Latest published release: **`v0.9.11-local.17`**, APK
+  loaded in-process (from `.17`). Signed with the dedicated release key + v3 proof-of-rotation
+  lineage (from `.17` onward). Installed via `adb install -r` over `.17`, data/sessions preserved,
+  app + local server running. Published.
+- **`.18` changes (published):** confirmation gate narrowed to exactly `sms_send`, `ui_tap`,
+  `ui_swipe`, `ui_type` (the other 11 previously gated tools no longer prompt); three-button dialog
+  (Allow once / Allow for this session / Deny), in-memory per-tool session allowance, Settings →
+  Phone tools "Confirm dangerous tools" toggle (default ON; OFF makes `requireApproval` a no-op) +
+  Android 14+ "Allow full-screen confirmations" helper; high-priority notification/FGSI launch
+  (channel `tool_confirmations`, tag `tool_confirmation` id 4100, 90 s timeout) with explicit
+  PendingIntent when screen on/unlocked, singleTop activity + `onNewIntent`, FIFO queue, fail-fast
+  `ToolException`; new `ToolConfirmationTests` (5) alongside 24 `PcSyncTests`; `ci.yml` is the fast
+  fork gate without native payloads, with the heavy payload build in `native-payloads.yml` (tags
+  `v*` / manual dispatch); `close-outside-prs.yml` removed; Android-only cleanup (entire upstream
+  `ios/` tree + `.github/workflows/ios-release.yml` removed; issue templates and
+  `label-issue-platform.yml` Android-only). Root READMEs updated to `.18`;
+  `THIRD_PARTY_NOTICES.md` unchanged.
+- Latest published release: **`v0.9.11-local.18`**,
+  <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>, APK
+  `OpenCode-Local-0.9.11-local.18-arm64.apk` (113,318,825 bytes, SHA-256
+  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`).
+  Previous published release: `v0.9.11-local.17` (versionCode 17), APK
   `OpenCode-Local-0.9.11-local.17-arm64.apk` (113,310,633 bytes, SHA-256
-  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`).
-  Previous release: `v0.9.11-local.16` (versionCode 16), APK
-  `OpenCode-Local-0.9.11-local.16-arm64.apk` (128,688,189 bytes, SHA-256
-  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`). Older:
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`). Older:
+  `v0.9.11-local.16` (versionCode 16), APK `OpenCode-Local-0.9.11-local.16-arm64.apk`
+  (128,688,189 bytes, SHA-256 `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`);
   `v0.9.11-local.15` (commit `f2381a4`), APK `OpenCode-Local-0.9.11-local.15-arm64.apk`
   (132,922,008 bytes, SHA-256 `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`).
 - Bundled server: self-built OpenCode **2.6.7** native bionic aarch64 (raw payload 158,992,648
@@ -55,7 +64,8 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
   live progress. Phone stays fully usable when the PC is off. `PcSync` now has pure credential
   planning helpers + 24 unit tests (`PcSyncTests`).
 - GitHub: <https://github.com/ZuzeTt/opencode-local> (`main` branch, orphan single-commit history
-  because the local clone was shallow/filtered; latest published release `v0.9.11-local.17`).
+  because the local clone was shallow/filtered; latest published release `v0.9.11-local.18`,
+  previous `v0.9.11-local.17`). The fork is Android-only since `.18` (`ios/` removed).
 - README is maintained in **English** (`README.md`) and **Russian** (`README.ru.md`) only; the
   older non-English/Russian translations were removed in `.17`. Detailed verification evidence
   lives in [VERIFICATION.md](VERIFICATION.md). License/third-party notices live in
@@ -71,7 +81,8 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
    **release signing key**. Release builds are signed with the dedicated release keystore
    (`keystore/release.p12` + `keystore/rotation.lin`, see [BUILD_TEST.md](BUILD_TEST.md)); the
    `.17` first release-key-signed build verified in-place update over the debug-signed `.16` via a
-   v3 proof-of-rotation lineage. Never `adb uninstall`, `pm clear`, or wipe app data unless the
+   v3 proof-of-rotation lineage; `.18` updated in place over `.17` with the same key, data/sessions
+   preserved. Never `adb uninstall`, `pm clear`, or wipe app data unless the
    user explicitly asks. Back up `keystore/` (keys + passwords + lineage): losing it breaks all
    future in-place updates. Never fall back to the debug keystore for releases.
 4. **Large binaries are gitignored**: `android/app/src/main/jniLibs/`, `assets/toolchains/*.zip`,
@@ -79,13 +90,16 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
    (`scripts/fetch-native.sh`: `build-opencode-android.sh` → `build-selfbuilt-userland.sh` →
    `build-zstd-loaders.sh`; host `zstd` is a build prerequisite); legacy Termux
    `fetch-userland.py`/`build-userland.py` are deleted. Attach APKs to GitHub Releases, not git.
-   Release `v0.9.11-local.17` is published; do not publish future releases without an explicit user
-   request.
+   Release `v0.9.11-local.18` is published (latest; previous `v0.9.11-local.17`); do not publish
+   future releases without an explicit user request.
 5. **Never bypass the confirmation gate**: exactly four `android_*` tools (`sms_send`, `ui_tap`,
    `ui_swipe`, `ui_type`) require confirmation. By default they block on the in-app Allow once /
    Allow for this session / Deny dialog (`ToolConfirmation`); "Allow for this session" permits that
    tool until process restart. Settings → Phone tools → "Confirm dangerous tools" is ON by default;
-   when OFF the gate is a no-op. 90 s timeout or denial returns a tool error without executing.
+   when OFF the gate is a no-op. Confirmation launches via a high-priority notification /
+   full-screen intent (or explicit PendingIntent when screen on/unlocked) with `singleTop`
+   `ToolConfirmationActivity`, FIFO queue and fail-fast `ToolException` when notifications or
+   full-screen intent are unavailable. 90 s timeout or denial returns a tool error without executing.
    Don't add dangerous tools without adding them to `ToolConfirmation.DANGEROUS_TOOLS`.
 6. **Do not re-introduce slow sync paths**: never query `/api/skill?location=...` for arbitrary PC
    projects (it boots their plugins/MCP servers on the PC), never download skill visuals/binaries

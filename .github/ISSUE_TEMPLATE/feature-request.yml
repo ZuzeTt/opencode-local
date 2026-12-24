@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea or improvement for the Android or iOS app
+description: Suggest an idea or improvement for the Android app
 labels: ["enhancement"]
 body:
   - type: dropdown
@@ -8,8 +8,6 @@ body:
       label: Platform
       options:
         - Android
-        - iOS
-        - Both
     validations:
       required: true
 

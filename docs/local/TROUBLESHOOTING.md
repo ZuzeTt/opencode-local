@@ -137,18 +137,22 @@ calls `POST /api/location/reload`. Local server log lives at
 - **Musl static network tools fail DNS:** statically linked musl `curl`/`wget`/`git` cannot resolve
   Android DNS (no `/etc/resolv.conf` / netd resolver path). Therefore network tools/libs are built
   with NDK r28c **bionic dynamic**, while local-only CLI tools stay static musl PIE via Zig.
-- **Release status:** `.17` is published as `v0.9.11-local.17` (latest published release; previous
-  `v0.9.11-local.16`; APK 113,310,633 bytes, SHA-256
-  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`). Post-`.17` follow-up work
-  is on `main` only, unreleased (version still `0.9.11-local.17`); no new APK/release. Do not
-  publish future releases without an explicit user request. Full verification log:
+- **Release status:** `.18` is published as
+  <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18> (latest published
+  release, versionCode 18; APK `OpenCode-Local-0.9.11-local.18-arm64.apk`, 113,318,825 bytes,
+  SHA-256 `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`). Previous published
+  release: `v0.9.11-local.17` (versionCode 17, APK 113,310,633 bytes, SHA-256
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`); older:
+  `v0.9.11-local.16` (128,688,189 bytes, SHA-256
+  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`). Do not publish future
+  releases without an explicit user request. Full verification log:
   [VERIFICATION.md](VERIFICATION.md).
 
 ## Confirmation dialog not showing / times out / Deny behavior
 
-- Post-`.17` follow-up on `main` (unreleased): only 4 dangerous `android_*` tools require
+- Shipped in `.18` (latest published): only 4 dangerous `android_*` tools require
   confirmation — `sms_send`, `ui_tap`, `ui_swipe`, `ui_type` (the other 11 `.17` tools no longer
-  prompt). By default (Settings → Phone tools → "Confirm dangerous tools" ON) they block the MCP
+  prompt since `.18`). By default (Settings → Phone tools → "Confirm dangerous tools" ON) they block the MCP
   worker while `ToolConfirmationActivity` shows «Разрешить android_<name>?» with **Allow once /
   Allow for this session / Deny**. "Allow for this session" skips the dialog for that tool until
   the app process restarts. If the Settings toggle is OFF, `requireApproval` is a no-op.
@@ -167,11 +171,12 @@ calls `POST /api/location/reload`. Local server log lives at
   the handler. No response for 90 s returns
   `Confirmation timed out for android_<name> (no response from user)`. Neither persists an allow;
   only "Allow for this session" persists in memory (per tool) until process restart. Device
-  verification (Realme GT Neo 6, Android 17, debug `.debug` package separate; release `.17` app
-  untouched): background `sms_send` → dialog `Разрешить android_sms_send?` with all three buttons;
-  Deny → JSON-RPC error `User denied confirmation for android_sms_send`; "Разрешить на эту сессию"
-  → `approved=true` in logs. `.17` historical check used `android_vibrate` (no longer prompts
-  post-`.17`).
+  verification (Realme GT Neo 6, Android 17, debug `.debug` package installed separately; release
+  `.17` app untouched during the debug test, debug package uninstalled afterwards; `.18` release
+  then installed in place over `.17` with data preserved): background `sms_send` → dialog
+  `Разрешить android_sms_send?` with all three buttons; Deny → JSON-RPC error
+  `User denied confirmation for android_sms_send`; "Разрешить на эту сессию" → `approved=true` in
+  logs. `.17` historical check used `android_vibrate` (no longer prompts since `.18`).
 - Tool descriptions in MCP `tools/list` append `" Requires the user to confirm in the app before
   it runs."` for the 4 dangerous tools; if a model never calls a tool that should prompt, check
   `tools/list` includes that suffix and `ToolConfirmation.DANGEROUS_TOOLS` contains the exact MCP
@@ -201,7 +206,7 @@ calls `POST /api/location/reload`. Local server log lives at
 
 ## CI / check gate failures
 
-- Post-`.17` follow-up on `main` (unreleased): `.github/workflows/ci.yml` is the **fast fork gate
+- In `.18` (latest published): `.github/workflows/ci.yml` is the **fast fork gate
   only** — triggers on `main` push/PR + `workflow_dispatch`, `ubuntu-24.04`, JDK 21 (`setup-java`
   temurin), Android SDK `platforms;android-37.1` + `build-tools;37.0.0`; **no** NDK, Zig, Rust,
   host deps, `fetch-native`, lint or translations. It runs
@@ -216,8 +221,10 @@ calls `POST /api/location/reload`. Local server log lives at
   `~/.cache/opencode-local-selfbuild`, `JOBS=4 scripts/fetch-native.sh`, `:app:assembleDebug -x
   lint`; uploads `native-payloads-<ref>` (`jniLibs` + `assets/toolchains`) and a debug APK artifact.
   If that workflow fails, check host deps (`zstd`), NDK path/version, Zig 0.17.1 and Rust target.
-  `.github/workflows/close-outside-prs.yml` was deleted; upstream release workflows remain
-  unchanged. (`.17`'s `ci.yml` itself built payloads; superseded.)
+  `.github/workflows/close-outside-prs.yml` was deleted; `.github/workflows/ios-release.yml`
+  removed with the `ios/` tree; upstream `android-release.yml`, `relay-deploy.yml` remain and
+  `label-issue-platform.yml` is Android-only. (`.17`'s `ci.yml` itself built payloads;
+  superseded.)
 - `check.sh` runs `python3 scripts/translations.py ru` first (fork UI is maintained in English +
   Russian; other locales fall back to English), then `assembleDebug`, `lintDebug` and
   `:app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests' --tests
@@ -236,9 +243,9 @@ calls `POST /api/location/reload`. Local server log lives at
 Cause: different package id or signing key. Keep `applicationId = ai.opencode.mobilecode.local`
 (without `.debug`) and sign releases with the same release key + lineage (`scripts/sign-release.sh`,
 `keystore/release.p12`). `.1`–`.16` used the debug keystore; `.17` introduced the release key with a
-v3 proof-of-rotation lineage so `.16`→`.17` updated in place. Future builds must use the same
-release key. Never uninstall/clear to "fix" install mismatch; if signature differs, stop and
-investigate.
+v3 proof-of-rotation lineage so `.16`→`.17` updated in place; `.18` updated in place over `.17`
+with data/sessions preserved. Future builds must use the same release key. Never uninstall/clear
+to "fix" install mismatch; if signature differs, stop and investigate.
 
 ## `gh repo create ... --push` failed with `index-pack failed` / missing object
 

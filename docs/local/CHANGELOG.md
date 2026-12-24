@@ -1,9 +1,11 @@
 # Changelog — local fork
 
-## Post-`.17` follow-up (unreleased on `main`; version still `0.9.11-local.17`)
+## `0.9.11-local.18` (latest published, versionCode 18)
 
-No new version/APK/release: `.17` remains the latest published release; root READMEs and
-`THIRD_PARTY_NOTICES.md` are unchanged from `.17`.
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>
+(versionCode 18, versionName `0.9.11-local.18`); previous published release is
+`v0.9.11-local.17`. Root `README.md`/`README.ru.md` updated to `.18`; `THIRD_PARTY_NOTICES.md`
+unchanged.
 
 - **Confirmation gate narrowed and reworked** (`ToolConfirmation.kt` + `ToolConfirmationActivity`):
   - `DANGEROUS_TOOLS` is now exactly `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`. The other 11
@@ -32,8 +34,9 @@ No new version/APK/release: `.17` remains the latest published release; root REA
     active notification/dialog, next posted on resolve/cancel, notification cancelled on
     resolve/timeout).
   - Device verification on Realme GT Neo 6 (Android 17, debug build
-    `ai.opencode.mobilecode.local.debug` installed separately; release `.17` app/data untouched):
-    app minimized to Home; MCP `sms_send` while backgrounded → full dialog
+    `ai.opencode.mobilecode.local.debug` installed separately; release `.17` app/data untouched
+    during the debug test, debug package uninstalled afterwards; `.18` release then installed in
+    place over `.17`): app minimized to Home; MCP `sms_send` while backgrounded → full dialog
     `Разрешить android_sms_send?` with all three buttons; Deny returned JSON-RPC error
     `User denied confirmation for android_sms_send`; "Разрешить на эту сессию" resolved
     `approved=true` in logs.
@@ -47,20 +50,39 @@ No new version/APK/release: `.17` remains the latest published release; root REA
 - **CI**: `.github/workflows/ci.yml` is now the fast fork gate only (push/PR `main` +
   `workflow_dispatch`; ubuntu-24.04, JDK 21, SDK platform 37.1 + build-tools 37.0.0; no NDK, Zig,
   Rust, host deps, `fetch-native`, lint or translations; runs `:app:assembleDebug
-  :app:testDebugUnitTest --console=plain --tests PcSyncTests --tests ToolConfirmationTests`).
-  Verified locally with `jniLibs` and `assets/toolchains` temporarily hidden → `BUILD SUCCESSFUL`.
+  :app:testDebugUnitTest --console=plain --tests 'ai.opencode.app.sync.PcSyncTests' --tests
+  'ai.opencode.app.local.ToolConfirmationTests'`). Verified locally with `jniLibs` and
+  `assets/toolchains` temporarily hidden → `BUILD SUCCESSFUL`.
   New `.github/workflows/native-payloads.yml` (tags `v*` + `workflow_dispatch`) holds the heavy
   pipeline: SDK platform/build-tools + NDK 28.2.13676358, host deps incl. zstd/cmake/clang/etc,
   Zig 0.17.1, Rust stable + `aarch64-linux-android`, cache, `JOBS=4 scripts/fetch-native.sh`,
   `:app:assembleDebug -x lint`, uploads `native-payloads-<ref>` artifact with `jniLibs` +
   `assets/toolchains` and a debug APK artifact. `.github/workflows/close-outside-prs.yml` deleted.
-  Upstream release workflows (`android-release.yml`, `ios-release.yml`, `relay-deploy.yml`,
-  `label-issue-platform.yml`) remain unchanged.
-  `.17` remains latest published (113,310,633 bytes, SHA-256
-  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`); follow-up is on `main`
-  only.
+- **Android-only cleanup**: the entire upstream `ios/` tree removed (2139 files, ~43 MB) and
+  `.github/workflows/ios-release.yml` deleted. Issue templates and
+  `.github/workflows/label-issue-platform.yml` made Android-only; root `AGENTS.md` refreshed (no
+  iOS link, release signing notes, confirmation gate note). Upstream `android-release.yml`,
+  `relay-deploy.yml` and `label-issue-platform.yml` remain; `relay/` and `packages/` remain.
+- **Release signing**: dedicated release key + v3 rotation lineage (`scripts/sign-release.sh`),
+  same as `.17`; v3 signer cert SHA-256
+  `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`.
+- **Build / device**: `OC_VERSION_NAME=0.9.11-local.18 OC_VERSION_CODE=18 ./gradlew
+  :app:assembleRelease -x lint` + `scripts/sign-release.sh` produced
+  `OpenCode-Local-0.9.11-local.18-arm64.apk` (**113,318,825 bytes**, SHA-256
+  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`; versionName
+  `0.9.11-local.18`, versionCode 18, Android 13+/arm64-v8a, package
+  `ai.opencode.mobilecode.local`). Installed on Realme GT Neo 6 (Android 17) with `adb install -r`
+  over `.17`; versionCode=18/versionName `0.9.11-local.18` verified, data/sessions preserved, app
+  + local server running (no uninstall/clear).
+- **APK**: `OpenCode-Local-0.9.11-local.18-arm64.apk`, **113,318,825 bytes** (~108 MiB), SHA-256
+  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`.
+- **Status: published as release `v0.9.11-local.18`** (latest published). Previous published
+  release: `v0.9.11-local.17` (versionCode 17, APK 113,310,633 bytes, SHA-256
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`); older:
+  `v0.9.11-local.16` (128,688,189 bytes, SHA-256
+  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`).
 
-## `0.9.11-local.17` (latest published, versionCode 17; confirmation gate/CI below superseded by the post-`.17` follow-up on `main`)
+## `0.9.11-local.17` (previous published, versionCode 17; superseded by `.18`)
 
 - **Custom zstd loader — compressed server + CLI payloads loaded in-process** (new
   `scripts/build-zstd-loaders.sh`, `scripts/zstd_server_loader.c`, `scripts/zstd_cli_loader.c`):
@@ -92,8 +114,8 @@ No new version/APK/release: `.17` remains the latest published release; root REA
   unsigned (no debug fallback). Verified `adb install -r` from `.16` (debug-key-signed) to `.17`
   succeeds with data preserved. Key files/passwords are local gitignored and must be backed up:
   losing them breaks future in-place updates. `.17` is the first release-key-signed build.
-- **Confirmation gate for dangerous phone tools (`.17` as shipped; superseded by the post-`.17`
-  follow-up)**: new `ToolConfirmation.kt` + `ToolConfirmationActivity`; `.17` dangerous tool set
+- **Confirmation gate for dangerous phone tools (`.17` as shipped; superseded by `.18`)**: new
+  `ToolConfirmation.kt` + `ToolConfirmationActivity`; `.17` dangerous tool set
   had 15 tools: `clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`,
   `open_settings`, `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`, `sms_send`,
   `ui_tap`, `ui_swipe`, `ui_type`. MCP `AndroidTools.call` blocked on an in-app Allow once / Deny
@@ -101,7 +123,7 @@ No new version/APK/release: `.17` remains the latest published release; root REA
   executing. Verified on phone: dialog showed `Разрешить android_vibrate?`, Deny returned
   `User denied confirmation for android_vibrate`. Tool descriptions from MCP note the
   confirmation requirement; strings added in English + Russian.
-- **Tests / CI rewrite (`.17` as shipped; CI replaced by the post-`.17` fast gate +
+- **Tests / CI rewrite (`.17` as shipped; CI replaced in `.18` by the fast gate +
   `native-payloads.yml`)**: `PcSync.kt` refactored with internal `safeTarget` (now rejects blank
   paths), `isDeniedConfigPath`, `isDeniedFile`, `safeSkillDir`, and pure
   `planCredential`/`CredentialAction`/`CredentialPlan` helpers. New
@@ -117,8 +139,8 @@ No new version/APK/release: `.17` remains the latest published release; root REA
   deps including `zstd`/cmake/clang/perl/patch/curl/git/file, Zig 0.17.1, Rust stable +
   `aarch64-linux-android`, cache, `JOBS=4 scripts/fetch-native.sh`, `android/scripts/check.sh`,
   uploads debug APK artifact; upstream relay/dev-latest/release jobs removed from `ci.yml`.
-  Post-`.17`, `ci.yml` is the fast fork gate without native payloads and the heavy pipeline moved
-  to `native-payloads.yml`; `close-outside-prs.yml` deleted.
+  In `.18`, `ci.yml` is the fast fork gate without native payloads and the heavy pipeline moved
+  to `native-payloads.yml`; `close-outside-prs.yml` deleted; `ios/` + `ios-release.yml` removed.
   Lint fixes: added camera/telephony `<uses-feature required=false>` and
   `@SuppressLint("MissingPermission")` on location (existing runtime checks preserved).
 - **GPL/LGPL compliance**: new root `THIRD_PARTY_NOTICES.md` + `docs/local/licenses/` (GPL-2.0,
@@ -133,13 +155,13 @@ No new version/APK/release: `.17` remains the latest published release; root REA
   `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`; versionCode 17 /
   versionName `0.9.11-local.17`; Android 13+/arm64; installed on the phone via `adb install -r`
   preserving data; server running.
-- **Status: published as release `v0.9.11-local.17`** (latest published; APK
-  `OpenCode-Local-0.9.11-local.17-arm64.apk`, 113,310,633 bytes, SHA-256
-  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`). Previous published
-  release: `v0.9.11-local.16` (128,688,189 bytes, SHA-256
+- **Status: published as release `v0.9.11-local.17`** (previous published release; superseded by
+  `.18`; APK `OpenCode-Local-0.9.11-local.17-arm64.apk`, 113,310,633 bytes, SHA-256
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`). Previous published at the
+  time: `v0.9.11-local.16` (128,688,189 bytes, SHA-256
   `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`).
 
-## `0.9.11-local.16` (previous published, versionCode 16)
+## `0.9.11-local.16` (older published, versionCode 16)
 
 - **All remaining CLI/runtime binaries are now self-built from source** (in `.15` only
   `libopencode_server.so` was self-built; it remains self-built at 158,992,648 bytes):
@@ -189,8 +211,8 @@ No new version/APK/release: `.17` remains the latest published release; root REA
   example.com`; git local init/commit/push/clone/log and
   `git ls-remote https://github.com/git/git.git HEAD` work. The zstd loader was still blocked by
   Android 17 W^X/SELinux in `.16` (solved in `.17` with in-process loading).
-- **Status: published as release `v0.9.11-local.16`** (previous published release; superseded by
-  `.17`; APK `OpenCode-Local-0.9.11-local.16-arm64.apk`, 128,688,189 bytes, SHA-256
+- **Status: published as release `v0.9.11-local.16`** (older published release; superseded by
+  `.17`/`.18`; APK `OpenCode-Local-0.9.11-local.16-arm64.apk`, 128,688,189 bytes, SHA-256
   `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`).
   Previous at the time: `v0.9.11-local.15` (commit `f2381a4`, APK SHA-256
   `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`).

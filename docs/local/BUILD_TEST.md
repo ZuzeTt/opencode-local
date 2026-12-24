@@ -99,7 +99,7 @@ PATH, or configure `buildPython` in `OpenCodePlugins.kt`).
 ```sh
 cd android
 ANDROID_HOME=/mnt/disk_sdb3/Android-Studio/Sdk JAVA_HOME=/usr/lib/jvm/openjdk-25 \
-  OC_VERSION_NAME=0.9.11-local.17 OC_VERSION_CODE=17 \
+  OC_VERSION_NAME=0.9.11-local.18 OC_VERSION_CODE=18 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ../scripts/sign-release.sh
 ```
@@ -112,17 +112,18 @@ the debug keystore). `scripts/sign-release.sh` then signs
 lineage (`--v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true`, and
 `--lineage keystore/rotation.lin --rotation-min-sdk-version 33` when the lineage file exists),
 verifies with `apksigner verify --print-certs`, and chmods the result. Output is
-`android/app/build/outputs/apk/release/app-release.apk` (`.17`: 113,310,633 bytes, ~108 MiB).
+`android/app/build/outputs/apk/release/app-release.apk` (`.18`: 113,318,825 bytes, ~108 MiB;
+`.17`: 113,310,633 bytes).
 Debug compile check: `./gradlew :app:compileDebugKotlin --console=plain -x lint` (~7 s incremental).
 
 `OC_VERSION_NAME`/`OC_VERSION_CODE` are read from env in `app/build.gradle.kts`; bump
-`versionCode` on every update (current 17). Copy the signed release APK to repo root as
+`versionCode` on every update (current 18). Copy the signed release APK to repo root as
 `OpenCode-Local-<version>-arm64.apk` (gitignored) and compute `sha256sum` for the README/release.
-Build `.17` (2026‑12‑24) is **published** as release `v0.9.11-local.17` and installed on the phone
-(via `adb install -r` over debug-signed `.16`, data preserved); previous release is
-`v0.9.11-local.16`.
+Build `.18` (2026‑12‑24) is **published** as release `v0.9.11-local.18` and installed on the phone
+(via `adb install -r` over `.17`, data/sessions preserved, app + local server running); previous
+published release is `v0.9.11-local.17`; `.16` is older.
 
-## Release signing (`.17`)
+## Release signing (`.17` onward, including `.18`)
 
 The fork previously shipped `.1`–`.16` signed with the local debug keystore. `.17` is the first
 build signed with a dedicated release key so future releases no longer depend on the debug
@@ -139,12 +140,15 @@ keystore:
 All of `keystore/` is gitignored and must be backed up securely: losing the release key/password
 means future APKs cannot update installed builds in place (Android rejects a signature change) and
 would force uninstall/data loss. `adb install -r` from `.16` (debug-key-signed) to `.17`
-(release-key-signed with rotation lineage) was verified on the phone with data preserved.
+(release-key-signed with rotation lineage) and from `.17` to `.18` (same release key/lineage) was
+verified on the phone with data/sessions preserved. `.18` v3 signer cert SHA-256 is
+`54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9` (verified by
+`scripts/sign-release.sh` / `apksigner verify --print-certs`).
 See also `scripts/sign-release.sh`, `app/build.gradle.kts` and `TROUBLESHOOTING.md`.
 
 ## CI (`check.sh` gate)
 
-- `.github/workflows/ci.yml` (post-`.17` follow-up on `main`, unreleased) is now the **fast fork
+- `.github/workflows/ci.yml` (in `.18`, latest published) is the **fast fork
   gate only**: triggers on push/PR `main` + `workflow_dispatch`; `ubuntu-24.04`, JDK 21
   (`setup-java` temurin), Android SDK platform `37.1` + `build-tools;37.0.0`; **no** NDK, Zig,
   Rust, host deps, `fetch-native`, lint or translations. Runs
@@ -152,14 +156,16 @@ See also `scripts/sign-release.sh`, `app/build.gradle.kts` and `TROUBLESHOOTING.
   'ai.opencode.app.sync.PcSyncTests' --tests 'ai.opencode.app.local.ToolConfirmationTests'`.
   Verified locally with `jniLibs` and `assets/toolchains` temporarily hidden →
   `BUILD SUCCESSFUL`.
-- New `.github/workflows/native-payloads.yml` (tags `v*` + `workflow_dispatch`) holds the previous
-  heavy pipeline: SDK platform/build-tools + NDK `28.2.13676358`, host deps incl.
+- `.github/workflows/native-payloads.yml` (tags `v*` + `workflow_dispatch`) holds the heavy
+  pipeline: SDK platform/build-tools + NDK `28.2.13676358`, host deps incl.
   `zstd`/cmake/clang/etc, Zig `0.17.1`, Rust stable + `aarch64-linux-android`, cache, `JOBS=4
   scripts/fetch-native.sh`, `:app:assembleDebug -x lint`, uploads `native-payloads-<ref>` artifact
   (`jniLibs` + `assets/toolchains`) and a debug APK artifact.
-  `.github/workflows/close-outside-prs.yml` was deleted. Upstream release workflows
-  (`android-release.yml`, `ios-release.yml`, `relay-deploy.yml`, `label-issue-platform.yml`)
-  remain present unchanged. (`.17` shipped with the heavy build inside `ci.yml`; superseded.)
+  `.github/workflows/close-outside-prs.yml` was deleted; `.github/workflows/ios-release.yml` was
+  removed together with the entire `ios/` tree (Android-only fork since `.18`); issue templates
+  and `label-issue-platform.yml` are Android-only. Remaining upstream workflows:
+  `android-release.yml`, `relay-deploy.yml`, `label-issue-platform.yml` (Android-only); `relay/`
+  and `packages/` remain. (`.17` shipped with the heavy build inside `ci.yml`; superseded.)
 - `android/scripts/check.sh` runs `python3 scripts/translations.py ru` (fork UI maintained in
   English + Russian; other locales fall back to English), then `assembleDebug`, `lintDebug`, and
   `:app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests' --tests
@@ -174,7 +180,7 @@ See also `scripts/sign-release.sh`, `app/build.gradle.kts` and `TROUBLESHOOTING.
 ## Install / update on phone — PRESERVE DATA
 
 ```sh
-adb -s <device> install -r OpenCode-Local-0.9.11-local.17-arm64.apk
+adb -s <device> install -r OpenCode-Local-0.9.11-local.18-arm64.apk
 adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 'versionName|versionCode'
 ```
 
@@ -183,8 +189,9 @@ adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 've
   configs must survive. The same package + same signing key is required: package id is
   `ai.opencode.mobilecode.local` (debug `.local.debug`). Since `.17` the release is signed with
   the release key + rotation lineage (`scripts/sign-release.sh`); `.16`→`.17` upgraded in place
-  with data preserved thanks to the v3 lineage, but future builds must all be signed with the same
-  release key (`keystore/release.p12`).
+  with data preserved thanks to the v3 lineage, and `.17`→`.18` upgraded in place with
+  data/sessions preserved using the same release key; all future builds must be signed with the
+  same release key (`keystore/release.p12`).
 - After install launch:
   `adb -s <device> shell am start -n ai.opencode.mobilecode.local/ai.opencode.app.MainActivity`
 - Foreground service check:
@@ -243,7 +250,7 @@ adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 've
    `libcli_payloads.so`; verified in the release app: server running, `grep -E`, `sed s///`, `qjs`,
    `git --version`, `tar --version`. `.16` LTO static musl binaries (everything except QuickJS) were
    verified in `.16` (`grep -E`, `sed s///`, `bash` from APK).
-9. **Confirmation gate (post-`.17` follow-up on `main`, verified on phone):** only the 4 dangerous
+9. **Confirmation gate (`.18`, latest published, verified on phone):** only the 4 dangerous
    tools (`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`) prompt by default; the in-app dialog has
    Allow once / Allow for this session / Deny (session allowance is in-memory per tool until
    process restart). Settings → Phone tools → "Confirm dangerous tools" (default ON; OFF runs
@@ -253,10 +260,11 @@ adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 've
    from user)`; missing notification permission/disabled notifications/full-screen not allowed
    fails fast with a clear `ToolException`. Device verification (Realme GT Neo 6, Android 17,
    debug build `ai.opencode.mobilecode.local.debug` installed separately; release `.17` app/data
-   untouched): app on Home, background MCP `sms_send` → dialog `Разрешить android_sms_send?` with
-   all three buttons; Deny → JSON-RPC error `User denied confirmation for android_sms_send`;
-   "Разрешить на эту сессию" → `approved=true` in logs. `.17`'s 15-tool Allow once / Deny behavior
-   and `android_vibrate` check are historical. See
+   untouched during the debug test, debug package uninstalled afterwards; `.18` release installed
+   in place over `.17`): app on Home, background MCP `sms_send` → dialog
+   `Разрешить android_sms_send?` with all three buttons; Deny → JSON-RPC error
+   `User denied confirmation for android_sms_send`; "Разрешить на эту сессию" → `approved=true` in
+   logs. `.17`'s 15-tool Allow once / Deny behavior and `android_vibrate` check are historical. See
    [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) and [VERIFICATION.md](VERIFICATION.md).
 
 ## GitHub publishing
@@ -275,16 +283,22 @@ adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 've
     --repo ZuzeTt/opencode-local --title "OpenCode Local <version> (arm64)" --notes "…"
   ```
   Release URL pattern: `https://github.com/ZuzeTt/opencode-local/releases/tag/v<version>`.
-  **Status (2026‑12‑24):** latest published release is `v0.9.11-local.17` (versionCode 17, APK
-  `OpenCode-Local-0.9.11-local.17-arm64.apk`, 113,310,633 bytes, SHA-256
-  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`). Previous release:
+  **Status (2026‑12‑24):** latest published release is
+  `v0.9.11-local.18` (<https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>,
+  versionCode 18, APK `OpenCode-Local-0.9.11-local.18-arm64.apk`, 113,318,825 bytes, SHA-256
+  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`). Previous published
+  release: `v0.9.11-local.17` (versionCode 17, APK 113,310,633 bytes, SHA-256
+  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`). Older:
   `v0.9.11-local.16` (versionCode 16, APK 128,688,189 bytes, SHA-256
-  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`); older:
+  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`);
   `v0.9.11-local.15` (commit `f2381a4`, APK SHA-256
   `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`). Do not publish future
   releases until the user explicitly asks.
 - README files live at root in English and Russian only: `README.md` (English + language switcher
-  to Russian), `README.ru.md`. The older non-English/Russian translations were removed in `.17`.
+  to Russian), `README.ru.md`. The older non-English/Russian translations were removed in `.17`;
+  both were updated to `.18`. Since `.18` the fork is Android-only: the entire upstream `ios/`
+  tree (2139 files, ~43 MB) and `.github/workflows/ios-release.yml` were removed; issue templates
+  and `label-issue-platform.yml` are Android-only.
   Detailed verification evidence lives in [VERIFICATION.md](VERIFICATION.md); license/third-party
   notices live in [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) + [`licenses/`](licenses/)
   (added in `.17`: GPL/LGPL texts, corresponding source URLs, build scripts/patches, written offer,
@@ -297,9 +311,10 @@ adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 've
 
 - Debug variant (`:app:assembleDebug`, application id suffix `.debug`, label `OpenCode Local Dev`)
   can be installed alongside release (package `ai.opencode.mobilecode.local.debug`) but do not
-  confuse data dirs. Post-`.17` confirmation-gate device verification used this separate debug
-  package; the release `.17` app on the phone was not replaced and its data stayed untouched.
-  Debug builds emit a system "Android app compatibility / 16 KB page size" warning on this phone
+  confuse data dirs. `.18` confirmation-gate device verification used this separate debug
+  package; the release `.17` app on the phone was not replaced and its data stayed untouched
+  during that test (debug package uninstalled afterwards; final `.18` release installed in place
+  over `.17`). Debug builds emit a system "Android app compatibility / 16 KB page size" warning on this phone
   because prebuilt `.so` LOAD segments are 4 KB aligned; release non-debuggable build does not
   show that debug warning and runs fine on the phone (page size 4 KB). Final shipping builds must
   stay non-debuggable.

@@ -49,9 +49,9 @@ connect the UI to loopback", and adds an optional PC pull-sync path.
 | `local/ToolConfirmation.kt` | Confirmation gate for dangerous `android_*` tools: `DANGEROUS_TOOLS` (exactly `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`), `requireApproval` (high-priority notification/FGSI, FIFO queue, 90 s timeout, three-button `ToolConfirmationActivity`, per-tool in-memory `allowedForSession`, Settings toggle `toolConfirmationEnabled`, `confirmationBlocker` fail-fast, explicit PendingIntent on unlocked screen). |
 | `local/AndroidMcpServer.kt` / `local/AndroidTools.kt` | MCP tools/list description appends confirmation note for dangerous tools; `AndroidTools.call` invokes `ToolConfirmation.requireApproval` before the handler (no-op for non-dangerous tools or when the Settings toggle is OFF). |
 | `build-logic/.../OpenCodePlugins.kt` | `jvmToolchain(21)` (upstream uses 17) so local builds work with JDK 21/25 daemon. |
-| `app/src/main/jniLibs/arm64-v8a/` (gitignored) | Self-built payloads from `scripts/fetch-native.sh` (`.17`): `libopencode_server.so` ~59 KB zstd loader stub + `libopencode_server_payload.so` (46,504,634-byte `OCZSTD1` container, raw OpenCode 2.6.7 bionic arm64 158,992,648 bytes); `libcli_loader.so` + `libcli_payloads.so` (3,519,851-byte `OCZCLI1` container with 18 static musl PIE payloads, 129 aliases); `librg.so` ~3.5 MB (self-built ripgrep 16.0.0 Rust bionic, **no PCRE2**); `libqjs_cli.so` (self-built QuickJS-NG 0.18.0 static-PIE); `libtcc_cli.so` + `libtcc_wrap.so` + `assets/toolchains/tcc-runtime.zip` (self-built TinyCC 0.9.28; no `libtcc.so`); bionic dynamic `libcli_*.so` for curl/wget/git and `libul_*.so` (`libul_libcrypto.so`/`libul_libssl.so` OpenSSL 4.1.1, `libul_libcurl.so` libcurl 8.24.0). Removed in `.16`: `libpcre2-8.so`, `libqjs.so`, `libtcc.so`; raw static `libcli_*.so` no longer shipped since `.17`. |
+| `app/src/main/jniLibs/arm64-v8a/` (gitignored) | Self-built payloads from `scripts/fetch-native.sh` (`.17`, unchanged in `.18`): `libopencode_server.so` ~59 KB zstd loader stub + `libopencode_server_payload.so` (46,504,634-byte `OCZSTD1` container, raw OpenCode 2.6.7 bionic arm64 158,992,648 bytes); `libcli_loader.so` + `libcli_payloads.so` (3,519,851-byte `OCZCLI1` container with 18 static musl PIE payloads, 129 aliases); `librg.so` ~3.5 MB (self-built ripgrep 16.0.0 Rust bionic, **no PCRE2**); `libqjs_cli.so` (self-built QuickJS-NG 0.18.0 static-PIE); `libtcc_cli.so` + `libtcc_wrap.so` + `assets/toolchains/tcc-runtime.zip` (self-built TinyCC 0.9.28; no `libtcc.so`); bionic dynamic `libcli_*.so` for curl/wget/git and `libul_*.so` (`libul_libcrypto.so`/`libul_libssl.so` OpenSSL 4.1.1, `libul_libcurl.so` libcurl 8.24.0). Removed in `.16`: `libpcre2-8.so`, `libqjs.so`, `libtcc.so`; raw static `libcli_*.so` no longer shipped since `.17`. |
 
-## Native payload compression — zstd loaders (`.17`)
+## Native payload compression — zstd loaders (`.17`, unchanged in `.18`)
 
 Android 17 W^X/SELinux blocks `execve` of binaries from app storage or `memfd` for targetSdk 37
 (the `.15/.16` blocker), but in-process execution of anonymous executable memory is allowed.
@@ -83,7 +83,7 @@ Since `.17` all bulky self-built executables are stored compressed in gitignored
   `keepDebugSymbols` so AGP does not strip/rename them. Details & failure modes in
   [BUILD_TEST.md](BUILD_TEST.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
-## Release signing, confirmation gate and CI (`.17` + post-`.17` follow-up on `main`)
+## Release signing, confirmation gate and CI (`.18`, latest published; signing from `.17`)
 
 - **Release signing** (unchanged from `.17`): `.1`–`.16` used the local debug keystore. Since `.17`, when
   `keystore/release.properties` exists, `app/build.gradle.kts` configures the release signing config
@@ -93,13 +93,16 @@ Since `.17` all bulky self-built executables are stored compressed in gitignored
   `--rotation-min-sdk-version 33`, v1/v2 off, v3 on) and verifies. Release cert SHA-256
   `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`; lineage chains from old debug
   cert `523216b34119a43b5f6bb2d85889d26158f65a35ed4a86ec80ab05aa82d5e45e`. Back up `keystore/`; a
-  changed key without lineage would break `adb install -r` data preservation.
-- **Confirmation gate (post-`.17` follow-up on `main`, unreleased)**: `AndroidMcpServer` exposes
+  changed key without lineage would break `adb install -r` data preservation. `.18` is signed with
+  the same release key (`54da7a7b…`) and installed in place over `.17` with data/sessions
+  preserved.
+- **Confirmation gate (shipped in `.18`)**: `AndroidMcpServer` exposes
   31 tools; `AndroidTools.call` checks `ToolConfirmation.requiresConfirmation(name)` and calls
   `ToolConfirmation.requireApproval`. `DANGEROUS_TOOLS` is narrowed to exactly **4 tools**:
   `sms_send`, `ui_tap`, `ui_swipe`, `ui_type`. The other 11 tools that `.17` listed
   (`clipboard_set`, `notify`, `open_url`, `launch_app`, `share_text`, `open_settings`,
-  `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`) no longer require confirmation.
+  `media_control`, `vibrate`, `tts_speak`, `tts_stop`, `torch`) no longer require confirmation
+  since `.18`.
   - **Dialog & session allowance**: `ToolConfirmationActivity` shows three buttons — **Allow once /
     Allow for this session / Deny**. `ToolConfirmation` keeps an in-memory per-tool
     `allowedForSession` set; "Allow for this session" adds that tool so later calls of that tool
@@ -128,13 +131,15 @@ Since `.17` all bulky self-built executables are stored compressed in gitignored
     active notification/dialog at a time; the next is posted when the active one resolves or
     cancels, and the notification is cancelled on resolve/timeout.
   - **Device verification** (Realme GT Neo 6, Android 17, debug build
-    `ai.opencode.mobilecode.local.debug` installed separately; release `.17` app/data untouched):
-    app minimized to Home, MCP `sms_send` call triggered while backgrounded → full dialog appeared
-    with title `Разрешить android_sms_send?` and all three buttons; tapping Deny returned JSON-RPC
-    error `User denied confirmation for android_sms_send`; tapping "Разрешить на эту сессию"
-    resolved `approved=true` in logs. No broader device claim.
+    `ai.opencode.mobilecode.local.debug` installed separately; release `.17` app/data untouched
+    during the debug test, debug package uninstalled afterwards): app minimized to Home, MCP
+    `sms_send` call triggered while backgrounded → full dialog appeared with title
+    `Разрешить android_sms_send?` and all three buttons; tapping Deny returned JSON-RPC error
+    `User denied confirmation for android_sms_send`; tapping "Разрешить на эту сессию" resolved
+    `approved=true` in logs. No broader device claim. The `.18` release was then installed via
+    `adb install -r` over `.17` (data/sessions preserved, versionCode 18, server running).
   See [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) and [VERIFICATION.md](VERIFICATION.md).
-- **Tests/CI (post-`.17` follow-up on `main`)**: `PcSync.kt` exposes internal pure helpers
+- **Tests/CI (in `.18`)**: `PcSync.kt` exposes internal pure helpers
   (`safeTarget`, `isDeniedConfigPath`, `isDeniedFile`, `safeSkillDir`,
   `planCredential`/`CredentialAction`/`CredentialPlan`) covered by 24 `PcSyncTests`; new
   `ToolConfirmationTests` has 5 tests (exact 4 dangerous tools, requiresConfirmation true/false for
@@ -145,23 +150,27 @@ Since `.17` all bulky self-built executables are stored compressed in gitignored
   `postNotification` because notification permission/enabled state is checked in
   `confirmationBlocker`. Full `:app:testDebugUnitTest` still has 18 legacy upstream app-test
   failures (remote-only Home assumptions), excluded from the fork gate as before.
-  `.github/workflows/ci.yml` is now the **fast fork gate only**: push/PR `main` +
+  `.github/workflows/ci.yml` is the **fast fork gate only**: push/PR `main` +
   `workflow_dispatch`, `ubuntu-24.04`, JDK 21, Android SDK platform 37.1 + build-tools 37.0.0 (no
   NDK, Zig, Rust, host deps, `fetch-native`, lint or translations), runs
   `./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain --tests
   'ai.opencode.app.sync.PcSyncTests' --tests 'ai.opencode.app.local.ToolConfirmationTests'`.
   Verified locally with `jniLibs` and `assets/toolchains` temporarily hidden → `BUILD SUCCESSFUL`.
-  New `.github/workflows/native-payloads.yml` (tags `v*` + `workflow_dispatch`) carries the old
-  heavy pipeline: SDK platform/build-tools + NDK 28.2.13676358, host deps incl.
+  `.github/workflows/native-payloads.yml` (tags `v*` + `workflow_dispatch`) carries the heavy
+  pipeline: SDK platform/build-tools + NDK 28.2.13676358, host deps incl.
   zstd/cmake/clang/etc, Zig 0.17.1, Rust stable + `aarch64-linux-android`, cache, `JOBS=4
   scripts/fetch-native.sh`, `:app:assembleDebug -x lint`, uploads `native-payloads-<ref>` artifact
   with `jniLibs` + `assets/toolchains` and a debug APK artifact.
-  `.github/workflows/close-outside-prs.yml` was deleted. Upstream release workflows
-  (`android-release.yml`, `ios-release.yml`, `relay-deploy.yml`, `label-issue-platform.yml`) remain
-  unchanged.
+  `.github/workflows/close-outside-prs.yml` was deleted.
+- **Android-only cleanup (`.18`)**: the entire upstream `ios/` tree was removed (2139 files,
+  ~43 MB) and `.github/workflows/ios-release.yml` was deleted. Issue templates and
+  `.github/workflows/label-issue-platform.yml` are Android-only; root `AGENTS.md` refreshed.
+  Remaining upstream workflows: `android-release.yml`, `relay-deploy.yml`,
+  `label-issue-platform.yml` (Android-only); `relay/` and `packages/` remain.
   `.17` as shipped had the 15-tool list, two-button Allow once / Deny dialog, no Settings toggle,
-  and a heavier `ci.yml`; those `.17` historical notes below/other docs are superseded by this
-  follow-up (still unreleased: no new version/APK; `.17` remains latest published).
+  and a heavier `ci.yml`; those `.17` historical notes are superseded by `.18` (latest published
+  release, versionCode 18, APK 113,318,825 bytes, SHA-256
+  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`).
 
 ## Server process environment
 

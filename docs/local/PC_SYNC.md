@@ -171,7 +171,7 @@ Real PC via `opencode pair --remote` OpenTunnel (`https://<id>.opentunnel.xyz`):
   replies with PC stopped, cold-start auto-sync parallel with local connect. Test artifacts/fake
   keys were cleaned from phone afterwards.
 
-## Tests, refactor & CI gate (`.17`)
+## Tests, refactor & CI gate (`.17` + `.18`, current as of `.18`, latest published)
 
 - `PcSync.kt` now exposes internal helpers for testability: `safeTarget` (also rejects blank paths),
   `isDeniedConfigPath`, `isDeniedFile`, `safeSkillDir`, and pure credential planning
@@ -189,10 +189,10 @@ Real PC via `opencode pair --remote` OpenTunnel (`https://<id>.opentunnel.xyz`):
 - `android/scripts/check.sh` runs `python3 scripts/translations.py ru` (fork UI maintained in
   English + Russian; other locales fall back to English), `assembleDebug`, `lintDebug`, and
   `:app:testDebugUnitTest --tests 'ai.opencode.app.sync.PcSyncTests' --tests
-  'ai.opencode.app.local.ToolConfirmationTests'` (post-`.17` follow-up on `main`; `.17` ran only
-  `PcSyncTests`). Legacy upstream onboarding/live-activity app tests (18) are excluded because they
-  assume a remote-only Home and are not updated yet. `check.sh` passed locally
-  (`BUILD SUCCESSFUL`). `.github/workflows/ci.yml` is now the fast fork gate and runs
+  'ai.opencode.app.local.ToolConfirmationTests'` (in `.18`; `.17` ran only `PcSyncTests`). Legacy
+  upstream onboarding/live-activity app tests (18) are excluded because they assume a
+  remote-only Home and are not updated yet. `check.sh` passed locally (`BUILD SUCCESSFUL`).
+  `.github/workflows/ci.yml` is the fast fork gate and runs
   `:app:assembleDebug :app:testDebugUnitTest --tests PcSyncTests --tests ToolConfirmationTests`
   **without** `fetch-native`; the heavy native payload build moved to `native-payloads.yml`
   (tags `v*`/dispatch; see [BUILD_TEST.md](BUILD_TEST.md)). Sync behavior itself is unchanged.
