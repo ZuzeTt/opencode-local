@@ -361,7 +361,22 @@ static int prot_of(uint32_t flags) {
 }
 static void jump_to_entry(uintptr_t sp, uintptr_t entry) __attribute__((noreturn));
 static void jump_to_entry(uintptr_t sp, uintptr_t entry) {
-  __asm__ volatile("mov sp, %0\n br %1\n" : : "r"(sp), "r"(entry) : "memory");
+  /* Linux starts a static executable with general registers zeroed (x0=0 is the rtld_fini
+   * argument glibc passes to __libc_start_main and registers with __cxa_atexit). Loader
+   * leftovers in x0 caused a bogus atexit handler (= stack address) and SIGSEGV at exit. */
+  __asm__ volatile(
+    "mov x16, %1\n"
+    "mov sp, %0\n"
+    "mov x0, xzr\n mov x1, xzr\n mov x2, xzr\n mov x3, xzr\n"
+    "mov x4, xzr\n mov x5, xzr\n mov x6, xzr\n mov x7, xzr\n"
+    "mov x8, xzr\n mov x9, xzr\n mov x10, xzr\n mov x11, xzr\n"
+    "mov x12, xzr\n mov x13, xzr\n mov x14, xzr\n mov x15, xzr\n"
+    "mov x17, xzr\n mov x18, xzr\n mov x19, xzr\n mov x20, xzr\n"
+    "mov x21, xzr\n mov x22, xzr\n mov x23, xzr\n mov x24, xzr\n"
+    "mov x25, xzr\n mov x26, xzr\n mov x27, xzr\n mov x28, xzr\n"
+    "mov x29, xzr\n mov x30, xzr\n"
+    "br x16\n"
+    : : "r"(sp), "r"(entry) : "memory");
   __builtin_unreachable();
 }
 
