@@ -41,6 +41,7 @@ object ToolEnvironment {
             "OPENCODE_TCC_RUNTIME" to TccRuntime.runtimeDir(context).path,
             "OPENCODE_TCC_BIN" to TccRuntime.nativeBinary(context).path,
             "OPENCODE_PYTHON_HOME" to File(base, "python").path,
+            "OPENCODE_BIN" to binDir,
             "PATH" to path,
             "SHELL" to (if (bundledBash.exists()) bundledBash.path else "/system/bin/sh"),
             "TERM" to "dumb",

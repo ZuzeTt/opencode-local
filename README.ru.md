@@ -10,20 +10,30 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.15-local.3`
+## Текущий релиз: `0.9.15-local.4`
 
 | | |
 | --- | --- |
-| Версия | `0.9.15-local.3` (versionCode 28) |
-| APK | `OpenCode-Local-0.9.15-local.3-arm64.apk` — **113 708 211 байт** |
-| SHA-256 | `62a448ba6d5317c26eff258971fd6613fd356b53b9c12f590479b1124aec0ff0` |
+| Версия | `0.9.15-local.4` (versionCode 29) |
+| APK | `OpenCode-Local-0.9.15-local.4-arm64.apk` — **113 671 347 байт** |
+| SHA-256 | `c0562bdcb4e6f8bad921119b25ba1e361edaf921630dff444735f4b82a271a14` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.3> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.4> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
 
+- **Запуск скриптов при W^X и `/tmp` для статического userland (`.4`)** — встроенный Bash теперь
+  при `EACCES` от `execve` запускает `#!`-скрипты через интерпретатор (`/bin/sh`→bash,
+  `/usr/bin/env`→команда из PATH), ELF-бинарники из workspace — через `oc-run`, текстовые скрипты —
+  через Bash; сам `oc-run` тоже понимает `#!`-скрипты. Рецепты `make` принудительно используют
+  пропатченный встроенный Bash (`SHELL=...` добавляет `libcli_loader.so`), а статические Bash и
+  coreutils собраны с path-shim (`/tmp`→`$TMPDIR`, `/bin`→`/system/bin`,
+  `/usr/bin`→`local-opencode/bin`), поэтому `touch /tmp/...`, редиректы и `mktemp /tmp/...`
+  работают под UID приложения. Экспортируется `OPENCODE_BIN`. Для установленных паков с новой
+  версией в манифесте кнопка теперь показывает **«Обновить»** (например Clang `23.1.8-2` →
+  `23.1.8-3`).
 - **TLS/path-shim загрузчика и compat-слой clang (`.3`)** — `oc-run` теперь запускает
   динамические PIE-программы через `/system/bin/linker64` в дочернем процессе с memfd-копией,
   поэтому ненулевые `__thread`-переменные (`.tdata`) инициализируются корректно; static/ET_EXEC
@@ -131,16 +141,16 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.15-local.3-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.3) и
+Скачайте `OpenCode-Local-0.9.15-local.4-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.4) и
 установите поверх текущей версии (или обновитесь в «Настройки → Обновления» внутри приложения):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.3-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.4-arm64.apk
 ```
 
 Встроенный апдейтер появляется начиная с `0.9.15-local.1`: если у вас `0.9.15-local.1` или
-новее, установите `.3` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
+новее, установите `.4` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
 апдейтера), установите `.1`+ один раз вручную, а следующие релизы можно ставить из
 «Настройки → Обновления».
 
@@ -161,7 +171,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.3 OC_VERSION_CODE=28 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.4 OC_VERSION_CODE=29 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

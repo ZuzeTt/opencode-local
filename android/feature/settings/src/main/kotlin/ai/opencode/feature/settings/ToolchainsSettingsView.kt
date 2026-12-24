@@ -48,6 +48,7 @@ fun ToolchainsSettingsView(store: SettingsStore) {
     val emptyText = stringResource(R.string.settings_toolchains_empty)
     val retryText = stringResource(R.string.settings_toolchains_retry)
     val downloadText = stringResource(R.string.settings_toolchains_download)
+    val updateText = stringResource(R.string.settings_toolchains_update)
     val removeText = stringResource(R.string.settings_toolchains_remove)
     val downloadingText = stringResource(R.string.settings_toolchains_downloading)
     val installingText = stringResource(R.string.settings_toolchains_installing)
@@ -121,7 +122,7 @@ fun ToolchainsSettingsView(store: SettingsStore) {
                                     .padding(horizontal = 4.dp, vertical = 8.dp),
                             )
                             else -> Text(
-                                downloadText,
+                                if (status.installed) updateText else downloadText,
                                 style = SettingsText.title,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier

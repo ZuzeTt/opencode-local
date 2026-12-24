@@ -388,4 +388,5 @@
     <string name="settings_toolchains_notification_installed_text">Version %1$s is ready to use.</string>
     <string name="settings_toolchains_notification_failed_title">Could not install %1$s</string>
     <string name="settings_toolchains_notifications_disabled">Notifications are disabled, so toolchain download progress and completion alerts won’t be shown. Downloads still continue in the background.</string>
+    <string name="settings_toolchains_update">Update</string>
 </resources>

@@ -388,4 +388,5 @@
     <string name="settings_toolchains_notification_installed_text">Версия %1$s готова к использованию.</string>
     <string name="settings_toolchains_notification_failed_title">Не удалось установить %1$s</string>
     <string name="settings_toolchains_notifications_disabled">Уведомления отключены, поэтому прогресс загрузки тулчейнов и сообщения о завершении не будут показываться. Загрузка всё равно продолжится в фоне.</string>
+    <string name="settings_toolchains_update">Обновить</string>
 </resources>

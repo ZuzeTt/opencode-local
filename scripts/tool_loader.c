@@ -908,6 +908,57 @@ static int elf_is_static_or_exec(const char *path) {
   return result;
 }
 
+static int run_script_target(const char *bin, int argc, char **argv) {
+  int fd = open(bin, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return -1;
+  char sample[512];
+  ssize_t n = read(fd, sample, sizeof sample - 1);
+  close(fd);
+  if (n < 0) return -1;
+  if (n >= 4 && (unsigned char)sample[0] == 0x7f && sample[1] == 'E' &&
+      sample[2] == 'L' && sample[3] == 'F') return -1;
+  sample[n] = 0;
+  const char *script = (argc > 0 && argv[0] && *argv[0]) ? argv[0] : bin;
+  char interp[256] = "";
+  char firstarg[256] = "";
+  if (n >= 2 && sample[0] == '#' && sample[1] == '!') {
+    char *p = sample + 2;
+    while (*p == ' ' || *p == '\t') p++;
+    char *q = interp;
+    while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r' && q < interp + sizeof(interp) - 1) *q++ = *p++;
+    *q = 0;
+    while (*p == ' ' || *p == '\t') p++;
+    q = firstarg;
+    while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r' && q < firstarg + sizeof(firstarg) - 1) *q++ = *p++;
+    *q = 0;
+  }
+  const char *target = "bash";
+  if (interp[0]) {
+    const char *base = base_name(interp);
+    if (!strcmp(base, "env")) {
+      if (!firstarg[0]) {
+        fprintf(stderr, "%s: #!/usr/bin/env script has no interpreter\n", g_cmd);
+        return 127;
+      }
+      target = firstarg;
+    } else if (!strcmp(base, "sh") || !strcmp(base, "bash") || !strcmp(base, "dash")) {
+      target = "bash";
+    } else {
+      target = base;
+    }
+  }
+  char **ea = calloc((size_t)argc + 3, sizeof(char *));
+  if (!ea) return 127;
+  int k = 0;
+  ea[k++] = (char *)target;
+  ea[k++] = (char *)script;
+  for (int i = 1; i < argc; i++) ea[k++] = argv[i];
+  ea[k] = NULL;
+  execvp(target, ea);
+  fprintf(stderr, "%s: exec %s %s: %s\n", g_cmd, target, script, strerror(errno));
+  return 127;
+}
+
 static unsigned long g_spawn_seq;
 static int run_via_linker64(const char *bin, int argc, char **argv, char **envp) {
   off_t size = 0;
@@ -1032,6 +1083,8 @@ int main(int argc, char **argv, char **envp) {
   char **env = environ;
   if (cfg.type_static) return run_static(cfg.binary, out, nargv, env);
   if (strcmp(cmd, "oc-run") == 0 || strcmp(cmd, "oc-runner") == 0) {
+    int script_result = run_script_target(cfg.binary, out, nargv);
+    if (script_result != -1) return script_result;
     if (elf_is_static_or_exec(cfg.binary)) return run_static(cfg.binary, out, nargv, env);
     if (elf_is_go(cfg.binary)) return run_go(&cfg, out, nargv, env);
     return run_via_linker64(cfg.binary, out, nargv, env);

@@ -1,3 +1,35 @@
+## `0.9.15-local.4` (latest published, versionCode 29)
+
+Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.4>
+(versionCode 29, versionName `0.9.15-local.4`); previous published release is
+`v0.9.15-local.3`. APK `OpenCode-Local-0.9.15-local.4-arm64.apk`: 113,671,347 bytes, SHA-256
+`c0562bdcb4e6f8bad921119b25ba1e361edaf921630dff444735f4b82a271a14`, signed with the release key + v3 rotation lineage.
+
+- **W^X script execution / `make`:** bundled static Bash is patched in `shell_execve`: when
+  `execve` returns `EACCES` it dispatches `#!` scripts to their interpreter (`/bin/sh`/`bash`→bundled
+  `bash`, `/usr/bin/env X`→`X` from PATH, other paths via basename), ELF executables to `oc-run`,
+  and plain text files to `bash`; `oc-run`/`oc-runner` itself now recognises `#!` and text scripts
+  (previously tried to pass them to `linker64`). `libcli_loader.so` prepends `SHELL=$SHELL` when
+  launching `make`, so GNU make recipes use the patched bundled Bash instead of Android mksh's
+  `/bin/sh`. Direct `./script.sh`, `./mkreleasehdr.sh`, `./conftest`-style ELF tests and
+  `make -j8` recipes now run from app-private storage without W^X errors.
+- **`/tmp` for static userland:** `scripts/patches/oc_path_shim.c` linked with
+  `-Wl,--wrap=open/openat/stat/lstat/fstatat/access/faccessat/fopen/fopen64/opendir/unlink/mkdir/rename`
+  into rebuilt Bash and coreutils maps `/tmp`→`$TMPDIR`, `/bin`→`/system/bin`,
+  `/usr/bin`→`$OPENCODE_BIN`. Shell redirections, `touch /tmp/...`, `mktemp /tmp/...` work under
+  the app UID. `ToolEnvironment` exports `OPENCODE_BIN`; `TccRuntime`/`CliRuntimes` inherit the same
+  environment.
+- **Clang pack update visibility:** installed packs whose manifest version differs now show
+  **Update / Обновить** instead of Download (needed for Clang `23.1.8-2` → `23.1.8-3` with the
+  pthread/cancel compat header, stub `-lrt` etc). If still on Clang `23.1.8-2` or GCC `1.0`, tap
+  Update on the Compilers screen (Clang 63 MB).
+- **Re-verified shell chain:** rebuilt `libcli_payloads.so` (Bash 5.3 + coreutils 9.12 patched,
+  container 3,763,433 bytes) — `bash -c 'echo ... > /tmp/f'`, `touch /tmp/f`, `mktemp /tmp/...`,
+  `make` recipe `./scripts/build.sh` with non-executable script, `oc-run ./sc.sh` and
+  `oc-run ./nohash.sh` all succeed. Rebuilt loader `libtool_loader.so` includes `#!` dispatch.
+  Note: static payloads other than Bash/coreutils still lack the `/tmp` shim; Clang/GCC wrappers
+  run through `libtool_loader` and already map `/tmp`.
+
 ## `0.9.15-local.3` (latest published, versionCode 28)
 
 Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.3>

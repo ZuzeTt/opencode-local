@@ -1,0 +1,90 @@
+--- a/execute_cmd.c
++++ b/execute_cmd.c
+@@ -6135,6 +6135,87 @@
+   CHECK_TERMSIG;
+   SETOSTYPE (1);
+ 
++  /* Android W^X: app-private scripts/ELFs cannot be execve'd directly. Try an interpreter
++     (for #! scripts) or oc-run (for ELF) before falling through to the normal error path. */
++  if (i == EACCES && !file_isdir (command))
++    {
++      READ_SAMPLE_BUF (command, sample, sample_len);
++      if (sample_len > 0)
++	{
++	  int argc = strvec_len (args);
++	  char **na;
++	  int k, start;
++
++	  if (sample_len > 2 && sample[0] == '#' && sample[1] == '!')
++	    {
++	      char *interp = getinterp (sample, sample_len, (int *)NULL);
++	      int ii = 2;
++	      char *firstarg = NULL;
++	      if (interp && *interp)
++		{
++		  while (ii < sample_len && (sample[ii] == ' ' || sample[ii] == '\t')) ii++;
++		  while (ii < sample_len && sample[ii] != ' ' && sample[ii] != '\t' && sample[ii] != '\n' && sample[ii] != '\r') ii++;
++		  while (ii < sample_len && (sample[ii] == ' ' || sample[ii] == '\t')) ii++;
++		  if (ii < sample_len && sample[ii] != '\n' && sample[ii] != '\r' && sample[ii] != '\0')
++		    {
++		      start = ii;
++		      while (ii < sample_len && sample[ii] != ' ' && sample[ii] != '\t' && sample[ii] != '\n' && sample[ii] != '\r' && sample[ii] != '\0') ii++;
++		      firstarg = substring (sample, start, ii);
++		    }
++		  {
++		    const char *target = interp;
++		    if (strcmp (interp, "/bin/sh") == 0 || strcmp (interp, "/usr/bin/sh") == 0 ||
++			strcmp (interp, "/bin/bash") == 0 || strcmp (interp, "/usr/bin/bash") == 0 ||
++			strcmp (interp, "sh") == 0 || strcmp (interp, "bash") == 0)
++		      target = "bash";
++		    else if (strcmp (interp, "/usr/bin/env") == 0 || strcmp (interp, "/bin/env") == 0)
++		      target = firstarg;
++		    else
++		      {
++			const char *sl = strrchr (interp, '/');
++			if (sl) target = sl + 1;
++		      }
++		    if (target && *target)
++		      {
++			na = (char **)xmalloc ((argc + 3) * sizeof (char *));
++			k = 0;
++			na[k++] = (char *)target;
++			na[k++] = command;
++			for (start = 1; start < argc; start++) na[k++] = args[start];
++			na[k] = (char *)NULL;
++			execvp (target, na);
++		      }
++		  }
++		}
++	      FREE (interp);
++	      FREE (firstarg);
++	    }
++	  else if (sample_len >= 4 && (unsigned char)sample[0] == 0x7f &&
++		   sample[1] == 'E' && sample[2] == 'L' && sample[3] == 'F')
++	    {
++	      na = (char **)xmalloc ((argc + 3) * sizeof (char *));
++	      k = 0;
++	      na[k++] = "oc-run";
++	      na[k++] = command;
++	      for (start = 1; start < argc; start++) na[k++] = args[start];
++	      na[k] = (char *)NULL;
++	      execvp ("oc-run", na);
++	    }
++	  else if (!check_binary_file (sample, sample_len))
++	    {
++	      na = (char **)xmalloc ((argc + 3) * sizeof (char *));
++	      k = 0;
++	      na[k++] = "bash";
++	      na[k++] = command;
++	      for (start = 1; start < argc; start++) na[k++] = args[start];
++	      na[k] = (char *)NULL;
++	      execvp ("bash", na);
++	    }
++	}
++      i = EACCES;
++      errno = EACCES;
++    }
++
+   /* If we get to this point, then start checking out the file.
+      Maybe it is something we can hack ourselves. */
+   if (i != ENOEXEC)

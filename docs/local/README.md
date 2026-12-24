@@ -11,47 +11,42 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix for the problems already hit (sync, huge binaries, 16 KB warning, W^X/TCC/musl, zstd loader failures, confirmation dialog, release signing/rotation, CI, etc.). |
 | [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (31 tools) + confirmation gate, hybrid JNI/CLI scripting runtimes (Python 3.14 + pip/setuptools/ensurepip, self-built QuickJS-NG, self-built TinyCC), self-built GNU CLI userland behind zstd loaders, permissions, verification, how to add more. |
 | [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including `.20` ThinLTO/packs/Python CLI/make/pkg-config/TCC/cleanup and `.21` pip/pytest command + TCC re-extraction fixes. |
-| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.3` with what was verified. |
+| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.4` with what was verified. |
 | [licenses/](licenses/) + [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) | Third-party components, license texts, corresponding-source links and written offer (GPL/LGPL compliance). |
 
 ## Current state (as of 2026‑12‑25)
 
-- Latest local version: **`0.9.15-local.3`** (versionCode 28), base upstream `android/v0.9.15`.
-  APK `OpenCode-Local-0.9.15-local.3-arm64.apk`: 113,708,211 bytes (~108 MiB), SHA-256 `62a448ba6d5317c26eff258971fd6613fd356b53b9c12f590479b1124aec0ff0`.
+- Latest local version: **`0.9.15-local.4`** (versionCode 29), base upstream `android/v0.9.15`.
+  APK `OpenCode-Local-0.9.15-local.4-arm64.apk`: 113,671,347 bytes (~108 MiB), SHA-256 `c0562bdcb4e6f8bad921119b25ba1e361edaf921630dff444735f4b82a271a14`.
+- **`0.9.15-local.4` changes:** patched bundled Bash `shell_execve` EACCES fallback (scripts via
+  interpreter/bash, ELF via `oc-run`, text scripts via bash); `oc-run` recognises `#!` scripts;
+  `libcli_loader.so` adds `SHELL=$SHELL` to `make` args so recipes use patched Bash; Bash and
+  coreutils static payloads link `scripts/patches/oc_path_shim.c` (`--wrap=open/stat/...` mapping
+  `/tmp`→`TMPDIR`, `/bin`→`/system/bin`, `/usr/bin`→`OPENCODE_BIN`); `TOOL_ENVIRONMENT` exports
+  `OPENCODE_BIN`; Compilers UI shows **Update** for installed packs with newer manifest version.
+  Shell-verified: Bash redirection `> /tmp/file`, `touch /tmp/...`, `mktemp /tmp/...`, direct script
+  execution via patched Bash, `make` recipe executing non-executable `scripts/build.sh` through
+  `SHELL=/.../bash`, `oc-run ./sc.sh` executing `#!` scripts.
 - **`0.9.15-local.3` changes:** `libtool_loader.so` runs `oc-run`/`oc-runner` dynamic PIEs via a
   `/system/bin/linker64` child using a memfd copy (fixes local-exec TLS `.tdata`; argv0 basename
   preserved via a short-lived TMPDIR symlink); adds libc path shims (`/tmp`→`$TMPDIR`,
   `/bin`→`/system/bin`, `/usr/bin`→`local-opencode/bin`) and default `TMPDIR/HOME/LANG/LC_ALL`;
   `ToolEnvironment`/`TccRuntime`/`CliRuntimes` share `LANG=C.UTF-8`, `LC_ALL=C.UTF-8`, `PATH`,
   `HOME`, `TMPDIR`. Clang pack `23.1.8-3` (`clang-23.1.8-3-arm64.zip`, 65,153,181 bytes,
-  SHA-256 `bbb577a2e28239cc48a499825d5e9f063dff2efc7ec40aec9f46d6a5a000fefa`) defaults to `aarch64-linux-android37`, uses NDK 30 headers/API36 libs
-  mapped to API37, bundles `oc_compat.h`/`liboc_compat.a` (`pthread_cancel*` stubs → `ENOSYS`,
-  `program_invocation_*`, `gnu_get_libc_version`), `-lrt/-lpthread/-lutil/-lcrypt/-lnsl/-lsocket/-
-  lresolv` linker scripts, `-static`→dynamic warning translation, and a wrapper script for
-  `clang/clang++/cc/c++/gcc/g++` and triple aliases. GCC pack updated to `1.1`
-  (`gcc-1.1-arm64.zip`, 426 bytes, SHA-256 `488eb3f8f73c10274a8628bddf918500f67da5fec29d29bedde8959515d116c6`; wrapper-based gcc/g++).
-  Shell-tested on phone with the loaded pack: default target android37; `clang /tmp/oc-tmp.c -o
-  /tmp/oc-tmp` via path shim; TLS test `x=42 y=7` under `oc-run`; compat test links all glibc
-  stub libs and runs (`pthread_cancel` → 38/ENOSYS, `program_invocation_short_name`, `strlcpy`,
-  `backtrace`); C++ and gcc/g++ work; `-static` warns and links dynamically.
-  Installed on the phone with `adb install -r` over `0.9.15-local.2` (versionCode 28,
-  firstInstallTime/data preserved); debug package removed.
-- Previous published local fork build: **`0.9.15-local.2`** (versionCode 27), base upstream `android/v0.9.15`.
-  APK `OpenCode-Local-0.9.15-local.2-arm64.apk`: 113,704,115 bytes (~108 MiB), SHA-256 `ff0511bf0f6575bb3657d0bae4ed5a324d3f1a78fe958a64c1f8e3d8fe70abe5`. Version scheme: local counter
-  resets when the upstream main version bumps; Android `versionCode` remains globally monotonic.
-- **`0.9.15-local.2` changes:** `ToolchainManager` install jobs are single-flight per pack with
-  parallel downloads for the tapped pack and all transitive dependencies; each pack unpacks in its
-  own staging dir and commits only after dependencies succeed. Installs run on the manager's IO
-  scope after leaving the page and post per-pack progress/completion/error notifications (channel
-  `toolchain_downloads`, with a notification-permission banner). Removing a dependency cascades to
-  all installed packs that transitively require it. New tiny `gcc` pack 1.0 (requires `clang`;
-  `gcc`/`g++`/`gcc-ar`/`gcc-ranlib` via Clang GCC driver mode; not GNU GCC). Debug-verified on
-  phone: `gcc` + `clang` parallel download/install, `rust` tapped while `clang` in flight, progress
-  and completion notifications, continue after leaving Compilers page, cascade removal of
-  `gcc`+`rust` by removing `clang`.
-  Release update: the phone on `0.9.15-local.1` detected/downloaded `0.9.15-local.2` in
-  Settings → Updates and updated in place to versionCode 27, preserving `firstInstallTime` and
-  data/sessions.
+  SHA-256 `bbb577a2e28239cc48a499825d5e9f063dff2efc7ec40aec9f46d6a5a000fefa`) defaults to
+  `aarch64-linux-android37`, uses NDK 30 headers/API36 libs mapped to API37, bundles
+  `oc_compat.h`/`liboc_compat.a` (`pthread_cancel*` stubs → `ENOSYS`, `program_invocation_*`,
+  `gnu_get_libc_version`), `-lrt/-lpthread/-lutil/-lcrypt/-lnsl/-lsocket/-lresolv` linker scripts,
+  `-static`→dynamic warning translation, and a wrapper script for `clang/clang++/cc/c++/gcc/g++`
+  and triple aliases. GCC pack updated to `1.1` (`gcc-1.1-arm64.zip`, 426 bytes, SHA-256
+  `488eb3f8f73c10274a8628bddf918500f67da5fec29d29bedde8959515d116c6`; wrapper-based gcc/g++).
+  APK `OpenCode-Local-0.9.15-local.3-arm64.apk`: 113,708,211 bytes, SHA-256
+  `62a448ba6d5317c26eff258971fd6613fd356b53b9c12f590479b1124aec0ff0`; installed with
+  `adb install -r` over `.2` preserving firstInstallTime/data.
+- **`0.9.15-local.2` changes:** parallel single-flight toolchain installs with transitive
+  dependencies, per-pack background progress/completion notifications, cascade removal, and the
+  initial GCC-compatible pack. Phone updated in place from `.1` → `.2` via Settings → Updates,
+  preserving `firstInstallTime` and data/sessions.
 - **`0.9.15-local.1` changes:** Settings → Updates with GitHub Releases check (full version
   comparison: main semver then local counter), resumable APK download, SHA-256/package/signature/
   actual-versionCode validation, `PackageInstaller` install flow, available/progress/ready

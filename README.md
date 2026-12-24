@@ -9,21 +9,30 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.15-local.3`
+## Current release: `0.9.15-local.4`
 
 | | |
 | --- | --- |
-| Version | `0.9.15-local.3` (versionCode 28) |
-| APK | `OpenCode-Local-0.9.15-local.3-arm64.apk` — **113,708,211 bytes** |
-| SHA-256 | `62a448ba6d5317c26eff258971fd6613fd356b53b9c12f590479b1124aec0ff0` |
+| Version | `0.9.15-local.4` (versionCode 29) |
+| APK | `OpenCode-Local-0.9.15-local.4-arm64.apk` — **113,671,347 bytes** |
+| SHA-256 | `c0562bdcb4e6f8bad921119b25ba1e361edaf921630dff444735f4b82a271a14` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.3> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.4> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 | Fork base | upstream `android/v0.9.15` (latest official Android release) |
 
 ## Highlights
 
+- **W^X script execution and `/tmp` for static userland (`.4`)** — bundled Bash now falls back
+  on Android's `execve` EACCES: `#!` scripts run through their interpreter (mapping `/bin/sh`→bash,
+  `/usr/bin/env`→PATH), ELF binaries in the workspace run through `oc-run`, and text scripts run via
+  Bash; `oc-run` itself also recognises `#!` scripts. `make` recipes are forced to use the patched
+  bundled Bash via a `SHELL=...` argument (`libcli_loader.so`), and `logger`/`oc-run` link static
+  userland Bash + coreutils with a path shim (`/tmp`→`$TMPDIR`, `/bin`→`/system/bin`,
+  `/usr/bin`→`local-opencode/bin`) so `touch /tmp/...`, redirections and `mktemp /tmp/...` work
+  for the app UID. `OPENCODE_BIN` is exported with the unified env. Toolchain rows show **Update**
+  for installed packs whose manifest version changed (e.g. Clang `23.1.8-2` → `23.1.8-3`).
 - **Loader TLS/path shim and clang compat layer (`.3`)** — `oc-run` now runs dynamic PIE programs
   through `/system/bin/linker64` in a child with a memfd copy, fixing non-zero `__thread` `.tdata`
   initialization; static/ET_EXEC and Go paths stay as before. `libtool_loader.so` maps `/tmp` →
@@ -124,16 +133,16 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.15-local.3-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.3), then install
+Download `OpenCode-Local-0.9.15-local.4-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.4), then install
 in place (or update from Settings → Updates inside the app):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.3-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.4-arm64.apk
 ```
 
 The in-app updater ships starting with `0.9.15-local.1`: if you are on `0.9.15-local.1` or newer,
-install `.3` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
+install `.4` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
 install `.1`+ once manually, then future releases can be installed from Settings → Updates.
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -153,7 +162,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.3 OC_VERSION_CODE=28 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.4 OC_VERSION_CODE=29 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 

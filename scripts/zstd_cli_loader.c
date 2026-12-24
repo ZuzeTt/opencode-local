@@ -136,6 +136,26 @@ int main(int argc, char **argv, char **envp) {
     if (mprotect((void *)seg_s, seg_e - seg_s, prot_of(ph[i].p_flags))) { perror("mprotect"); return 127; }
   }
   uintptr_t entry_point = base + eh->e_entry;
+  /* GNU make ignores SHELL from the environment and defaults to /bin/sh, which is Android
+   * mksh and cannot execute app-private scripts/binaries under W^X. Pass our bundled bash as
+   * a command-line SHELL=... variable so recipes run through the patched bash fallback. */
+  if (strcmp(cmd, "make") == 0) {
+    const char *sh = getenv("SHELL");
+    if (!sh || !*sh) sh = "bash";
+    size_t sl = strlen(sh) + 8;
+    char *assign = malloc(sl);
+    if (assign) {
+      snprintf(assign, sl, "SHELL=%s", sh);
+      char **nv = calloc((size_t)argc + 2, sizeof(char *));
+      if (nv) {
+        nv[0] = argv[0];
+        nv[1] = assign;
+        for (int i = 1; i < argc; i++) nv[i + 1] = argv[i];
+        argv = nv;
+        argc++;
+      }
+    }
+  }
   int envc = 0; while (envp[envc]) envc++;
   int afd = open("/proc/self/auxv", O_RDONLY);
   if (afd < 0) { perror("auxv"); return 127; }

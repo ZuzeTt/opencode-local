@@ -182,6 +182,12 @@ S_LDFLAGS="-fPIE -pie -static -flto -s -Wl,--gc-sections"
 MUSL_CONFIGURE_COMMON=(--host=aarch64-linux-musl --build=x86_64-pc-linux-gnu --disable-nls --disable-gcc-warnings)
 GL_CACHE=(gl_cv_func_strcasecmp_works=yes gl_cv_func_strncasecmp_works=yes)
 export CC="$ZIGCC" CXX="$ZIG c++ -target aarch64-linux-musl" AR="zig ar" RANLIB="zig ranlib"
+# Static-musl path shim (maps /tmp, /bin, /usr/bin) + wrapped libc entry points for bash/coreutils.
+OC_SHIM_SRC="$ROOT/scripts/patches/oc_path_shim.c"
+OC_SHIM_OBJ="$WORK/oc_path_shim.o"
+OC_WRAP_FLAGS='-Wl,--wrap=open,--wrap=open64,--wrap=openat,--wrap=openat64,--wrap=access,--wrap=faccessat,--wrap=stat,--wrap=lstat,--wrap=fstatat,--wrap=fopen,--wrap=fopen64,--wrap=opendir,--wrap=unlink,--wrap=unlinkat,--wrap=mkdir,--wrap=mkdirat,--wrap=rename,--wrap=renameat'
+"$ZIGCC" -O2 -fPIC -fno-stack-protector -c "$OC_SHIM_SRC" -o "$OC_SHIM_OBJ"
+S_WRAP_LDFLAGS="$S_LDFLAGS $OC_WRAP_FLAGS $OC_SHIM_OBJ"
 export CFLAGS="$S_CONFIGURE_CFLAGS" CXXFLAGS="$S_CONFIGURE_CFLAGS" LDFLAGS="$S_CONFIGURE_LDFLAGS"
 export CONFIG_SHELL=/bin/bash MAKEINFO=true HELP2MAN=true
 
@@ -299,7 +305,7 @@ build_static_tools() {
   if ! stamp_ok coreutils; then
     (cd "$SRCDIR/coreutils-9.12" && ./configure "${MUSL_CONFIGURE_COMMON[@]}" "${GL_CACHE[@]}" \
       --without-selinux --enable-single-binary=symlinks)
-    (cd "$SRCDIR/coreutils-9.12" && make -j"$JOBS" CFLAGS="$S_CFLAGS" LDFLAGS="$S_LDFLAGS")
+    (cd "$SRCDIR/coreutils-9.12" && make -j"$JOBS" CFLAGS="$S_CFLAGS" LDFLAGS="$S_WRAP_LDFLAGS")
     install -m 755 "$SRCDIR/coreutils-9.12/src/coreutils" "$OUT/libcli_coreutils.so"
     mark_ok coreutils
   fi
@@ -307,13 +313,16 @@ build_static_tools() {
   fetch bash-5.3.tar.gz https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz
   prepare_tar bash-5.3.tar.gz bash-5.3
   patch_zero_alloc "$SRCDIR/bash-5.3"
+  # Android W^X: on EACCES in shell_execve, run scripts via their interpreter/bash and ELF
+  # binaries via `oc-run` instead of failing with "Permission denied".
+  apply_patch bash-5.3 "$ROOT/scripts/patches/bash-android-exec-fallback.patch"
   if ! stamp_ok bash; then
     (cd "$SRCDIR/bash-5.3" && CFLAGS="$S_CONFIGURE_CFLAGS -std=gnu17" ./configure "${MUSL_CONFIGURE_COMMON[@]}" "${GL_CACHE[@]}" \
       --without-bash-malloc --enable-multibyte --without-installed-readline \
       bash_cv_job_control_missing=present bash_cv_sys_siglist=yes \
       bash_cv_func_sigsetjmp=present bash_cv_unusable_rtsigs=no \
       ac_cv_func_mbsnrtowcs=no bash_cv_dev_fd=whacky bash_cv_getcwd_malloc=yes)
-    (cd "$SRCDIR/bash-5.3" && make -j"$JOBS" CFLAGS="$S_CFLAGS -std=gnu17" LDFLAGS="$S_LDFLAGS" \
+    (cd "$SRCDIR/bash-5.3" && make -j"$JOBS" CFLAGS="$S_CFLAGS -std=gnu17" LDFLAGS="$S_WRAP_LDFLAGS" \
       CFLAGS_FOR_BUILD="-g -O2 -DCROSS_COMPILING -std=gnu17")
     install -m 755 "$SRCDIR/bash-5.3/bash" "$OUT/libcli_bash.so"
     mark_ok bash
