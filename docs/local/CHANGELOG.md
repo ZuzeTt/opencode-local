@@ -1,6 +1,33 @@
 # Changelog — local fork
 
-## `0.9.11-local.20` (latest published, versionCode 20)
+## `0.9.11-local.21` (latest published, versionCode 21)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21>
+(versionCode 21, versionName `0.9.11-local.21`); previous published release is
+`v0.9.11-local.20`. APK `OpenCode-Local-0.9.11-local.21-arm64.apk`: 113,638,466 bytes, SHA-256
+`b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e`, signed with the dedicated release key + v3 rotation lineage, installed in place over
+`.20` (data/sessions preserved). Root READMEs and docs updated to `.21`.
+
+- **`pip` / `pip3` / `pip3.14` commands in PATH:** `CliRuntimes.syncPythonConsoleScripts` creates
+  symlinks in `local-opencode/bin` to `libpython_cli.so`; the launcher dispatches those basenames
+  to `python -m pip`, so `pip --version` works out of the box without `python -m pip`.
+- **Console scripts from both Python locations:** the launcher and `CliRuntimes` now expose
+  scripts from `PYTHONHOME/bin` and `workspace/.pydeps/bin` (pip `--target`, used by the
+  `python_pip` MCP tool) as `local-opencode/bin/<name>` symlinks; `PythonRuntime.pip` refreshes
+  the symlinks after each call. `pytest`/`py.test` become working commands immediately after
+  installation into either location; `pip install`/`python -m pip` also syncs after each Python
+  command.
+- **TinyCC header re-extraction fix:** runtime marker bumped `.ready-v2` → `.ready-v3`, so
+  installations updated from `.19`/`.20` (where `.ready-v2` prevented re-extraction) now unpack the
+  patched `limits.h`/`math.h`/`uchar.h` headers on the next app start.
+- **Phone verification (debug over existing app data):** simulated old state with `.ready-v2` +
+  overwritten `math.h`/`uchar.h`; after restart `.ready-v3` existed and all three headers
+  contained the `OpenCode Local TCC fix` blocks; `pip --version`, `pip3 --version`,
+  `pip3.14 --version` → pip 26.3.1; `python -m pip install --target .pydeps pytest` produced
+  `.pydeps/bin/pytest`, and `pytest`/`py.test` symlinks appeared in `local-opencode/bin`;
+  `pytest --version` → 9.2.0, `pytest -q` → `1 passed`.
+
+## `0.9.11-local.20` (previous published, versionCode 20)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20>
 (versionCode 20, versionName `0.9.11-local.20`); previous published release is

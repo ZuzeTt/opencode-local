@@ -1,4 +1,4 @@
-# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/reworked in `.18`; downloadable self-built toolchains in `.19`; ThinLTO packs, auto deps, standalone Python CLI, make/pkg-config and cleanup in `.20`, latest published)
+# Android tools for the agent (implemented in `0.9.11-local.9`; hybrid scripting runtimes in `.10`–`.12`; all remaining binaries self-built in `.16`; confirmation gate + zstd CLI loader in `.17`; confirmation gate narrowed/reworked in `.18`; downloadable self-built toolchains in `.19`; ThinLTO packs, auto deps, standalone Python CLI, make/pkg-config and cleanup in `.20`; pip/pytest command + TCC re-extraction fixes in `.21`, latest published)
 
 ## Architecture: in-app MCP bridge
 
@@ -145,7 +145,7 @@ No dangerous permission needed:
   contains Termux `ndk-sysroot_30_aarch64.deb` headers/CRT + self-built TinyCC internals, with
   TCC-compat fixes applied at packaging (C99 limits in `limits.h`, `HUGE_VAL`/`INFINITY`/`NAN`
   builtins in `math.h`, `__CHAR16_TYPE__`/`__CHAR32_TYPE__` in `uchar.h`); marker
-  `.ready-v2` re-extracts it after the `.16` update.
+  `.ready-v3` re-extracts it on existing installs updated from older releases.
 - **Python packaging**: `pip` 26.3.1 + `setuptools` 84.2.1 are embedded via Chaquopy pip; a small
   `ensurepip` shim exposes `version()`/`bootstrap()` (no bundled wheels to install).
 

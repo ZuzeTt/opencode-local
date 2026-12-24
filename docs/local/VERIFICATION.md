@@ -4,7 +4,40 @@ This is the detailed on-device verification log moved out of the README. Device:
 (RMX3852, Android 17/API 37, arm64-v8a), adb over Wi‑Fi. Every release update used `adb install -r`
 with the same package/signing key, preserving app data and sessions.
 
-## `0.9.11-local.20` (latest published, versionCode 20)
+## `0.9.11-local.21` (latest published, versionCode 21)
+
+Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21>
+(previous published release `v0.9.11-local.20`, versionCode 20, 113,638,466 bytes, SHA-256
+`a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88`).
+
+- **Build/APK:** `0.9.11-local.21` (versionCode 21, versionName `0.9.11-local.21`), Android
+  13+/arm64-v8a, package `ai.opencode.mobilecode.local`. Built with
+  `OC_VERSION_NAME=0.9.11-local.21 OC_VERSION_CODE=21 ./gradlew :app:assembleRelease -x lint`,
+  signed with `scripts/sign-release.sh` (release key + v3 rotation lineage; signer cert SHA-256
+  `54da7a7b9583e70bd0af4077265c1c54d9cec77f49dd4eae275c1703c9f8f6a9`).
+  APK `OpenCode-Local-0.9.11-local.21-arm64.apk`: **113,638,466 bytes**, SHA-256 `b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e`.
+- **Fixes from `.20` phone-agent report:**
+  - `pip`, `pip3`, `pip3.14` commands now exist in `local-opencode/bin` as launcher symlinks and
+    dispatch to `python -m pip`.
+  - Console scripts are synced from both `PYTHONHOME/bin` and `workspace/.pydeps/bin` (and after
+    `python_pip` MCP calls); `pytest`/`py.test` from `.pydeps` are exposed as commands.
+  - `TccRuntime` marker bumped `.ready-v2` → `.ready-v3`, forcing re-extraction on existing
+    installs so the patched TCC headers take effect.
+- **Debug on-device verification (Realme GT Neo 6, Android 17, `untrusted_app`):**
+  - `pip --version` / `pip3 --version` / `pip3.14 --version` → `pip 26.3.1`
+    (`.../python/lib/python3.14/site-packages/pip`).
+  - `python -m pip install --target .pydeps pytest` created `.pydeps/bin/{pytest,py.test}`;
+    launcher sync created `local-opencode/bin/{pytest,py.test}` symlinks to `libpython_cli.so`;
+    `pytest --version` → `pytest 9.2.0`; `pytest -q` → `1 passed`.
+  - Simulated old TCC state: removed `.ready-v3`, wrote `.ready-v2`, replaced `math.h`/`uchar.h`
+    with sentinels; after app restart `.ready-v3` existed, `.ready-v2` was gone, and
+    `math.h`/`uchar.h`/`limits.h` all contained `OpenCode Local TCC fix` markers.
+- **Release `.21` in-place install:** `adb install -r OpenCode-Local-0.9.11-local.21-arm64.apk`
+  over `.20` on the Realme GT Neo 6; versionCode 21 / versionName `0.9.11-local.21`;
+  `firstInstallTime` preserved, data/sessions preserved. Debug package uninstalled, `svc power
+  stayon false` restored; release `.21` left installed.
+
+## `0.9.11-local.20` (previous published, versionCode 20)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20>
 (previous published release `v0.9.11-local.19`, versionCode 19, 113,351,670 bytes, SHA-256

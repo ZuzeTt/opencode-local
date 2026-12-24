@@ -9,16 +9,16 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (31 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.11-local.20`
+## Current release: `0.9.11-local.21`
 
 | | |
 | --- | --- |
-| Version | `0.9.11-local.20` (versionCode 20) |
-| APK | `OpenCode-Local-0.9.11-local.20-arm64.apk` — **113,638,466 bytes** |
-| SHA-256 | `a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88` |
+| Version | `0.9.11-local.21` (versionCode 21) |
+| APK | `OpenCode-Local-0.9.11-local.21-arm64.apk` — **113,638,466 bytes** |
+| SHA-256 | `b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Highlights
@@ -51,6 +51,11 @@ scripting runtimes and a self-built native payload.
   `singleTop`/`onNewIntent` and queues requests, so it appears even when the app is minimized.
 - **Android-only repository (`.18`)** — removed the upstream `ios/` tree, the iOS release workflow
   and iOS issue-form options; the fork and its native payloads are Android-only.
+- **`.21` fixes** — `pip`/`pip3`/`pip3.14` are now commands in `PATH` out of the box, and console
+  scripts such as `pytest` are exposed automatically from both `PYTHONHOME/bin` and
+  `workspace/.pydeps/bin` (so `python_pip`/`--target` installs work as commands too). TinyCC runtime
+  extraction now uses `.ready-v3`, forcing patched headers to be re-extracted on existing installs
+  updated from older releases.
 - **Toolchain and runtime polish (`.20`)** — ThinLTO rebuilds of both downloadable compiler packs
   (Clang/LLVM/LLD 23.1.8 with `LLVM_ENABLE_LTO=Thin`, Rust 1.100.1 with `lto = "thin"`), automatic
   toolchain dependency installation (Rust pulls/updates Clang first) and a compact one-card
@@ -68,12 +73,12 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.11-local.20-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20), then install
+Download `OpenCode-Local-0.9.11-local.21-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21), then install
 in place:
 
 ```sh
-adb install -r OpenCode-Local-0.9.11-local.20-arm64.apk
+adb install -r OpenCode-Local-0.9.11-local.21-arm64.apk
 ```
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -93,7 +98,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.11-local.20 OC_VERSION_CODE=20 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.11-local.21 OC_VERSION_CODE=21 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 

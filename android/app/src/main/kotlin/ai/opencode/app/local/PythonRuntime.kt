@@ -120,6 +120,8 @@ object PythonRuntime {
                 .replace("\"", "\\\"")
                 .replace("\n", "\\n")
             """{"ok":false,"stdout":"","stderr":"","error":"pip bridge failed: $message"}"""
+        } finally {
+            runCatching { CliRuntimes.syncPythonConsoleScripts(context) }
         }
     }
 

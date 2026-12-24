@@ -140,14 +140,15 @@ static int is_python_name(const char *base) {
   return !strcmp(base, "python") || !strcmp(base, "python3") || !strcmp(base, "python3.14");
 }
 
-/* pip's console scripts live in PYTHONHOME/bin, but Android W^X denies executing script files
- * from app-private storage. Expose each script as a symlink in local-opencode/bin -> this PIE
- * launcher; when invoked under a script name, run PYTHONHOME/bin/<name> with Py_BytesMain. */
-static void sync_console_scripts(void) {
-  if (!g_python_home[0] || !g_local_opencode[0] || !g_exe_path[0]) return;
-  char src_dir[PATH_MAX], dst_dir[PATH_MAX];
-  snprintf(src_dir, sizeof src_dir, "%s/bin", g_python_home);
-  snprintf(dst_dir, sizeof dst_dir, "%s/bin", g_local_opencode);
+static int is_pip_name(const char *base) {
+  return !strcmp(base, "pip") || !strcmp(base, "pip3") || !strcmp(base, "pip3.14");
+}
+
+/* Console scripts installed by pip live in PYTHONHOME/bin or workspace/.pydeps/bin, but Android
+ * W^X denies executing script files from app-private storage. Expose each script as a symlink in
+ * local-opencode/bin -> this PIE launcher; when invoked under a script name, run the matching
+ * script with Py_BytesMain. */
+static void sync_script_dir(const char *src_dir, const char *dst_dir) {
   DIR *d = opendir(src_dir);
   if (!d) return;
   struct dirent *de;
@@ -163,6 +164,32 @@ static void sync_console_scripts(void) {
     if (symlink(g_exe_path, dst) != 0) { /* best effort */ }
   }
   closedir(d);
+}
+
+static void sync_console_scripts(void) {
+  if (!g_python_home[0] || !g_local_opencode[0] || !g_exe_path[0]) return;
+  char src_dir[PATH_MAX], pydeps_bin[PATH_MAX], dst_dir[PATH_MAX];
+  snprintf(dst_dir, sizeof dst_dir, "%s/bin", g_local_opencode);
+  snprintf(src_dir, sizeof src_dir, "%s/bin", g_python_home);
+  sync_script_dir(src_dir, dst_dir);
+  snprintf(pydeps_bin, sizeof pydeps_bin, "%s/workspace/.pydeps/bin", g_local_opencode);
+  sync_script_dir(pydeps_bin, dst_dir);
+}
+
+static int find_console_script(const char *base, char *out, size_t out_size) {
+  char path[PATH_MAX];
+  struct stat st;
+  snprintf(path, sizeof path, "%s/bin/%s", g_python_home, base);
+  if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
+    snprintf(out, out_size, "%s", path);
+    return 1;
+  }
+  snprintf(path, sizeof path, "%s/workspace/.pydeps/bin/%s", g_local_opencode, base);
+  if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
+    snprintf(out, out_size, "%s", path);
+    return 1;
+  }
+  return 0;
 }
 
 int main(int argc, char **argv) {
@@ -195,11 +222,21 @@ int main(int argc, char **argv) {
   if (argc >= 1 && argv[0] && g_python_home[0]) {
     const char *slash = strrchr(argv[0], '/');
     const char *base = slash ? slash + 1 : argv[0];
-    if (!is_python_name(base)) {
+    if (is_pip_name(base)) {
+      char **nargv = (char **)calloc((size_t)argc + 3, sizeof(char *));
+      if (nargv) {
+        nargv[0] = (char *)"python3";
+        nargv[1] = (char *)"-m";
+        nargv[2] = (char *)"pip";
+        for (int i = 1; i < argc; i++) nargv[i + 2] = argv[i];
+        rc = bytes_main(argc + 2, nargv);
+        sync_console_scripts();
+        free(nargv);
+        return rc;
+      }
+    } else if (!is_python_name(base)) {
       char script[PATH_MAX];
-      snprintf(script, sizeof script, "%s/bin/%s", g_python_home, base);
-      struct stat st;
-      if (stat(script, &st) == 0 && S_ISREG(st.st_mode)) {
+      if (find_console_script(base, script, sizeof script)) {
         char **nargv = (char **)calloc((size_t)argc + 2, sizeof(char *));
         if (nargv) {
           nargv[0] = (char *)"python3";

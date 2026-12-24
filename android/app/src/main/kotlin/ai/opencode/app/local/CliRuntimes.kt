@@ -38,27 +38,42 @@ object CliRuntimes {
             rg.setExecutable(true, false)
             linkCommand(File(binDir, "rg"), rg)
         }
-        val pythonCli = File(nativeDir(context), "libpython_cli.so")
-        if (pythonCli.isFile) {
-            pythonCli.setExecutable(true, false)
-            linkCommand(File(binDir, "python"), pythonCli)
-            linkCommand(File(binDir, "python3"), pythonCli)
-            // pip console scripts live in python/bin; expose them as launcher symlinks so they
-            // can run under Android W^X (libpython_cli.so dispatches by symlink basename).
-            File(baseDir(context), "python/bin").listFiles()
-                ?.filter { it.isFile && !it.name.startsWith(".") }
-                ?.forEach { script ->
-                    val link = File(binDir, script.name)
-                    if (!link.exists() && !java.nio.file.Files.isSymbolicLink(link.toPath())) {
-                        linkCommand(link, pythonCli)
-                    }
-                }
-        }
+        syncPythonConsoleScripts(context)
         if (TccRuntime.isExtracted(context)) {
             val tccWrapper = TccRuntime.wrapper(context)
             if (tccWrapper.isFile) {
                 tccWrapper.setExecutable(true, false)
                 linkCommand(File(binDir, "tcc"), tccWrapper)
+            }
+        }
+    }
+
+    /**
+     * Exposes the standalone Python CLI and its console scripts in local-opencode/bin. Console
+     * scripts installed by pip live in PYTHONHOME/bin or workspace/.pydeps/bin (pip --target);
+     * Android W^X denies executing script files from app-private storage, so each is symlinked to
+     * libpython_cli.so, which dispatches by symlink basename. pip itself is always exposed and
+     * dispatched to `python -m pip`.
+     */
+    fun syncPythonConsoleScripts(context: Context) {
+        val binDir = File(baseDir(context), "bin").apply { mkdirs() }
+        val pythonCli = File(nativeDir(context), "libpython_cli.so")
+        if (!pythonCli.isFile) return
+        pythonCli.setExecutable(true, false)
+        for (name in listOf("python", "python3", "pip", "pip3", "pip3.14")) {
+            linkCommand(File(binDir, name), pythonCli)
+        }
+        val dirs = listOf(
+            File(baseDir(context), "python/bin"),
+            File(baseDir(context), "workspace/.pydeps/bin"),
+        )
+        for (dir in dirs) {
+            dir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }?.forEach { script ->
+                if (script.name in setOf("python", "python3")) return@forEach
+                val link = File(binDir, script.name)
+                val path = link.toPath()
+                if (link.exists() && !java.nio.file.Files.isSymbolicLink(path)) return@forEach
+                linkCommand(link, pythonCli)
             }
         }
     }

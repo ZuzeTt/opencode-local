@@ -10,21 +10,29 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 | [BUILD_TEST.md](BUILD_TEST.md) | Build prerequisites (JDK 21 / SDK 37 / host `zstd`), self-building + zstd-compressing native payloads (`scripts/fetch-native.sh`), release signing with rotation, in-place installs on the real phone, test checklist, CI, GitHub publishing. |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix for the problems already hit (sync, huge binaries, 16 KB warning, W^X/TCC/musl, zstd loader failures, confirmation dialog, release signing/rotation, CI, etc.). |
 | [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (31 tools) + confirmation gate, hybrid JNI/CLI scripting runtimes (Python 3.14 + pip/setuptools/ensurepip, self-built QuickJS-NG, self-built TinyCC), self-built GNU CLI userland behind zstd loaders, permissions, verification, how to add more. |
-| [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including `.19` downloadable toolchains and `.20` ThinLTO/packs/Python CLI/make/pkg-config/TCC/cleanup verification. |
-| [CHANGELOG.md](CHANGELOG.md) | Every local build `0.9.11-local` → `.20` with what was verified (`.20` latest published, `.19` previous). |
+| [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including `.20` ThinLTO/packs/Python CLI/make/pkg-config/TCC/cleanup and `.21` pip/pytest command + TCC re-extraction fixes. |
+| [CHANGELOG.md](CHANGELOG.md) | Every local build `0.9.11-local` → `.21` with what was verified (`.21` latest published, `.20` previous). |
 | [licenses/](licenses/) + [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) | Third-party components, license texts, corresponding-source links and written offer (GPL/LGPL compliance). |
 
 ## Current state (as of 2026‑12‑24)
 
-- Local fork build: **`0.9.11-local.20`** (versionCode 20), installed on the user's Realme GT Neo 6
+- Local fork build: **`0.9.11-local.21`** (versionCode 21), installed on the user's Realme GT Neo 6
   (Android 17, arm64-v8a) **alongside** the untouched official app `ai.opencode.mobilecode` (0.9.15).
-  APK `OpenCode-Local-0.9.11-local.20-arm64.apk`: 113,638,466 bytes (~108 MiB), SHA-256
-  `a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88`. ThinLTO-tuned downloadable toolchain packs (Clang/LLVM/LLD 23.1.8 + Rust 1.100.1),
-  automatic dependency install with compact one-card Compilers UI, standalone `python`/`python3`
-  CLI (+ persistent `python_run` and 600 s timeout), GNU make + pkg-config in userland, `rg` in
-  `PATH`, TCC header fixes, stale symlink/download-cache cleanup. Signed with the dedicated release
-  key + v3 proof-of-rotation lineage. Installed via `adb install -r` over `.19`, data/sessions
-  preserved, app + local server running. Published.
+  APK `OpenCode-Local-0.9.11-local.21-arm64.apk`: 113,638,466 bytes (~108 MiB), SHA-256
+  `b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e`. Fixes `.20` issues reported by the phone agent: `pip`/`pip3`/`pip3.14` are commands in
+  `PATH`, console scripts (`pytest` etc.) are exposed from both `PYTHONHOME/bin` and
+  `workspace/.pydeps/bin`, and TinyCC runtime re-extracts on existing installs via `.ready-v3`
+  so the fixed headers actually apply. Signed with the dedicated release key + v3 proof-of-rotation
+  lineage. Installed via `adb install -r` over `.20`, data/sessions preserved, app + local server
+  running. Published.
+- **`.21` changes (published):** `local-opencode/bin` now contains `pip`, `pip3`, `pip3.14`
+  symlinks to `libpython_cli.so`; the launcher dispatches those names to `python -m pip` and syncs
+  console scripts from `PYTHONHOME/bin` and `workspace/.pydeps/bin` into `local-opencode/bin`.
+  `CliRuntimes.syncPythonConsoleScripts` runs at server start and after `python_pip`, so packages
+  installed via the MCP `python_pip` tool (target `.pydeps`, scripts under `.pydeps/bin`) and via
+  CLI `python -m pip` both get working commands (`pytest`, `py.test`, ...). TinyCC runtime marker
+  bumped `.ready-v2` → `.ready-v3`; existing `.ready-v2` installs re-extract the patched
+  `limits.h`/`math.h`/`uchar.h` on next app start.
 - **`.20` changes (published):** toolchain packs rebuilt in `ZuzeTt/opencode-local-toolchains`
   (commit `60cf813`): Clang `23.1.8-2` with `-DLLVM_ENABLE_LTO=Thin` (`clang-23.1.8-arm64.zip`,
   63,198,211 bytes, SHA-256
@@ -71,18 +79,16 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
   `ios/` tree + `.github/workflows/ios-release.yml` removed; issue templates and
   `label-issue-platform.yml` Android-only). Root READMEs updated to `.18`;
   `THIRD_PARTY_NOTICES.md` unchanged.
-- Latest published release: **`v0.9.11-local.20`**,
-  <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20>, APK
-  `OpenCode-Local-0.9.11-local.20-arm64.apk` (113,638,466 bytes, SHA-256 `a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88`).
-  Previous published release: `v0.9.11-local.19` (versionCode 19), APK
-  `OpenCode-Local-0.9.11-local.19-arm64.apk` (113,351,670 bytes, SHA-256
-  `dd3cc1fd57886427be3638aadcf6c554c26f83b937f4a8cbc7c9a50299498727`). Older:
+- Latest published release: **`v0.9.11-local.21`**,
+  <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21>, APK
+  `OpenCode-Local-0.9.11-local.21-arm64.apk` (113,638,466 bytes, SHA-256 `b10773870137c0f0295c4b214d8fc6d7110fe994d15cdbe5c90c7e1c0457d08e`).
+  Previous published release: `v0.9.11-local.20` (versionCode 20), APK
+  `OpenCode-Local-0.9.11-local.20-arm64.apk` (113,638,466 bytes, SHA-256
+  `a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88`). Older:
+  `v0.9.11-local.19` (versionCode 19, APK 113,351,670 bytes, SHA-256
+  `dd3cc1fd57886427be3638aadcf6c554c26f83b937f4a8cbc7c9a50299498727`);
   `v0.9.11-local.18` (versionCode 18, APK 113,318,825 bytes, SHA-256
-  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`);
-  `v0.9.11-local.17` (versionCode 17, APK 113,310,633 bytes, SHA-256
-  `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`);
-  `v0.9.11-local.16` (versionCode 16, APK 128,688,189 bytes, SHA-256
-  `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`).
+  `6848839015841b00e1ec75b1af09702f144ea0096928714a932001609fbfb502`).
 - Bundled server: self-built OpenCode **2.6.7** native bionic aarch64 (raw payload 158,992,648
   bytes), running on `127.0.0.1:4096` under the app's UID in a foreground service
   (`LocalServerService`). Since `.17` the payload is stored zstd-compressed in
@@ -98,8 +104,8 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
   live progress. Phone stays fully usable when the PC is off. `PcSync` now has pure credential
   planning helpers + 24 unit tests (`PcSyncTests`).
 - GitHub: <https://github.com/ZuzeTt/opencode-local> (`main` branch, orphan single-commit history
-  because the local clone was shallow/filtered; latest published release `v0.9.11-local.20`,
-  previous `v0.9.11-local.19`). The fork is Android-only since `.18` (`ios/` removed).
+  because the local clone was shallow/filtered; latest published release `v0.9.11-local.21`,
+  previous `v0.9.11-local.20`). The fork is Android-only since `.18` (`ios/` removed).
 - README is maintained in **English** (`README.md`) and **Russian** (`README.ru.md`) only; the
   older non-English/Russian translations were removed in `.17`. Detailed verification evidence
   lives in [VERIFICATION.md](VERIFICATION.md). License/third-party notices live in
@@ -124,7 +130,7 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
    (`scripts/fetch-native.sh`: `build-opencode-android.sh` → `build-selfbuilt-userland.sh` →
    `build-zstd-loaders.sh`; host `zstd` is a build prerequisite); legacy Termux
    `fetch-userland.py`/`build-userland.py` are deleted. Attach APKs to GitHub Releases, not git.
-   Release `v0.9.11-local.20` is published (latest; previous `v0.9.11-local.19`); do not publish
+   Release `v0.9.11-local.21` is published (latest; previous `v0.9.11-local.20`); do not publish
    future releases without an explicit user request.
 5. **Never bypass the confirmation gate**: exactly four `android_*` tools (`sms_send`, `ui_tap`,
    `ui_swipe`, `ui_type`) require confirmation. By default they block on the in-app Allow once /

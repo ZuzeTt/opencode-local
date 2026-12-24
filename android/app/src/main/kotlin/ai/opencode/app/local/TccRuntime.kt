@@ -22,7 +22,7 @@ import kotlinx.serialization.json.put
  */
 object TccRuntime {
     private const val ASSET = "toolchains/tcc-runtime.zip"
-    private const val MARKER = ".ready-v2"
+    private const val MARKER = ".ready-v3"
     private const val MAX_OUTPUT_CHARS = 65536
     private val lock = Any()
 

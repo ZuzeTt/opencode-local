@@ -1,7 +1,7 @@
 # Third-Party Notices and GPL/LGPL Compliance
 
 This document covers the third-party software bundled in **OpenCode Local** (`ai.opencode.mobilecode.local`),
-release **0.9.11-local.20** (Android arm64-v8a APK). It lists the exact component versions, licenses,
+release **0.9.11-local.21** (Android arm64-v8a APK). It lists the exact component versions, licenses,
 upstream source archives, the scripts and patches used to build them in this repository, and how to
 obtain the complete corresponding source for GPL/LGPL-covered binaries.
 
