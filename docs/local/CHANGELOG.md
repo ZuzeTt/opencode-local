@@ -12,7 +12,16 @@
   returning so immediate polling is race-free. Verified on phone via the debug app's local MCP
   endpoint: `tools/call toolchains_list` returned clang/rust status, `tools/call
   toolchains_install {"id":"clang"}` returned `status: started`, polling showed progress
-  13→21→25→31→37→43→71% and then `installed: true, installed_version: "23.1.8-2"`.
+  13→21→25→31→37→43→71% and then `installed: true, installed_version: "23.1.8-2"`. Manifest and package HTTP requests now
+  disable caching (`useCaches=false` + `Cache-Control: no-cache`) so a freshly pushed manifest/tool
+  update is picked up immediately instead of a stale cached `manifest.json`.
+- **First staged pack — `rust-tools` 1.100.1-3:** built from the same Rust 1.100.1 tree with
+  `-O3`/ThinLTO: `rustfmt`/`cargo-fmt`, `cargo-clippy`/`clippy-driver`, `rustdoc`,
+  `rust-analyzer` + `rust-analyzer-proc-macro-srv` (pack zip 25,023,031 bytes, SHA-256
+  `0a2fa689a5dfa9704b1313578754c3ae3debae5ed64cae47d8367f61fd662451`; requires `rust`).
+  Patches 0016 (bootstrap tools link target LLVM libdir) and 0017 (`OC_CLIPPY_DRIVER` override
+  because the in-process loader's `current_exe` is the loader stub); cargo-fmt gets
+  `RUSTFMT=@BIN@/rustfmt`. Pack preloads `libc++_shared.so`, `libLLVM.so`, `librustc_driver`.
 
 ## `0.9.11-local.21` (latest published, versionCode 21)
 

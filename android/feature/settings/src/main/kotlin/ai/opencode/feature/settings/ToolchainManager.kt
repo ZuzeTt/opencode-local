@@ -412,9 +412,11 @@ object ToolchainManager {
         repeat(6) {
             val connection = (current.openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
+                useCaches = false
                 connectTimeout = 15000
                 readTimeout = 30000
                 setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Cache-Control", "no-cache")
                 if (accept != null) setRequestProperty("Accept", accept)
                 if (rangeStart != null && rangeStart > 0) setRequestProperty("Range", "bytes=$rangeStart-")
                 connect()
