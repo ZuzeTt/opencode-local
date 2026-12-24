@@ -10,20 +10,28 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.15-local.4`
+## Текущий релиз: `0.9.15-local.5`
 
 | | |
 | --- | --- |
-| Версия | `0.9.15-local.4` (versionCode 29) |
-| APK | `OpenCode-Local-0.9.15-local.4-arm64.apk` — **113 671 347 байт** |
-| SHA-256 | `c0562bdcb4e6f8bad921119b25ba1e361edaf921630dff444735f4b82a271a14` |
+| Версия | `0.9.15-local.5` (versionCode 30) |
+| APK | `OpenCode-Local-0.9.15-local.5-arm64.apk` — **113 687 809 байт** |
+| SHA-256 | `01780828ce67aa0a62db83e1df7957466ae0ce8c503a86fbfde458317dd62a65` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.4> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.5> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
 
+- **LD_PRELOAD exec/path-шим для всех дочерних процессов (`.5`)** — новый
+  `liboc_exec_shim.so` подставляется через `LD_PRELOAD` во все процессы, запущенные приложением
+  (mksh, Python, Perl, динамические CLI): эмулирует `execve/execvp/execvpe/execl*/posix_spawn*/`
+  `fexecve` для app-private целей (ELF→`oc-run`, `#!`/текст→интерпретатор) и маппит
+  `/tmp`→`$TMPDIR`, `/bin`→`/system/bin`, `/usr/bin`→`$OPENCODE_BIN`. Статические coreutils
+  (включая `env`) получили exec-fallback и совместимость execute-bit/access; теперь работают
+  `/system/bin/sh -c './sc.sh'`, `make SHELL=/bin/sh`, `env ./tls5`,
+  `python3 subprocess.run(['./tls5'])`, `perl system('./sc.sh')`.
 - **Запуск скриптов при W^X и `/tmp` для статического userland (`.4`)** — встроенный Bash теперь
   при `EACCES` от `execve` запускает `#!`-скрипты через интерпретатор (`/bin/sh`→bash,
   `/usr/bin/env`→команда из PATH), ELF-бинарники из workspace — через `oc-run`, текстовые скрипты —
@@ -141,16 +149,16 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.15-local.4-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.4) и
+Скачайте `OpenCode-Local-0.9.15-local.5-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.5) и
 установите поверх текущей версии (или обновитесь в «Настройки → Обновления» внутри приложения):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.4-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.5-arm64.apk
 ```
 
 Встроенный апдейтер появляется начиная с `0.9.15-local.1`: если у вас `0.9.15-local.1` или
-новее, установите `.4` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
+новее, установите `.5` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
 апдейтера), установите `.1`+ один раз вручную, а следующие релизы можно ставить из
 «Настройки → Обновления».
 
@@ -171,7 +179,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.4 OC_VERSION_CODE=29 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.5 OC_VERSION_CODE=30 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

@@ -185,7 +185,7 @@ export CC="$ZIGCC" CXX="$ZIG c++ -target aarch64-linux-musl" AR="zig ar" RANLIB=
 # Static-musl path shim (maps /tmp, /bin, /usr/bin) + wrapped libc entry points for bash/coreutils.
 OC_SHIM_SRC="$ROOT/scripts/patches/oc_path_shim.c"
 OC_SHIM_OBJ="$WORK/oc_path_shim.o"
-OC_WRAP_FLAGS='-Wl,--wrap=open,--wrap=open64,--wrap=openat,--wrap=openat64,--wrap=access,--wrap=faccessat,--wrap=stat,--wrap=lstat,--wrap=fstatat,--wrap=fopen,--wrap=fopen64,--wrap=opendir,--wrap=unlink,--wrap=unlinkat,--wrap=mkdir,--wrap=mkdirat,--wrap=rename,--wrap=renameat'
+OC_WRAP_FLAGS='-Wl,--wrap=open,--wrap=open64,--wrap=openat,--wrap=openat64,--wrap=access,--wrap=faccessat,--wrap=stat,--wrap=lstat,--wrap=fstatat,--wrap=fopen,--wrap=fopen64,--wrap=opendir,--wrap=unlink,--wrap=unlinkat,--wrap=mkdir,--wrap=mkdirat,--wrap=rename,--wrap=renameat,--wrap=execve,--wrap=execv,--wrap=execvp'
 "$ZIGCC" -O2 -fPIC -fno-stack-protector -c "$OC_SHIM_SRC" -o "$OC_SHIM_OBJ"
 S_WRAP_LDFLAGS="$S_LDFLAGS $OC_WRAP_FLAGS $OC_SHIM_OBJ"
 export CFLAGS="$S_CONFIGURE_CFLAGS" CXXFLAGS="$S_CONFIGURE_CFLAGS" LDFLAGS="$S_CONFIGURE_LDFLAGS"
@@ -330,9 +330,10 @@ build_static_tools() {
 
   fetch make-4.4.1.tar.gz https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz
   prepare_tar make-4.4.1.tar.gz make-4.4.1
+  patch_zero_alloc "$SRCDIR/make-4.4.1"
   if ! stamp_ok make; then
     (cd "$SRCDIR/make-4.4.1" && ./configure "${MUSL_CONFIGURE_COMMON[@]}" --disable-nls)
-    (cd "$SRCDIR/make-4.4.1" && make -j"$JOBS" CFLAGS="$S_CFLAGS" LDFLAGS="$S_LDFLAGS")
+    (cd "$SRCDIR/make-4.4.1" && make -j"$JOBS" CFLAGS="$S_CFLAGS" LDFLAGS="$S_WRAP_LDFLAGS")
     install -m 755 "$SRCDIR/make-4.4.1/make" "$OUT/libcli_make.so"
     mark_ok make
   fi

@@ -1,3 +1,33 @@
+## `0.9.15-local.5` (latest published, versionCode 30)
+
+Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.5>
+(versionCode 30, versionName `0.9.15-local.5`); previous published release is
+`v0.9.15-local.4`. APK `OpenCode-Local-0.9.15-local.5-arm64.apk`: 113,687,809 bytes, SHA-256
+`01780828ce67aa0a62db83e1df7957466ae0ce8c503a86fbfde458317dd62a65`, signed with the release key + v3 rotation lineage.
+
+- **LD_PRELOAD shim for all child processes:** new `liboc_exec_shim.so` built by
+  `scripts/build-exec-shim.sh` and set in `ToolEnvironment` via `LD_PRELOAD` (alongside existing
+  `OPENCODE_BIN`, `TMPDIR`, `PATH`, `LANG`/`LC_ALL`). It interposes `execve`, `execv`, `execvp`,
+  `execvpe`, `execl/execlp/execle`, `posix_spawn/posix_spawnp`, `fexecve` and path calls. On
+  app-private targets ELF routes to `$OPENCODE_BIN/oc-run`; `#!` scripts dispatch to their
+  interpreter (env/PATH aware); text files run via bundled bash. App-private readable files report
+  execute permission in `access()`/`stat` so mksh will attempt exec instead of refusing early.
+  Path calls map `/tmp`→`$TMPDIR`, `/bin`→`/system/bin`, `/usr/bin`→`$OPENCODE_BIN`.
+  This covers `/system/bin/sh -c './sc.sh'`, `make SHELL=/bin/sh`, `env ./tls5`,
+  `python3 subprocess.run(['./tls5'])`, `perl system('./sc.sh')` — not just bundled bash.
+- **Static coreutils + make exec fallback:** `scripts/patches/oc_path_shim.c` gained wrapped
+  `execve/execv/execvp` and execute-bit/access compatibility; rebuilt coreutils (`env`, `touch`,
+  `mktemp`, …), bash and **make 4.4.1** with the updated wrap set; `libcli_payloads.so` container
+  rebuilt (3,769,013 bytes) and `libcli_loader.so` rebuilt. Tested `env ./sc.sh`, `env ./tls5`,
+  `touch /tmp/...` via coreutils, Bash redirection, `/system/bin/sh -c`, and
+  `make SHELL=/bin/sh` recipe with non-executable `./scripts/build.sh` (with and without
+  `LD_PRELOAD`).
+- **Clang/GCC pack requirement unchanged:** Clang `23.1.8-3` and GCC `1.1` in
+  `ZuzeTt/opencode-local-toolchains` provide `oc_compat.h`/`liboc_compat.a` (`pthread_cancel*`
+  stubs, `program_invocation_*`, `gnu_get_libc_version`), stub `-lrt/-lpthread/...`, android37
+  default, `-static`→dynamic translation. Installed old copies show **Update / Обновить** in
+  Compilers; tap it after installing `.5` if still on `23.1.8-2`/`1.0`.
+
 ## `0.9.15-local.4` (latest published, versionCode 29)
 
 Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.4>

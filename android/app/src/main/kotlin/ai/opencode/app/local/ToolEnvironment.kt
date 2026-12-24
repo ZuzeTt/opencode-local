@@ -50,6 +50,11 @@ object ToolEnvironment {
             "LC_ALL" to "C.UTF-8",
         )
         Userland.applyEnv(context, env)
+        val preload = File(nativeDir, "liboc_exec_shim.so")
+        if (preload.isFile) {
+            val existing = System.getenv("LD_PRELOAD")?.takeIf { it.isNotBlank() }
+            env["LD_PRELOAD"] = listOfNotNull(existing, preload.path).joinToString(":")
+        }
         val (toolchainsKey, toolchainsValue) = ai.opencode.feature.settings.ToolchainManager.env(context)
         env[toolchainsKey] = toolchainsValue
         val dns = dnsServers(context)

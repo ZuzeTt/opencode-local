@@ -51,8 +51,11 @@ bash "$ROOT/scripts/build-zstd-loaders.sh"
 echo "[4/5] Building generic downloadable-toolchain loader…"
 bash "$ROOT/scripts/build-tool-loader.sh"
 
-echo "[5/5] Building standalone Python CLI launcher…"
+echo "[5/6] Building standalone Python CLI launcher…"
 bash "$ROOT/scripts/build-python-cli.sh"
+
+echo "[6/6] Building LD_PRELOAD exec/path compatibility shim…"
+bash "$ROOT/scripts/build-exec-shim.sh"
 
 echo "Done. Native payloads are in $DEST"
 ls -lh "$DEST"
