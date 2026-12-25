@@ -39,8 +39,8 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
   preserved via a short-lived TMPDIR symlink); adds libc path shims (`/tmp`→`$TMPDIR`,
   `/bin`→`/system/bin`, `/usr/bin`→`local-opencode/bin`) and default `TMPDIR/HOME/LANG/LC_ALL`;
   `ToolEnvironment`/`TccRuntime`/`CliRuntimes` share `LANG=C.UTF-8`, `LC_ALL=C.UTF-8`, `PATH`,
-  `HOME`, `TMPDIR`. Clang pack `23.1.8-3` (`clang-23.1.8-3-arm64.zip`, 65,153,181 bytes,
-  SHA-256 `bbb577a2e28239cc48a499825d5e9f063dff2efc7ec40aec9f46d6a5a000fefa`) defaults to
+  `HOME`, `TMPDIR`. Clang pack `23.1.8-5` (`clang-23.1.8-5-arm64.zip`, 65,157,201 bytes,
+  SHA-256 `70860ae3e8b20f3c36fec2c9cf7ffbaef1c9ce36c9d6040dd94ae8a52c11c68d`) defaults to
   `aarch64-linux-android37`, uses NDK 30 headers/API36 libs mapped to API37, bundles
   `oc_compat.h`/`liboc_compat.a` (`pthread_cancel*` stubs → `ENOSYS`, `program_invocation_*`,
   `gnu_get_libc_version`), `-lrt/-lpthread/-lutil/-lcrypt/-lnsl/-lsocket/-lresolv` linker scripts,

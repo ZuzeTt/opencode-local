@@ -45,8 +45,8 @@ scripting runtimes and a self-built native payload.
   through `/system/bin/linker64` in a child with a memfd copy, fixing non-zero `__thread` `.tdata`
   initialization; static/ET_EXEC and Go paths stay as before. `libtool_loader.so` maps `/tmp` →
   `$TMPDIR`, `/bin` → `/system/bin`, `/usr/bin` → `local-opencode/bin` for dynamic pack tools and
-  sets default `TMPDIR`/`HOME`/`LANG`/`LC_ALL`. Clang pack **23.1.8-3** (65,153,181 bytes, SHA-256
-  `bbb577a2e28239cc48a499825d5e9f063dff2efc7ec40aec9f46d6a5a000fefa`) defaults to `aarch64-linux-android37`, bundles bionic/glibc compat
+  sets default `TMPDIR`/`HOME`/`LANG`/`LC_ALL`. Clang pack **23.1.8-5** (65,157,201 bytes, SHA-256
+  `70860ae3e8b20f3c36fec2c9cf7ffbaef1c9ce36c9d6040dd94ae8a52c11c68d`) defaults to `aarch64-linux-android37`, bundles bionic/glibc compat
   (`pthread_cancel*` stubs returning `ENOSYS`, `program_invocation_*`, `gnu_get_libc_version`,
   `-lrt/-lpthread/-lutil/-lcrypt/-lnsl/-lsocket/-lresolv` link scripts), warning-translates
   `-static` to dynamic, and exposes `gcc`/`g++` through the wrapper; GCC pack **1.1**

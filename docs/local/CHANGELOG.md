@@ -22,11 +22,13 @@ Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   `touch /tmp/...` via coreutils, Bash redirection, `/system/bin/sh -c`, and
   `make SHELL=/bin/sh` recipe with non-executable `./scripts/build.sh` (with and without
   `LD_PRELOAD`).
-- **Clang/GCC pack requirement unchanged:** Clang `23.1.8-3` and GCC `1.1` in
-  `ZuzeTt/opencode-local-toolchains` provide `oc_compat.h`/`liboc_compat.a` (`pthread_cancel*`
-  stubs, `program_invocation_*`, `gnu_get_libc_version`), stub `-lrt/-lpthread/...`, android37
-  default, `-static`→dynamic translation. Installed old copies show **Update / Обновить** in
-  Compilers; tap it after installing `.5` if still on `23.1.8-2`/`1.0`.
+- **Clang/GCC packs (external):** Clang `23.1.8-5` (NDK r30 stable `30.0.16248370` API 37
+  sysroot) and GCC `1.1` in `ZuzeTt/opencode-local-toolchains` provide header-free
+  `oc_compat.h` (fixes `_GNU_SOURCE` → `cpu_set_t`/`sched_setaffinity`/`sync_file_range`),
+  `liboc_compat.a` (`pthread_cancel*` stubs, `program_invocation_*`, `gnu_get_libc_version`,
+  `sync_file_range` fallback), stub `-lrt/-lpthread/...`, android37 default, `-static`→dynamic
+  translation. Installed old copies show **Update / Обновить** in Compilers; tap it after
+  installing `.5` if still on an older Clang/GCC pack.
 
 - **Phone release verification:** `OpenCode-Local-0.9.15-local.5-arm64.apk` installed over
   `0.9.15-local.4` with `adb install -r` (versionCode 29 → 30, `firstInstallTime` 2026-12-23
