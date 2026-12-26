@@ -11,13 +11,14 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix for the problems already hit (sync, huge binaries, 16 KB warning, W^X/TCC/musl, zstd loader failures, confirmation dialog, release signing/rotation, CI, etc.). |
 | [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (31 tools) + confirmation gate, hybrid JNI/CLI scripting runtimes (Python 3.14 + pip/setuptools/ensurepip, self-built QuickJS-NG, self-built TinyCC), self-built GNU CLI userland behind zstd loaders, permissions, verification, how to add more. |
 | [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including `.20` ThinLTO/packs/Python CLI/make/pkg-config/TCC/cleanup and `.21` pip/pytest command + TCC re-extraction fixes. |
-| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.8` with what was verified. |
+| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.9` with what was verified. |
 | [licenses/](licenses/) + [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) | Third-party components, license texts, corresponding-source links and written offer (GPL/LGPL compliance). |
 
 ## Current state (as of 2026‑12‑26)
 
-- Latest local version: **`0.9.15-local.8`** (versionCode 33), base upstream `android/v0.9.15`.
-  APK `OpenCode-Local-0.9.15-local.8-arm64.apk`: 114,576,799 bytes (~109 MiB), SHA-256 `584e146fc4ae06e2aa9f86a64497f62baa3fe76b2d8498ed5f2fc21a95a9aec4`.
+- Latest local version: **`0.9.15-local.9`** (versionCode 34), base upstream `android/v0.9.15`.
+  APK `OpenCode-Local-0.9.15-local.9-arm64.apk`: 114,580,895 bytes (~109 MiB), SHA-256 `7804d16662bf9328f7fb2f76f29204cf123fc47242ad93f377aeafcf75136a21`.
+- **`0.9.15-local.9` changes:** server idle-power tuning (`BUN_GC_TIMER_INTERVAL=60000`, `BUN_IDLE_GC_SECONDS=60,300,900`, `BUN_JSC_useConcurrentJIT=0`, `MIMALLOC_PURGE_DELAY=30000`, `OPENCODE_DISABLE_MODELS_FETCH=1`, `OPENCODE_DISABLE_AUTOUPDATE=1`) and background idle shutdown of the local server + foreground service after ~30 s when no session/pip/toolchain/PC-sync job is active; port preserved in prefs; see CHANGELOG for before/after measurements.
 - **`0.9.15-local.8` changes:** APK bundles NDK r28c `libc++_shared.so` (`build-python-cli.sh` copies/strips
   it into `jniLibs/arm64-v8a/`), fixing in-process `python_run` imports of C++ pip extensions
   (`ujson` verified). `python_pip` returns `{"running":true,"job":"...","status":"running"}` after

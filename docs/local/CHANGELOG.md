@@ -1,4 +1,48 @@
-## `0.9.15-local.8` (latest published, versionCode 33) — C++ extensions + background pip jobs
+## `0.9.15-local.9` (latest published, versionCode 34) — power optimization
+
+Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9>
+(versionCode 34, versionName `0.9.15-local.9`); previous published release is
+`v0.9.15-local.8`. APK `OpenCode-Local-0.9.15-local.9-arm64.apk`: 114,580,895 bytes, SHA-256
+`7804d16662bf9328f7fb2f76f29204cf123fc47242ad93f377aeafcf75136a21`, signed with the release key + v3 rotation lineage.
+
+- **Server idle power tuning:** `LocalServerRuntime` now passes `BUN_GC_TIMER_INTERVAL=60000`,
+  `BUN_IDLE_GC_SECONDS=60,300,900`, `BUN_JSC_useConcurrentJIT=0`, `MIMALLOC_PURGE_DELAY=30000`,
+  `OPENCODE_DISABLE_MODELS_FETCH=1`, `OPENCODE_DISABLE_AUTOUPDATE=1` to the local OpenCode server.
+  - Bun's GC timer default wakes every 1 s (then 30 s) and JSC concurrent JIT workers stayed
+    active even when idle; spacing the timer to 60 s and disabling concurrent JIT removed the
+    dominant idle CPU cost while retaining periodic full GC (`BUN_IDLE_GC_SECONDS` stays enabled;
+    in a debug-server test the idle full GC reclaimed ~39 MB PSS).
+  - The server cannot self-update on Android (the app has its own updater), and models are
+    bundled; disabling remote catalog fetches/update checks avoids background network work.
+- **Background idle shutdown:** `OpenCodeApplication` monitors `AppPhases`. Once the app is in the
+  background for a 30 s grace period with no active session (`/api/session/active` empty), no
+  active `python_pip` job, no toolchain install and no PC sync, it stops the local server child
+  and the foreground service (`LocalServerService.stop`). Reopening the app starts the service
+  again (`MainActivity.onStart`) and the server restarts on the saved port (port stored in
+  `local_opencode_server` prefs), so cached app/server URLs stay valid. Active sessions keep the
+  server and foreground notification alive.
+- **Measurements (phone, 30–100 s CPU windows; PSS from dumpsys):**
+  - Baseline `0.9.15-local.8` foreground idle: app ~0.6–0.9% CPU + server ~1.2–1.7% CPU
+    (total ~1.8–2.6%); app PSS ~132 MB, server PSS ~244 MB (+29 MB swap).
+  - Baseline background: app ~0.05–0.1% CPU; server stayed ~1.0–1.5% CPU and PSS ~249–312 MB
+    (+ swap); foreground service notification stayed; total ~390–450 MB.
+  - Release `0.9.15-local.9` foreground idle: app ~0–0.2% CPU, server ~0.9% CPU steady with one
+    short GC burst (~3.5% over 10 s around the 60 s GC); app PSS ~63–75 MB, server PSS ~284 MB
+    after GC (total ~347 MB, no swap).
+  - Release `.9` background: server process and foreground notification gone within ~40–48 s
+    after HOME; app only ~59 MB PSS (+23 MB swap) and ~0.07% CPU. Reopening the app restarted
+    the server on port 4096 and reconnected the event streams; data preserved.
+  - Debug build verification: same background shutdown with a non-default port (`45119`)
+    preserved across restart; stopping only after active-session/pip/toolchain/PC-sync guards
+    cleared.
+  - Standalone server tests: default idle ~3.05% CPU (GC timer + JIT) vs tuned ~0.45–0.9% CPU,
+    with PSS ~160–169 MB fresh.
+- **Release installation/verification:** `OpenCode-Local-0.9.15-local.9-arm64.apk` installed over
+  `0.9.15-local.8` with `adb install -r` (versionCode 33 → 34, `firstInstallTime` 2026-12-23
+  21:32:13 preserved, data/sessions kept); release app + server verified; debug package
+  uninstalled; official app untouched.
+
+## `0.9.15-local.8` (versionCode 33) — C++ extensions + background pip jobs
 
 Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8>
 (versionCode 33, versionName `0.9.15-local.8`); previous published release is

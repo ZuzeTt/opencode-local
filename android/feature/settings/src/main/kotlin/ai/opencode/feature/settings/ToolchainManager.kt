@@ -102,6 +102,9 @@ object ToolchainManager {
     /** Env for the local server / shell / runtimes so `libtool_loader.so` can find installed packs. */
     fun env(context: Context): Pair<String, String> = "OC_TOOLCHAINS_DIR" to root(context).path
 
+    /** True while any pack download/install job is running (keeps the foreground service alive). */
+    fun hasActiveInstall(): Boolean = synchronized(jobsLock) { jobs.values.any { !it.isCompleted } }
+
     /** Installed pack lib dirs, appended to LD_LIBRARY_PATH so compiled binaries find libc++_shared. */
     fun libraryPath(context: Context): String =
         packsDir(context).listFiles()

@@ -3,6 +3,10 @@ package ai.opencode.app
 import ai.opencode.core.dependencies.AppContext
 import ai.opencode.core.dependencies.DependencyValues
 import ai.opencode.core.haptics.AudioSessionHaptics
+import ai.opencode.app.local.LocalServerRuntime
+import ai.opencode.app.local.LocalServerService
+import ai.opencode.app.local.PythonRuntime
+import ai.opencode.app.sync.PcSync
 import ai.opencode.core.log.AppLog
 import ai.opencode.core.scene.ActiveScene
 import ai.opencode.devtools.DevTools
@@ -21,6 +25,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import android.os.Process
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.os.UserManagerCompat
 import androidx.work.Configuration
@@ -30,13 +35,18 @@ import ai.opencode.core.dependencies.dependency
 import ai.opencode.devtools.DevToolsClient
 import ai.opencode.feature.settings.AppUpdater
 import ai.opencode.feature.settings.AppVersion
+import ai.opencode.feature.settings.ToolchainManager
 import ai.opencode.feature.system.liveactivity.DictationLiveActivityClient
 import ai.opencode.feature.system.liveactivity.SessionLiveActivityClient
 import ai.opencode.feature.system.liveactivity.VoiceLiveActivityClient
 import ai.opencode.feature.voice.VoiceCallLogClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import android.util.Log
 
@@ -149,6 +159,46 @@ class OpenCodeApplication : Application(), Configuration.Provider {
         launchScope.launch {
             AppPhases.phases().collect { phase ->
                 if (phase == AppPhase.Background) launch(Dispatchers.IO) { voiceCallLog.persistOpenCalls() }
+            }
+        }
+        launchScope.launch {
+            var idleMonitor: Job? = null
+            AppPhases.phases().collect { phase ->
+                idleMonitor?.cancel()
+                idleMonitor = null
+                if (phase == AppPhase.Background) {
+                    idleMonitor = launch(Dispatchers.IO) { monitorIdleBackground() }
+                }
+            }
+        }
+    }
+
+    /**
+     * When the app is in the background and no session or background job needs the local server,
+     * stop the server child and the foreground service after a 30 s grace period. Reopening the
+     * app restarts both (MainActivity.onStart starts the service). This releases the server's
+     * ~150–250 MB PSS and its idle CPU while the phone is not being used.
+     */
+    private suspend fun monitorIdleBackground() {
+        val app = applicationContext
+        val graceMs = 30_000L
+        var idleSince = SystemClock.elapsedRealtime()
+        while (currentCoroutineContext().isActive) {
+            delay(10_000L)
+            if (!LocalServerRuntime.isRunning()) return
+            val busy = LocalServerRuntime.hasActiveSessions(app) ||
+                PythonRuntime.hasActivePipJob() ||
+                ToolchainManager.hasActiveInstall() ||
+                PcSync.hasActiveSync()
+            if (busy) {
+                idleSince = SystemClock.elapsedRealtime()
+                continue
+            }
+            if (SystemClock.elapsedRealtime() - idleSince >= graceMs) {
+                AppLog.app.notice { "Stopping idle local server in background after ${graceMs / 1000}s" }
+                runCatching { LocalServerRuntime.stopIdle(app) }
+                runCatching { LocalServerService.stop(app) }
+                return
             }
         }
     }

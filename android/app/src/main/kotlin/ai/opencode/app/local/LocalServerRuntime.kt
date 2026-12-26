@@ -2,6 +2,8 @@ package ai.opencode.app.local
 
 import android.content.Context
 import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import ai.opencode.server.OpenCodeServer
 import java.io.File
 import java.io.RandomAccessFile
@@ -52,6 +54,7 @@ object LocalServerRuntime {
     private const val PREFS = "local_opencode_server"
     private const val KEY_PASSWORD = "password"
     private const val PREFERRED_PORT = 4096
+    private const val KEY_PORT = "port"
     private const val START_TIMEOUT_MS = 30_000L
     private const val HEALTH_TIMEOUT_MS = 900
 
@@ -59,6 +62,9 @@ object LocalServerRuntime {
 
     @Volatile
     private var running: LocalServerHandle? = null
+
+    @Volatile
+    private var serverProcess: Process? = null
 
     /** The local OpenCode global config directory (`$HOME/.config/opencode`) on this phone. */
     fun localConfigDir(context: Context): File =
@@ -74,6 +80,7 @@ object LocalServerRuntime {
         val logs = File(base, "logs").apply { mkdirs() }
         val logFile = File(logs, "server.log")
         val password = password(app)
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // Start the in-app Android MCP tool bridge first; its loopback URL + Bearer token are
         // injected into the local OpenCode server via OPENCODE_CONFIG_CONTENT below.
         AndroidMcpServer.ensureStarted(app)
@@ -91,8 +98,10 @@ object LocalServerRuntime {
         // previous app process (same private password), is reused.
         running?.let { current -> if (isHealthy(current)) return current }
         running = null
+        serverProcess = null
 
-        val preferred = handleFor(PREFERRED_PORT)
+        val savedPort = prefs.getInt(KEY_PORT, PREFERRED_PORT).takeIf { it in 1024..65535 } ?: PREFERRED_PORT
+        val preferred = handleFor(savedPort)
         if (isHealthy(preferred)) {
             // A server left over from a previous app process still has the old environment
             // (e.g. no android MCP config after an update). Restart it so it picks up the current
@@ -101,7 +110,7 @@ object LocalServerRuntime {
             if (pid != null && pid != android.os.Process.myPid()) {
                 runCatching { android.os.Process.killProcess(pid) }
                 val waitUntil = SystemClock.elapsedRealtime() + 1500
-                while (SystemClock.elapsedRealtime() < waitUntil && !portAvailable(PREFERRED_PORT)) {
+                while (SystemClock.elapsedRealtime() < waitUntil && !portAvailable(savedPort)) {
                     try {
                         Thread.sleep(50)
                     } catch (_: InterruptedException) {
@@ -121,8 +130,9 @@ object LocalServerRuntime {
         if (!binary.canExecute() && !binary.setExecutable(true)) {
             throw LocalServerException("The bundled OpenCode server is not executable (${binary.path}).")
         }
-        val port = if (portAvailable(PREFERRED_PORT)) PREFERRED_PORT else freePort()
+        val port = if (portAvailable(savedPort)) savedPort else freePort()
         val target = handleFor(port)
+        prefs.edit().putInt(KEY_PORT, port).apply()
 
         runCatching { logFile.writeText("") }
 
@@ -147,6 +157,18 @@ object LocalServerRuntime {
         val processBuilderEnv = ToolEnvironment.baseVariables(app).apply {
             put("OPENCODE_PASSWORD", password)
             put("OPENCODE_CONFIG_CONTENT", AndroidMcpServer.configContent())
+            // Phone-specific power tuning. Bun's GC timer defaults to waking every second (then
+            // every 30 s) and JSC concurrent JIT workers stay active; on a phone server that is
+            // idle most of the time that was the dominant idle CPU cost. Keep periodic GC for
+            // memory reclamation but space it to 60 s, and disable remote model-catalog /
+            // self-update checks (the app has its own updater; models are bundled). Mimalloc v3 wakes
+            // its mi-scavenger every 100 ms to purge freed pages; 30 s keeps idle scavenger CPU down.
+            put("BUN_GC_TIMER_INTERVAL", "60000")
+            put("BUN_IDLE_GC_SECONDS", "60,300,900")
+            put("BUN_JSC_useConcurrentJIT", "0")
+            put("MIMALLOC_PURGE_DELAY", "30000")
+            put("OPENCODE_DISABLE_MODELS_FETCH", "1")
+            put("OPENCODE_DISABLE_AUTOUPDATE", "1")
             // Store attached images/media as deduplicated blobs and name their saved read-only
             // paths in the model request ("The attached file ... is also saved at ..."), so the
             // agent can open attached images as files with its file tools (media_blob flag).
@@ -161,6 +183,7 @@ object LocalServerRuntime {
         } catch (error: Exception) {
             throw LocalServerException("Couldn’t start the local OpenCode server: ${error.message ?: error.javaClass.simpleName}")
         }
+        serverProcess = process
 
         val deadline = SystemClock.elapsedRealtime() + START_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
@@ -169,6 +192,7 @@ object LocalServerRuntime {
                 return target
             }
             if (!process.isAlive) {
+                serverProcess = null
                 throw LocalServerException(
                     "The local OpenCode server exited during start-up (exit code ${process.exitValue()}).\n\n${logTail(logFile)}",
                 )
@@ -180,7 +204,68 @@ object LocalServerRuntime {
                 throw LocalServerException("Starting the local OpenCode server was interrupted.")
             }
         }
+        serverProcess = null
         throw LocalServerException("The local OpenCode server didn’t answer within ${START_TIMEOUT_MS / 1000} seconds.\n\n${logTail(logFile)}")
+    }
+
+    /** True while this process knows about a local server handle. */
+    fun isRunning(): Boolean = running != null
+
+    /**
+     * Checks the server's own active-session map; true if any session is running (or the answer
+     * could not be read — conservative: never stop the server on an uncertain check).
+     */
+    fun hasActiveSessions(context: Context): Boolean {
+        val current = running ?: return false
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL("${current.url}/api/session/active").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 3_000
+                readTimeout = 3_000
+                requestMethod = "GET"
+                setRequestProperty("Authorization", basicAuthorization(current.username, current.password))
+            }
+            if (connection.responseCode != 200) return true
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val match = Regex("\"data\"\\s*:\\s*\\{([^}]*)\\}").find(body) ?: return true
+            match.groupValues[1].isNotBlank()
+        } catch (_: Exception) {
+            true
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    /**
+     * Stops the local server child (and any leftover server on the same loopback port) when the app
+     * is backgrounded and has no active sessions or background jobs. Called under the same lock as
+     * ensureStarted; the service is stopped by the caller.
+     */
+    fun stopIdle(context: Context): Boolean = lock.withLock {
+        val app = context.applicationContext
+        val current = running ?: return false
+        running = null
+        val proc = serverProcess
+        serverProcess = null
+        val pid = serverPid(current)
+        if (proc != null) {
+            runCatching { proc.destroy() }
+            runCatching { proc.waitFor(2, java.util.concurrent.TimeUnit.SECONDS) }
+            if (proc.isAlive) runCatching { proc.destroyForcibly() }
+        } else if (pid != null && pid != android.os.Process.myPid()) {
+            runCatching { Os.kill(pid, OsConstants.SIGTERM) }
+            val deadline = SystemClock.elapsedRealtime() + 2000
+            while (SystemClock.elapsedRealtime() < deadline && !portAvailable(current.port)) {
+                try {
+                    Thread.sleep(50)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+            if (portAvailable(current.port)) runCatching { Os.kill(pid, OsConstants.SIGKILL) }
+        }
+        true
     }
 
     /** Non-blocking process handle is kept by [process]; the server stays a child of this app. */

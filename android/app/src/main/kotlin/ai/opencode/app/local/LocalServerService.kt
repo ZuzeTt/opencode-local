@@ -57,6 +57,13 @@ class LocalServerService : Service() {
             context.applicationContext.startForegroundService(intent)
         }
 
+        /** Stops the foreground service (used after the idle background server shutdown). */
+        fun stop(context: Context) {
+            runCatching {
+                context.applicationContext.stopService(Intent(context.applicationContext, LocalServerService::class.java))
+            }
+        }
+
         fun createChannel(context: Context) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             if (manager.getNotificationChannel(CHANNEL_ID) != null) return

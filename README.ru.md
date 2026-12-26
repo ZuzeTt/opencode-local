@@ -10,20 +10,30 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.15-local.8`
+## Текущий релиз: `0.9.15-local.9`
 
 | | |
 | --- | --- |
-| Версия | `0.9.15-local.8` (versionCode 33) |
-| APK | `OpenCode-Local-0.9.15-local.8-arm64.apk` — **114 576 799 байт** |
-| SHA-256 | `584e146fc4ae06e2aa9f86a64497f62baa3fe76b2d8498ed5f2fc21a95a9aec4` |
+| Версия | `0.9.15-local.9` (versionCode 34) |
+| APK | `OpenCode-Local-0.9.15-local.9-arm64.apk` — **114 580 895 байт** |
+| SHA-256 | `7804d16662bf9328f7fb2f76f29204cf123fc47242ad93f377aeafcf75136a21` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
 
+- **Оптимизация энергопотребления: низкий idle CPU и остановка сервера в фоне (`.9`)** — сервер
+  теперь запускается с таймером Bun GC раз в 60 с (вместо раза в секунду / 30 с), синхронным JSC
+  JIT (`BUN_JSC_useConcurrentJIT=0`) и отключёнными проверками каталога моделей / автообновления;
+  это примерно вдвое снижает idle CPU сервера при сохранении периодической очистки памяти. Когда
+  приложение уходит в фон и ~30 с нет активных сессий, pip-задач, установки тулчейнов или
+  синхронизации с ПК, локальный сервер и foreground-сервис останавливаются автоматически; при
+  открытии приложения сервер поднимается на том же порту. На телефоне это освобождает ~150–300 МБ
+  PSS и оставшийся CPU сервера в фоне (только приложение ~59 МБ PSS, 0.07% CPU); idle CPU на
+  переднем плане снижается с ~1.8–2.6% до ~0.9–1.1% (плюс короткий burst GC раз в 60 с), app PSS
+  ~63–75 МБ, server PSS ~284 МБ после GC (подробности в CHANGELOG).
 - **C++ расширения pip и фоновые задачи pip (`.8`)** — в APK теперь входит `libc++_shared.so`
   (тот же stripped-рантайм NDK r28c, что в паке Clang), поэтому C++-расширения из sdist (например
   `ujson`) импортируются и во встроенном (`python_run`), а не только в CLI `python3` (раньше —
@@ -175,8 +185,8 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.15-local.8-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8) и
+Скачайте `OpenCode-Local-0.9.15-local.9-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9) и
 установите поверх текущей версии (или обновитесь в «Настройки → Обновления» внутри приложения):
 
 ```sh
@@ -184,7 +194,7 @@ adb install -r OpenCode-Local-0.9.15-local.8-arm64.apk
 ```
 
 Встроенный апдейтер появляется начиная с `0.9.15-local.1`: если у вас `0.9.15-local.1` или
-новее, установите `.8` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
+новее, установите `.9` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
 апдейтера), установите `.1`+ один раз вручную, а следующие релизы можно ставить из
 «Настройки → Обновления».
 
@@ -205,7 +215,7 @@ Rust с целью `aarch64-linux-android`, host Python 3.14, а также clan
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.8 OC_VERSION_CODE=33 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.9 OC_VERSION_CODE=34 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

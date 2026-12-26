@@ -183,6 +183,8 @@ object PythonRuntime {
         }
     }
 
+    fun hasActivePipJob(): Boolean = activePipJob.get() != null
+
     fun pipStatus(context: Context, jobId: String): String {
         val id = jobId.trim()
         val job = pipJobs[id]

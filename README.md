@@ -9,21 +9,31 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.15-local.8`
+## Current release: `0.9.15-local.9`
 
 | | |
 | --- | --- |
-| Version | `0.9.15-local.8` (versionCode 33) |
-| APK | `OpenCode-Local-0.9.15-local.8-arm64.apk` — **114,576,799 bytes** |
-| SHA-256 | `584e146fc4ae06e2aa9f86a64497f62baa3fe76b2d8498ed5f2fc21a95a9aec4` |
+| Version | `0.9.15-local.9` (versionCode 34) |
+| APK | `OpenCode-Local-0.9.15-local.9-arm64.apk` — **114,580,895 bytes** |
+| SHA-256 | `7804d16662bf9328f7fb2f76f29204cf123fc47242ad93f377aeafcf75136a21` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 | Fork base | upstream `android/v0.9.15` (latest official Android release) |
 
 ## Highlights
 
+- **Power optimization: low idle CPU and background server shutdown (`.9`)** — the bundled
+  server now runs with Bun's GC timer spaced to 60 s (instead of every 1 s / 30 s), synchronous JSC
+  JIT (`BUN_JSC_useConcurrentJIT=0`), and remote model-catalog / self-update checks disabled; this
+  cuts idle server CPU roughly in half while retaining periodic memory reclamation. When the app
+  is backgrounded and no session, pip job, toolchain install or PC sync is active for ~30 s, the
+  local server + foreground service are stopped automatically; reopening the app restarts the
+  server on the same port. On the phone this releases the entire server process (~284 MB PSS) and
+  its idle CPU while backgrounded (app alone ~59 MB PSS, 0.07% CPU); foreground idle drops from
+  ~1.8–2.6% to ~0.9–1.1% CPU (plus a short 60 s GC burst), app PSS ~63–75 MB, server PSS
+  ~284 MB after GC (see CHANGELOG).
 - **C++ pip extensions + background pip jobs (`.8`)** — the APK now bundles `libc++_shared.so`
   (same stripped NDK r28c runtime as the Clang pack), so C++ extensions built from sdists (e.g.
   `ujson`) import in in-process `python_run` too (previously `dlopen failed: library
@@ -165,8 +175,8 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.15-local.8-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8), then install
+Download `OpenCode-Local-0.9.15-local.9-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9), then install
 in place (or update from Settings → Updates inside the app):
 
 ```sh
@@ -174,7 +184,7 @@ adb install -r OpenCode-Local-0.9.15-local.8-arm64.apk
 ```
 
 The in-app updater ships starting with `0.9.15-local.1`: if you are on `0.9.15-local.1` or newer,
-install `.8` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
+install `.9` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
 install `.1`+ once manually, then future releases can be installed from Settings → Updates.
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -194,7 +204,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.8 OC_VERSION_CODE=33 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.9 OC_VERSION_CODE=34 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 

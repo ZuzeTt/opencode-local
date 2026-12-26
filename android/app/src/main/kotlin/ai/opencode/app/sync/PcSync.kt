@@ -127,7 +127,25 @@ object PcSync {
         "db", "sqlite", "sqlite3",
     )
 
+    @Volatile
+    private var activeSyncs = 0
+
+    fun hasActiveSync(): Boolean = activeSyncs > 0
+
     suspend fun sync(
+        context: Context,
+        pc: OpenCodeServer,
+        onProgress: (PcSyncProgress) -> Unit = {},
+    ): PcSyncResult {
+        synchronized(this) { activeSyncs++ }
+        return try {
+            syncInternal(context, pc, onProgress)
+        } finally {
+            synchronized(this) { activeSyncs = maxOf(0, activeSyncs - 1) }
+        }
+    }
+
+    private suspend fun syncInternal(
         context: Context,
         pc: OpenCodeServer,
         onProgress: (PcSyncProgress) -> Unit = {},
