@@ -1,4 +1,45 @@
-## `0.9.15-local.5` (latest published, versionCode 30)
+## `0.9.15-local.6` (latest published, versionCode 31)
+
+Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6>
+(versionCode 31, versionName `0.9.15-local.6`); previous published release is
+`v0.9.15-local.5`. APK `OpenCode-Local-0.9.15-local.6-arm64.apk`: 113,683,713 bytes, SHA-256
+`e488992dfcbff3eda72258d5a0766ba73ac78e643635446a4c794845a58fa0ec`, signed with the release key + v3 rotation lineage.
+
+- **Loader program identity / `argv[0]` / Perl `$^X`:** `scripts/tool_loader.c` now exports
+  `readlink`/`readlinkat` and answers `/proc/self/exe` with the invoked multicall wrapper path
+  (`local-opencode/bin/<tool>`, or the `oc-run <path>` payload), sets the loaded tool's `argv[0]`
+  to that path, and exports `OC_PROGRAM_NAME` / `OC_PROGRAM_PATH`. `perl -e 'print $^X'` now prints
+  the working `local-opencode/bin/perl` wrapper instead of `lib/libtool_loader.so`, fixing OpenSSL
+  Makefiles that stored `$^X` in `PERL=`. Validated with bionic x86_64 runtime under qemu: a
+  dynamically loaded payload calling `readlink("/proc/self/exe")` receives the wrapper path both
+  when invoked by full path and by basename `argv[0]`.
+- **`ToolEnvironment` DNS search:** exports `OPENCODE_DNS_SEARCH` from
+  `LinkProperties.getDomains()` alongside `OPENCODE_DNS_SERVERS`.
+- **Clang pack `23.1.8-6`** (`clang-23.1.8-6-arm64.zip`, 65,157,201 bytes, SHA-256
+  `a6235f7e6149b35d7c7e84e35885fb8cc6405dc23240c6d701ddd9e1c6b9aab6`): manifest adds `ld` and
+  `aarch64-linux-android-ld` commands backed by LLD (GNU flavor via argv[0]); `clang -print-prog-name=ld`
+  resolves through PATH to an absolute wrapper path and curl/OpenSSL configure find the linker
+  without `LD=.../ld.lld`. Wrapper/sysroot payload unchanged from `23.1.8-5`.
+- **Build-tools pack `1.4`** (`build-tools-1.4-arm64.zip`, 24,084,638 bytes, SHA-256
+  `0b04ba68398a32e18773ac153cbbec905ec2b6a7cfce7e668a0af9aa7e8d9714`): packages CMake 4.5.2
+  `share/cmake-4.5/Templates/` (`CPack.GenericWelcome.txt`, etc.), fixing CPack configure failures
+  such as fmt with `FMT_MASTER_PROJECT=ON`.
+- **Go-tools pack `1.3`** (`go-tools-1.3-arm64.zip`, 84,334,473 bytes, SHA-256
+  `600eb5a3350bad5b62451e2bb4fc2ba6327146b86aef82be58da4e1f355c59be`): Go 1.27.5 rebuilt with
+  `patches/go/0004-android-dns-env.patch`; on Android the pure-Go DNS resolver reads
+  `OPENCODE_DNS_SERVERS` / `OPENCODE_DNS_SEARCH` instead of `/etc/resolv.conf` (fixes
+  `lookup proxy.golang.org: connection refused` for `CGO_ENABLED=0` programs / Go tools even when
+  `GODEBUG=netdns=cgo` is ignored). `gh`, `shfmt`, `dlv` rebuilt with patched stdlib;
+  `patches/go/0005-executable-env.patch` makes `os.Executable()` honor `OC_PROGRAM_PATH`.
+- **`-static` note:** remapped to dynamic linking with the `oc-clang` warning remains intentional
+  (bionic has no static libc); it does not block builds.
+- **Verification:** release APK `aapt2` confirms versionCode 31 / versionName `0.9.15-local.6`; embedded
+  `lib/arm64-v8a/libtool_loader.so` exports `readlink`/`readlinkat` and matches the rebuilt
+  `jniLibs` binary; Go DNS patch exercised with overlaid host build (`OPENCODE_DNS_SERVERS=1.1.1.1`
+  → `example.com` resolved) and `os.Executable()` env override tested. Packs uploaded to
+  `packs-v1`; manifest pushed to `main` (`33d9d78`).
+
+## `0.9.15-local.5` (versionCode 30)
 
 Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.5>
 (versionCode 30, versionName `0.9.15-local.5`); previous published release is

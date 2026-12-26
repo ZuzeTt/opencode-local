@@ -65,6 +65,7 @@ static int g_loaded_main;
 static char g_files_dir[PATH_MAX];
 static char g_bin_dir[PATH_MAX];
 static char g_tmp_dir[PATH_MAX];
+static char g_prog_path[PATH_MAX];
 
 static long raw_write_fd(int fd, const void *buf, long len) {
 #if defined(__aarch64__)
@@ -364,6 +365,25 @@ OC_EXPORT int rename(const char *oldpath, const char *newpath) {
   const char *o = oc_map_path(oldpath, oldm, sizeof oldm);
   const char *n = oc_map_path(newpath, newm, sizeof newm);
   return (int)syscall(SYS_renameat, AT_FDCWD, o, AT_FDCWD, n);
+}
+
+/* In-process tools (Perl, CMake, ...) must not see the loader stub as their own executable.
+ * Linux/Android tools commonly readlink("/proc/self/exe") to discover $^X / current_exe;
+ * report the multicall wrapper path in local-opencode/bin/<tool> instead. */
+OC_EXPORT ssize_t readlink(const char *path, char *buf, size_t size) {
+  if (path && !strcmp(path, "/proc/self/exe") && g_prog_path[0]) {
+    size_t n = strlen(g_prog_path);
+    if (n > size) n = size;
+    if (n && buf) memcpy(buf, g_prog_path, n);
+    return (ssize_t)n;
+  }
+  return (ssize_t)syscall(SYS_readlinkat, AT_FDCWD, path, buf, size);
+}
+
+OC_EXPORT ssize_t readlinkat(int dirfd, const char *path, char *buf, size_t size) {
+  if ((dirfd == AT_FDCWD || dirfd < 0) && path && !strcmp(path, "/proc/self/exe") && g_prog_path[0])
+    return readlink(path, buf, size);
+  return (ssize_t)syscall(SYS_readlinkat, dirfd, path, buf, size);
 }
 
 static char *expand_root(const char *value) {
@@ -885,6 +905,27 @@ static void setup_default_env(const char *root) {
   }
 }
 
+static void set_program_path(const char *arg0) {
+  if (!arg0 || !*arg0) arg0 = g_cmd ? g_cmd : "tool";
+  if (arg0[0] == '/') {
+    snprintf(g_prog_path, sizeof g_prog_path, "%s", arg0);
+  } else if (strchr(arg0, '/')) {
+    char cwd[PATH_MAX];
+    if (getcwd(cwd, sizeof cwd))
+      snprintf(g_prog_path, sizeof g_prog_path, "%s/%s", cwd, arg0);
+    else
+      snprintf(g_prog_path, sizeof g_prog_path, "%s", arg0);
+  } else {
+    const char *bin = g_bin_dir[0] ? g_bin_dir : getenv("OPENCODE_BIN");
+    if (bin && *bin)
+      snprintf(g_prog_path, sizeof g_prog_path, "%s/%s", bin, arg0);
+    else
+      snprintf(g_prog_path, sizeof g_prog_path, "%s", arg0);
+  }
+  setenv("OC_PROGRAM_NAME", g_prog_path, 1);
+  setenv("OC_PROGRAM_PATH", g_prog_path, 1);
+}
+
 static int elf_is_static_or_exec(const char *path) {
   int fd = open(path, O_RDONLY | O_CLOEXEC);
   if (fd < 0) return 0;
@@ -1044,6 +1085,9 @@ int main(int argc, char **argv, char **envp) {
     argc -= 1;
   }
 
+  /* Remember the invoked tool path (for argv[0] and /proc/self/exe emulation). */
+  set_program_path(argc > 0 ? argv[0] : cmd);
+
   /* Script tools (meson/autoconf/automake/...) live in app-private storage, which Android W^X
    * forbids executing directly. Run them through an interpreter already in PATH (bundled bash or
    * the app's standalone python3), passing the pack script path as the first argument. */
@@ -1076,7 +1120,7 @@ int main(int argc, char **argv, char **envp) {
   char **nargv = calloc((size_t)argc + extra + 1, sizeof(char *));
   if (!nargv) return 127;
   int out = 0;
-  nargv[out++] = argv[0];
+  nargv[out++] = g_prog_path[0] ? g_prog_path : argv[0];
   if (!is_cc1) for (int i = 0; i < cfg.n_args; i++) nargv[out++] = cfg.args[i];
   for (int i = 1; i < argc; i++) nargv[out++] = argv[i];
   nargv[out] = NULL;

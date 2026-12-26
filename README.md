@@ -9,21 +9,29 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.15-local.5`
+## Current release: `0.9.15-local.6`
 
 | | |
 | --- | --- |
-| Version | `0.9.15-local.5` (versionCode 30) |
-| APK | `OpenCode-Local-0.9.15-local.5-arm64.apk` — **113,687,809 bytes** |
-| SHA-256 | `01780828ce67aa0a62db83e1df7957466ae0ce8c503a86fbfde458317dd62a65` |
+| Version | `0.9.15-local.6` (versionCode 31) |
+| APK | `OpenCode-Local-0.9.15-local.6-arm64.apk` — **113,683,713 bytes** |
+| SHA-256 | `e488992dfcbff3eda72258d5a0766ba73ac78e643635446a4c794845a58fa0ec` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.5> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 | Fork base | upstream `android/v0.9.15` (latest official Android release) |
 
 ## Highlights
 
+- **Loader identity, `ld` alias, CMake Templates and Go DNS (`.6`)** — `libtool_loader.so` now
+  interposes `readlink`/`readlinkat` for `/proc/self/exe`, passes the multicall wrapper path as
+  `argv[0]` and exports `OC_PROGRAM_NAME`/`OC_PROGRAM_PATH`, so Perl `$^X` is the wrapper (not
+  `libtool_loader.so`) and OpenSSL Makefiles work. Toolchain packs: Clang `23.1.8-6` adds `ld` /
+  `aarch64-linux-android-ld` via LLD GNU driver (`-print-prog-name=ld` resolves to an absolute
+  path); build-tools `1.4` bundles CMake `Templates/` for CPack; go-tools `1.3` patches Go's pure
+  resolver to use `OPENCODE_DNS_SERVERS`/`OPENCODE_DNS_SEARCH` (plus `OPENCODE_DNS_SEARCH` in
+  `ToolEnvironment`) and makes `os.Executable()` honor `OC_PROGRAM_PATH`.
 - **LD_PRELOAD exec/path shim for every child process (`.5`)** — new `liboc_exec_shim.so` is
   injected via `LD_PRELOAD` into app-spawned processes (mksh, Python, Perl, dynamic CLI): it
   emulates `execve/execvp/execvpe/execl*/posix_spawn*/fexecve` for app-private targets (ELF→
@@ -141,16 +149,16 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.15-local.5-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.5), then install
+Download `OpenCode-Local-0.9.15-local.6-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6), then install
 in place (or update from Settings → Updates inside the app):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.5-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.6-arm64.apk
 ```
 
 The in-app updater ships starting with `0.9.15-local.1`: if you are on `0.9.15-local.1` or newer,
-install `.5` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
+install `.6` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
 install `.1`+ once manually, then future releases can be installed from Settings → Updates.
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -170,7 +178,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.5 OC_VERSION_CODE=30 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.6 OC_VERSION_CODE=31 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 

@@ -11,13 +11,21 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix for the problems already hit (sync, huge binaries, 16 KB warning, W^X/TCC/musl, zstd loader failures, confirmation dialog, release signing/rotation, CI, etc.). |
 | [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (31 tools) + confirmation gate, hybrid JNI/CLI scripting runtimes (Python 3.14 + pip/setuptools/ensurepip, self-built QuickJS-NG, self-built TinyCC), self-built GNU CLI userland behind zstd loaders, permissions, verification, how to add more. |
 | [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including `.20` ThinLTO/packs/Python CLI/make/pkg-config/TCC/cleanup and `.21` pip/pytest command + TCC re-extraction fixes. |
-| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.5` with what was verified. |
+| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.6` with what was verified. |
 | [licenses/](licenses/) + [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) | Third-party components, license texts, corresponding-source links and written offer (GPL/LGPL compliance). |
 
-## Current state (as of 2026‑12‑25)
+## Current state (as of 2026‑12‑26)
 
-- Latest local version: **`0.9.15-local.5`** (versionCode 30), base upstream `android/v0.9.15`.
-  APK `OpenCode-Local-0.9.15-local.5-arm64.apk`: 113,687,809 bytes (~108 MiB), SHA-256 `01780828ce67aa0a62db83e1df7957466ae0ce8c503a86fbfde458317dd62a65`.
+- Latest local version: **`0.9.15-local.6`** (versionCode 31), base upstream `android/v0.9.15`.
+  APK `OpenCode-Local-0.9.15-local.6-arm64.apk`: 113,683,713 bytes (~108 MiB), SHA-256 `e488992dfcbff3eda72258d5a0766ba73ac78e643635446a4c794845a58fa0ec`.
+- **`0.9.15-local.6` changes:** `libtool_loader.so` reports the multicall wrapper path for
+  `/proc/self/exe` (via exported `readlink`/`readlinkat`), normalises `argv[0]` and exports
+  `OC_PROGRAM_NAME`/`OC_PROGRAM_PATH` (fixes Perl `$^X` in OpenSSL Makefiles);
+  `ToolEnvironment` exports `OPENCODE_DNS_SEARCH` next to `OPENCODE_DNS_SERVERS`. Packs: Clang
+  `23.1.8-6` adds `ld`/`aarch64-linux-android-ld` → LLD GNU driver (`-print-prog-name=ld` absolute
+  path); build-tools `1.4` adds CMake `share/cmake-4.5/Templates/` for CPack; go-tools `1.3` pure-Go
+  resolver reads `OPENCODE_DNS_SERVERS`/`OPENCODE_DNS_SEARCH` (no `/etc/resolv.conf` needed) and
+  `os.Executable()` honours `OC_PROGRAM_PATH`; `gh`/`shfmt`/`dlv` rebuilt with patched stdlib.
 - **`0.9.15-local.5` changes:** new `liboc_exec_shim.so` injected via `LD_PRELOAD` into all
   app-spawned processes (mksh, Python, Perl, dynamic CLI) — emulates `execve/execvp/execvpe/execl/
   posix_spawn*/fexecve` for app-private ELF/scripts and maps `/tmp`/`/bin`/`/usr/bin`; static

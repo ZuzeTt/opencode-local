@@ -99,7 +99,7 @@ PATH, or configure `buildPython` in `OpenCodePlugins.kt`).
 ```sh
 cd android
 ANDROID_HOME=/mnt/disk_sdb3/Android-Studio/Sdk JAVA_HOME=/usr/lib/jvm/openjdk-25 \
-  OC_VERSION_NAME=0.9.15-local.4 OC_VERSION_CODE=29 \
+  OC_VERSION_NAME=0.9.15-local.6 OC_VERSION_CODE=31 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ../scripts/sign-release.sh
 ```
@@ -112,18 +112,19 @@ the debug keystore). `scripts/sign-release.sh` then signs
 lineage (`--v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true`, and
 `--lineage keystore/rotation.lin --rotation-min-sdk-version 33` when the lineage file exists),
 verifies with `apksigner verify --print-certs`, and chmods the result. Output is
-`android/app/build/outputs/apk/release/app-release.apk` (`0.9.15-local.5`: 113,687,809 bytes, ~108 MiB;
-`0.9.15-local.4`: 113,671,347 bytes).
+`android/app/build/outputs/apk/release/app-release.apk` (`0.9.15-local.6`: 113,683,713 bytes, ~108 MiB;
+`0.9.15-local.5`: 113,687,809 bytes).
 Debug compile check: `./gradlew :app:compileDebugKotlin --console=plain -x lint` (~7 s incremental).
 
 `OC_VERSION_NAME`/`OC_VERSION_CODE` are read from env in `app/build.gradle.kts`; bump
-`versionCode` on every update (current 30; it stays globally monotonic even when the local
+`versionCode` on every update (current 31; it stays globally monotonic even when the local
 counter resets with a new upstream main version). Copy the signed release APK to repo root as
 `OpenCode-Local-<version>-arm64.apk` (gitignored) and compute `sha256sum` for the README/release.
-Build `0.9.15-local.5` (versionCode 30, base upstream `android/v0.9.15`) is **published** as release
-`v0.9.15-local.5`; adds `LD_PRELOAD` `liboc_exec_shim.so` for mksh/Python/Perl/dynamic CLI exec
-emulation and `/tmp` mapping, plus static make/coreutils exec fallback. Previous published release
-is `v0.9.15-local.4`.
+Build `0.9.15-local.6` (versionCode 31, base upstream `android/v0.9.15`) is **published** as release
+`v0.9.15-local.6`; adds loader `/proc/self/exe` + `argv[0]` identity (`OC_PROGRAM_PATH`), `OPENCODE_DNS_SEARCH`,
+and pack updates Clang `23.1.8-6` (`ld`/`aarch64-linux-android-ld`), build-tools `1.4` (CMake
+`Templates/`), go-tools `1.3` (pure-Go DNS env + `os.Executable`). Previous published release is
+`v0.9.15-local.5`.
 
 ## Downloadable toolchain packs (`.19`)
 
@@ -296,13 +297,13 @@ adb -s <device> shell dumpsys package ai.opencode.mobilecode.local | grep -E 've
     --repo ZuzeTt/opencode-local --title "OpenCode Local <version> (arm64)" --notes "…"
   ```
   Release URL pattern: `https://github.com/ZuzeTt/opencode-local/releases/tag/v<version>`.
-  **Status (2026‑12‑25):** latest published release is
-  `v0.9.15-local.5` (<https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.5>,
-  versionCode 30, APK `OpenCode-Local-0.9.15-local.5-arm64.apk`, 113,687,809 bytes, SHA-256
-  `01780828ce67aa0a62db83e1df7957466ae0ce8c503a86fbfde458317dd62a65`).
-  Previous published release: `v0.9.15-local.4` (versionCode 29, APK
-  `OpenCode-Local-0.9.15-local.4-arm64.apk`, 113,671,347 bytes, SHA-256
-  `c0562bdcb4e6f8bad921119b25ba1e361edaf921630dff444735f4b82a271a14`); `v0.9.15-local.3` is older.
+  **Status (2026‑12‑26):** latest published release is
+  `v0.9.15-local.6` (<https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6>,
+  versionCode 31, APK `OpenCode-Local-0.9.15-local.6-arm64.apk`, 113,683,713 bytes, SHA-256
+  `e488992dfcbff3eda72258d5a0766ba73ac78e643635446a4c794845a58fa0ec`).
+  Previous published release: `v0.9.15-local.5` (versionCode 30, APK
+  `OpenCode-Local-0.9.15-local.5-arm64.apk`, 113,687,809 bytes, SHA-256
+  `01780828ce67aa0a62db83e1df7957466ae0ce8c503a86fbfde458317dd62a65`); `v0.9.15-local.4` is older.
   Do not publish future releases until the user explicitly asks.
 - README files live at root in English and Russian only: `README.md` (English + language switcher
   to Russian), `README.ru.md`. The older non-English/Russian translations were removed in `.17`;

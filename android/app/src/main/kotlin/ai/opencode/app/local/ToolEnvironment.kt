@@ -59,6 +59,8 @@ object ToolEnvironment {
         env[toolchainsKey] = toolchainsValue
         val dns = dnsServers(context)
         if (dns.isNotEmpty()) env["OPENCODE_DNS_SERVERS"] = dns.joinToString(",")
+        val dnsSearch = dnsSearchDomains(context)
+        if (dnsSearch.isNotEmpty()) env["OPENCODE_DNS_SEARCH"] = dnsSearch.joinToString(",")
         return env
     }
 
@@ -69,6 +71,14 @@ object ToolEnvironment {
         props.dnsServers.mapNotNull { address ->
             address.hostAddress?.substringBefore('%')?.trim()?.takeIf { it.isNotEmpty() }
         }.distinct()
+    }.getOrDefault(emptyList())
+
+    fun dnsSearchDomains(context: Context): List<String> = runCatching {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return emptyList()
+        val network = cm.activeNetwork ?: return emptyList()
+        val props = cm.getLinkProperties(network) ?: return emptyList()
+        val domains = props.domains ?: return emptyList()
+        domains.split(',', ' ', '\t', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     }.getOrDefault(emptyList())
 
     fun asJson(context: Context): JsonObject = buildJsonObject {

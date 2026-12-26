@@ -10,20 +10,28 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.15-local.5`
+## Текущий релиз: `0.9.15-local.6`
 
 | | |
 | --- | --- |
-| Версия | `0.9.15-local.5` (versionCode 30) |
-| APK | `OpenCode-Local-0.9.15-local.5-arm64.apk` — **113 687 809 байт** |
-| SHA-256 | `01780828ce67aa0a62db83e1df7957466ae0ce8c503a86fbfde458317dd62a65` |
+| Версия | `0.9.15-local.6` (versionCode 31) |
+| APK | `OpenCode-Local-0.9.15-local.6-arm64.apk` — **113 683 713 байт** |
+| SHA-256 | `e488992dfcbff3eda72258d5a0766ba73ac78e643635446a4c794845a58fa0ec` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.5> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
 
+- **Идентичность загрузчика, `ld`, шаблоны CMake и DNS Go (`.6`)** — `libtool_loader.so` теперь
+  перехватывает `readlink`/`readlinkat` для `/proc/self/exe`, передаёт путь multicall-обёртки в
+  `argv[0]` и экспортирует `OC_PROGRAM_NAME`/`OC_PROGRAM_PATH`, поэтому `$^X` Perl — это обёртка
+  (а не `libtool_loader.so`) и Makefile OpenSSL работают. Паки: Clang `23.1.8-6` добавляет `ld` /
+  `aarch64-linux-android-ld` через GNU-драйвер LLD (`-print-prog-name=ld` возвращает абсолютный
+  путь); build-tools `1.4` содержит CMake `Templates/` для CPack; go-tools `1.3` патчит чистый
+  Go-resolver на `OPENCODE_DNS_SERVERS`/`OPENCODE_DNS_SEARCH` (плюс `OPENCODE_DNS_SEARCH` в
+  `ToolEnvironment`) и учит `os.Executable()` учитывать `OC_PROGRAM_PATH`.
 - **LD_PRELOAD exec/path-шим для всех дочерних процессов (`.5`)** — новый
   `liboc_exec_shim.so` подставляется через `LD_PRELOAD` во все процессы, запущенные приложением
   (mksh, Python, Perl, динамические CLI): эмулирует `execve/execvp/execvpe/execl*/posix_spawn*/`
@@ -149,16 +157,16 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.15-local.5-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.5) и
+Скачайте `OpenCode-Local-0.9.15-local.6-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6) и
 установите поверх текущей версии (или обновитесь в «Настройки → Обновления» внутри приложения):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.5-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.6-arm64.apk
 ```
 
 Встроенный апдейтер появляется начиная с `0.9.15-local.1`: если у вас `0.9.15-local.1` или
-новее, установите `.5` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
+новее, установите `.6` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
 апдейтера), установите `.1`+ один раз вручную, а следующие релизы можно ставить из
 «Настройки → Обновления».
 
@@ -179,7 +187,7 @@ Rust с целью `aarch64-linux-android`, а также clang, cmake, make, pe
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.5 OC_VERSION_CODE=30 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.6 OC_VERSION_CODE=31 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 
