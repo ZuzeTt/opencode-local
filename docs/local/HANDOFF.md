@@ -326,7 +326,7 @@ Read first: [README.md](README.md), then [ARCHITECTURE.md](ARCHITECTURE.md), [PC
 - PyJWT RS256 still blocked on missing cryptography cp314 Android wheel (HS256 works).
 - APK `.13`: 159,988,888 bytes (~153 MB); installed in place; commit/release `v0.9.11-local.15`.
 
-## Feature: GNU userland + pip source-build fix (`.12`) — legacy Termux packages (self-built in `.16`)
+## Feature: GNU userland + pip source-build workaround (`.12`) — legacy Termux packages (self-built in `.16`; superseded by real source builds in `.7`)
 
 - `android_python_pip` adds `--only-binary=:all:` by default for `install`, so pip no longer falls
   back to sdists and never crashes in Android build isolation (`app_process64` →

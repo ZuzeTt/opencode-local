@@ -104,12 +104,15 @@ No dangerous permission needed:
 - `toolchains_remove` → `android_toolchains_remove` — args `id`; removes an installed pack
   (blocked if another installed pack requires it).
 - `python_pip` → `android_python_pip` — run pip in the embedded Python runtime; `install ...` auto-targets
-  `workspace/.pydeps` (added to `sys.path` for subsequent `python_run` calls). `install` adds
-  `--only-binary=:all:` by default, so source distributions are never built (pip's build-isolation
-  subprocess crashes on Android with `Unable to find class
-  com/android/internal/os/ApplicationSharedMemory`). Prebuilt wheels work: pure-Python and
-  Android/bionic wheels (verified numpy 2.6.0rc1 cp314 android_arm64_v8a installs and imports). If
-  no compatible wheel exists, pip fails fast with a `hint` suggesting build-time bundling.
+  `workspace/.pydeps` (added to `sys.path` for subsequent `python_run` calls). Since `.7` source
+  distributions build with PEP 517 build isolation (no default `--only-binary=:all:`): embedded
+  `sys.executable` points at the standalone CLI Python, pip helper scripts are materialised,
+  `PythonCliRuntime` extracts CPython 3.14.8 headers + `oc_android_site.py`/`.pth` sysconfig fixes,
+  and `ToolEnvironment` exports `CC=clang`, `CXX=clang++`, `AR=ar`, `RANLIB=ranlib`,
+  `CFLAGS=-O3 -DNDEBUG`, `LDSHARED="clang -shared -L<nativeLibDir>"` (Clang toolchain pack from
+  Settings → Compilers is required for sdists). Prebuilt wheels still work; `--no-binary` /
+  `--only-binary` flags are respected. Verified `markupsafe` sdist → cp314 Android wheel with
+  `_speedups` loaded.
 - `c_run` → `android_c_run` — compile and run C source with TinyCC (`tcc -run`, in memory) on arm64
   bionic with bundled ndk-sysroot headers + `libc`/`libm`/`libdl`; returns JSON with exit_code,
   stdout, stderr, duration.

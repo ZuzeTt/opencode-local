@@ -334,12 +334,12 @@ object AndroidTools {
 
         ToolDefinition(
             "python_pip",
-            "Run pip inside the embedded Python runtime. 'install ...' automatically targets <workspace>/.pydeps, which subsequent python_run calls import from. Source builds are disabled (--only-binary=:all: is added by default) because pip's build-isolation subprocess cannot run on Android. Prebuilt wheels install normally: pure-Python wheels and packages with Android/bionic wheels (verified: numpy 2.6.0rc1 cp314 android_arm64_v8a installs and imports). If a package has no compatible Android wheel, pip fails fast; bundle it at build time via Chaquopy's pip block. Examples: args='--version', args='list', args='install requests', args='install numpy'.",
+            "Run pip inside the embedded Python runtime. 'install ...' automatically targets <workspace>/.pydeps, which subsequent python_run calls import from. Prebuilt wheels install normally; source distributions (sdists) are built with build isolation using the Clang toolchain pack + bundled CPython 3.14.8 headers (CC/CXX/CFLAGS/LDSHARED are configured automatically). Install or update Clang in Settings → Phone tools → Compilers for source builds; --no-binary/--only-binary flags are respected. Examples: args='--version', args='list', args='install requests', args='install --no-binary=:all: markupsafe'.",
             schema(required = listOf("args")) {
                 put("args", stringProp("Arguments passed to pip, e.g. 'install requests' or '--version'"))
-                put("timeout_ms", intProp("Timeout in milliseconds (default 120000, max 300000)", 5000, 300000))
+                put("timeout_ms", intProp("Timeout in milliseconds (default 180000, max 600000)", 5000, 600000))
             },
-        ) { context, args -> PythonRuntime.pip(context, args.reqStr("args"), (args.int("timeout_ms") ?: 120000).coerceIn(5000, 300000)) },
+        ) { context, args -> PythonRuntime.pip(context, args.reqStr("args"), (args.int("timeout_ms") ?: 180000).coerceIn(5000, 600000)) },
 
         ToolDefinition(
             "c_run",

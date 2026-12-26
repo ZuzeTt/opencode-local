@@ -11,13 +11,19 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix for the problems already hit (sync, huge binaries, 16 KB warning, W^X/TCC/musl, zstd loader failures, confirmation dialog, release signing/rotation, CI, etc.). |
 | [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (31 tools) + confirmation gate, hybrid JNI/CLI scripting runtimes (Python 3.14 + pip/setuptools/ensurepip, self-built QuickJS-NG, self-built TinyCC), self-built GNU CLI userland behind zstd loaders, permissions, verification, how to add more. |
 | [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including `.20` ThinLTO/packs/Python CLI/make/pkg-config/TCC/cleanup and `.21` pip/pytest command + TCC re-extraction fixes. |
-| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.6` with what was verified. |
+| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.7` with what was verified. |
 | [licenses/](licenses/) + [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) | Third-party components, license texts, corresponding-source links and written offer (GPL/LGPL compliance). |
 
 ## Current state (as of 2026‑12‑26)
 
-- Latest local version: **`0.9.15-local.6`** (versionCode 31), base upstream `android/v0.9.15`.
-  APK `OpenCode-Local-0.9.15-local.6-arm64.apk`: 113,683,713 bytes (~108 MiB), SHA-256 `e488992dfcbff3eda72258d5a0766ba73ac78e643635446a4c794845a58fa0ec`.
+- Latest local version: **`0.9.15-local.7`** (versionCode 32), base upstream `android/v0.9.15`.
+  APK `OpenCode-Local-0.9.15-local.7-arm64.apk`: 114,175,315 bytes (~108 MiB), SHA-256 `8187688f15f2b07ad0337cabe0d77abf1b37351ba318dffa96dbe8c79af5d6ed`.
+- **`0.9.15-local.7` changes:** pip source builds work in embedded and CLI Python: `python_pip` no longer
+  forces `--only-binary=:all:`, embedded `sys.executable` points to the standalone CLI Python for
+  build-isolation hooks, pip runner scripts have `.py` symlinks, CPython 3.14.8 Android headers are
+  extracted from `toolchains/python-include.zip` into `include/python3.14`, and
+  `oc_android_site.py`/`.pth` + `opencode_python.py` fix Chaquopy's host sysconfig paths and export
+  clang/ar/ranlib/CFLAGS/LDSHARED defaults (`-O3 -DNDEBUG`). Verified with `markupsafe` sdist.
 - **`0.9.15-local.6` changes:** `libtool_loader.so` reports the multicall wrapper path for
   `/proc/self/exe` (via exported `readlink`/`readlinkat`), normalises `argv[0]` and exports
   `OC_PROGRAM_NAME`/`OC_PROGRAM_PATH` (fixes Perl `$^X` in OpenSSL Makefiles);

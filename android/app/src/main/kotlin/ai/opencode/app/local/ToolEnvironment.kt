@@ -48,6 +48,16 @@ object ToolEnvironment {
             "NO_COLOR" to "1",
             "LANG" to "C.UTF-8",
             "LC_ALL" to "C.UTF-8",
+            // Default C/C++ compiler environment for pip source builds and generic builds.
+            // Commands come from the optional Clang pack in local-opencode/bin (Settings → Compilers).
+            "CC" to "clang",
+            "CXX" to "clang++",
+            "AR" to "ar",
+            "RANLIB" to "ranlib",
+            "CFLAGS" to "-O3 -DNDEBUG",
+            "CXXFLAGS" to "-O3 -DNDEBUG",
+            "LDSHARED" to "clang -shared -L${nativeDir.path}",
+            "LDCXXSHARED" to "clang++ -shared -L${nativeDir.path}",
         )
         Userland.applyEnv(context, env)
         val preload = File(nativeDir, "liboc_exec_shim.so")

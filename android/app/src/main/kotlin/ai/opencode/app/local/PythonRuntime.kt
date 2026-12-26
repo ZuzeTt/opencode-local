@@ -128,7 +128,11 @@ object PythonRuntime {
     fun info(context: Context): String {
         ensureStarted(context)
         val module = Python.getInstance().getModule("opencode_python")
-        val future = executor.submit<String> { module.callAttr("info").toString() }
+        val envJson = ToolEnvironment.asJson(context).toString()
+        val future = executor.submit<String> {
+            module.callAttr("configure_env", envJson)
+            module.callAttr("info").toString()
+        }
         return try {
             future.get(20000L, TimeUnit.MILLISECONDS)
         } catch (error: Exception) {

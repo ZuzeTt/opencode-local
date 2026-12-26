@@ -9,21 +9,29 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.15-local.6`
+## Current release: `0.9.15-local.7`
 
 | | |
 | --- | --- |
-| Version | `0.9.15-local.6` (versionCode 31) |
-| APK | `OpenCode-Local-0.9.15-local.6-arm64.apk` — **113,683,713 bytes** |
-| SHA-256 | `e488992dfcbff3eda72258d5a0766ba73ac78e643635446a4c794845a58fa0ec` |
+| Version | `0.9.15-local.7` (versionCode 32) |
+| APK | `OpenCode-Local-0.9.15-local.7-arm64.apk` — **114,175,315 bytes** |
+| SHA-256 | `8187688f15f2b07ad0337cabe0d77abf1b37351ba318dffa96dbe8c79af5d6ed` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 | Fork base | upstream `android/v0.9.15` (latest official Android release) |
 
 ## Highlights
 
+- **Pip source builds on the phone (`.7`)** — `python_pip` now builds sdists with PEP 517 build
+  isolation instead of forcing `--only-binary=:all:`. Embedded Python uses the standalone CLI
+  Python (`local-opencode/bin/python3`) for hook subprocesses; `PythonCliRuntime` extracts CPython
+  3.14.8 headers (`scripts/build-python-headers.sh` → `assets/toolchains/python-include.zip`),
+  materialises `__pip-runner__.py` / `_in_process.py` symlinks for Chaquopy's sourceless pip, and
+  installs `oc_android_site.py` + `.pth` fixing build-host sysconfig paths; `ToolEnvironment`
+  exports Android clang/ar/ranlib/CFLAGS/LDSHARED defaults (`-O3 -DNDEBUG`). Verified on phone with
+  `markupsafe` sdist → native `cp314-android_24_arm64_v8a` wheel + compiled `_speedups` import.
 - **Loader identity, `ld` alias, CMake Templates and Go DNS (`.6`)** — `libtool_loader.so` now
   interposes `readlink`/`readlinkat` for `/proc/self/exe`, passes the multicall wrapper path as
   `argv[0]` and exports `OC_PROGRAM_NAME`/`OC_PROGRAM_PATH`, so Perl `$^X` is the wrapper (not
@@ -149,16 +157,16 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.15-local.6-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6), then install
+Download `OpenCode-Local-0.9.15-local.7-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7), then install
 in place (or update from Settings → Updates inside the app):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.6-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.7-arm64.apk
 ```
 
 The in-app updater ships starting with `0.9.15-local.1`: if you are on `0.9.15-local.1` or newer,
-install `.6` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
+install `.7` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
 install `.1`+ once manually, then future releases can be installed from Settings → Updates.
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -178,7 +186,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.6 OC_VERSION_CODE=31 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.7 OC_VERSION_CODE=32 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 

@@ -1,4 +1,54 @@
-## `0.9.15-local.6` (latest published, versionCode 31)
+## `0.9.15-local.7` (latest published, versionCode 32) — pip source builds
+
+Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7>
+(versionCode 32, versionName `0.9.15-local.7`); previous published release is
+`v0.9.15-local.6`. APK `OpenCode-Local-0.9.15-local.7-arm64.apk`: 114,175,315 bytes, SHA-256
+`8187688f15f2b07ad0337cabe0d77abf1b37351ba318dffa96dbe8c79af5d6ed`, signed with the release key + v3 rotation lineage.
+
+- **Pip source builds / PEP 517 build isolation on Android:** `python_pip` (`opencode_python.pip_run`)
+  no longer appends `--only-binary=:all:`; sdists now build with pip's isolated build environment.
+  - Embedded JNI Python sets `sys.executable` (and `sys._base_executable`) to the standalone CLI
+    launcher `files/local-opencode/bin/python3`, so pip hooks (which previously invoked
+    `/system/bin/app_process64` and died with `Unable to find class
+    com/android/internal/os/ApplicationSharedMemory`) run in a real CPython subprocess.
+  - Chaquopy packages pip as sourceless `.pyc`; `PythonCliRuntime.ensureExtracted` now creates
+    `pip/__pip-runner__.py -> __pip-runner__.pyc` and
+    `pip/_vendor/pyproject_hooks/_in_process/_in_process.py -> _in_process.pyc` symlinks (falls
+    back to copying the pyc bytes), and `opencode_python._patch_pip_for_android()` points embedded
+    pip's `get_runnable_pip`/`_in_proc_script_path` at those filesystem paths.
+  - New `scripts/build-python-headers.sh` downloads/verifies CPython 3.14.8, configures it for
+    `aarch64-linux-android` API 24 with NDK r28c clang, and builds
+    `assets/toolchains/python-include.zip` (516,351 bytes; `Include/` + generated `pyconfig.h`).
+    `PythonCliRuntime` extracts it to `python/include/python3.14`; `fetch-native.sh` runs the
+    script as step 7/7.
+  - New `oc_android_site.py` + `oc_android.pth` in the extracted site-packages (and equivalent
+    logic in embedded `opencode_python._configure_android_python`) fix Chaquopy's build-host
+    sysconfig values point at the app's `include/python3.14`, `lib`, and Android compiler:
+    `CC=clang`, `CXX=clang++`, `AR=ar`, `RANLIB=ranlib`, `CFLAGS/CXXFLAGS=-O3 -DNDEBUG`,
+    `CCSHARED=-fPIC`, `LDSHARED="clang -shared -L<nativeLibDir>"` (setuptools appends
+    `-lpython3.14`; `LD_LIBRARY_PATH` already includes `nativeLibraryDir`). The module deliberately
+    leaves `prefix`/`exec_prefix` equal to `sys.prefix` so Python 3.14 `sysconfig` does not
+    invalidate the config-var cache; paths use `realpath(OPENCODE_PYTHON_HOME)`.
+  - `ToolEnvironment` exports the same compiler defaults (`CC`, `CXX`, `AR`, `RANLIB`, `CFLAGS`,
+    `CXXFLAGS`, `LDSHARED`, `LDCXXSHARED`) for shell/CLI Python builds; `PythonRuntime.info` now
+    applies the env before reporting `sys.executable`.
+  - `python_pip` timeout default 180 s / max 600 s; updated build-failure hints now mention installing
+    the Clang pack instead of claiming source builds are disabled.
+- **Verified end-to-end on the phone (debug package `ai.opencode.mobilecode.local.debug`, then
+  removed):** with the Clang `23.1.8-6` pack exposed, `python_run` subprocesses report
+  `sys.executable=.../local-opencode/bin/python3` and `sysconfig CC=clang`,
+  `INCLUDEPY=.../python/include/python3.14`; `python_pip install --no-binary=:all: markupsafe==3.0.3`
+  built `markupsafe-3.0.3-cp314-cp314-android_24_arm64_v8a.whl` containing
+  `_speedups.cpython-314-aarch64-linux-android.so`, and `python_run` imported
+  `markupsafe._speedups` (`escape("<b>")` → `&lt;b&gt;`). Pure-Python PEP 517 sdist built in
+  isolation too; `psutil` sdist reaches its setup script and stops on upstream
+  `platform android is not supported` (package limitation, not build isolation).
+- **Release installation:** `OpenCode-Local-0.9.15-local.7-arm64.apk` installed in place over
+  `0.9.15-local.6` with `adb install -r` (versionCode 31 → 32, `firstInstallTime` 2026-12-23
+  21:32:13 preserved, data/sessions kept); release app + `libopencode_server.so` running with
+  foreground service id 4096; debug package uninstalled; official app untouched.
+
+## `0.9.15-local.6` (versionCode 31)
 
 Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6>
 (versionCode 31, versionName `0.9.15-local.6`); previous published release is

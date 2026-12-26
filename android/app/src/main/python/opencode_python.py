@@ -64,6 +64,108 @@ def _format_exception(error):
 _ENV_APPLIED = False
 
 
+def _configure_android_python():
+    """Make the embedded JNI Python use the standalone CLI Python for subprocesses and
+    expose Android/bionic compiler defaults plus real sysconfig paths for pip source builds."""
+    bin_dir = os.environ.get("OPENCODE_BIN", "")
+    candidates = []
+    if bin_dir:
+        candidates.extend([os.path.join(bin_dir, "python3"), os.path.join(bin_dir, "python")])
+    home = os.environ.get("OPENCODE_PYTHON_HOME", "")
+    if home:
+        base = os.path.dirname(home.rstrip("/"))
+        candidates.extend([os.path.join(base, "bin", "python3"), os.path.join(base, "bin", "python")])
+    cli = None
+    for cand in candidates:
+        if cand and os.path.exists(cand) and os.access(cand, os.X_OK):
+            cli = cand
+            break
+    if cli:
+        sys.executable = cli
+        try:
+            sys._base_executable = cli
+        except Exception:
+            pass
+    home = os.path.realpath(home or sys.prefix)
+    include = os.path.join(home, "include", "python3.14")
+    libdir = os.path.join(home, "lib")
+    native = os.path.dirname(os.path.realpath(sys.executable)) if getattr(sys, "executable", "") else os.path.join(home, "bin")
+    defaults = {
+        "CC": "clang",
+        "CXX": "clang++",
+        "AR": "ar",
+        "RANLIB": "ranlib",
+        "CFLAGS": "-O3 -DNDEBUG",
+        "CXXFLAGS": "-O3 -DNDEBUG",
+        "LDSHARED": "clang -shared -L" + native,
+        "LDCXXSHARED": "clang++ -shared -L" + native,
+    }
+    for key, value in defaults.items():
+        os.environ.setdefault(key, value)
+    try:
+        import sysconfig
+        config_vars = sysconfig.get_config_vars()
+    except Exception:
+        config_vars = None
+    if isinstance(config_vars, dict):
+        config_vars.update({
+            "INCLUDEDIR": os.path.join(home, "include"),
+            "CONFINCLUDEDIR": os.path.join(home, "include"),
+            "INCLUDEPY": include,
+            "CONFINCLUDEPY": include,
+            "LIBDIR": libdir,
+            "LIBPL": os.path.join(libdir, "python3.14", "config-3.14-aarch64-linux-android"),
+            "BINLIBDEST": os.path.join(libdir, "python3.14"),
+            "DESTLIB": os.path.join(libdir, "python3.14"),
+            "CC": os.environ["CC"],
+            "CXX": os.environ["CXX"],
+            "AR": os.environ["AR"],
+            "RANLIB": os.environ["RANLIB"],
+            "CFLAGS": os.environ["CFLAGS"],
+            "CXXFLAGS": os.environ["CXXFLAGS"],
+            "PY_CFLAGS": os.environ["CFLAGS"] + " -fPIC",
+            "CONFIGURE_CFLAGS": os.environ["CFLAGS"],
+            "CCSHARED": "-fPIC",
+            "LDSHARED": os.environ["LDSHARED"],
+            "LDCXXSHARED": os.environ["LDCXXSHARED"],
+            "LDFLAGS": os.environ.get("LDFLAGS", ""),
+        })
+
+
+def _patch_pip_for_android():
+    """Point pip's helper scripts at real files in the extracted PYTHONHOME.
+
+    Chaquopy ships pip as sourceless `.pyc` inside `requirements-common.imy`; PythonCliRuntime
+    materializes `.py` symlinks and Python headers in files/local-opencode/python for subprocesses.
+    """
+    home = os.path.realpath(os.environ.get("OPENCODE_PYTHON_HOME") or sys.prefix)
+    site = os.path.join(home, "lib", "python3.14", "site-packages")
+    runner = os.path.join(site, "pip", "__pip-runner__.py")
+    inproc = os.path.join(site, "pip", "_vendor", "pyproject_hooks", "_in_process", "_in_process.py")
+    try:
+        from pip._internal.utils import misc as pip_misc
+        pip_misc.get_runnable_pip = lambda: runner
+    except Exception:
+        pass
+    for modname in ("pip._internal.build_env.installer", "pip._internal.cli.main_parser"):
+        try:
+            mod = __import__(modname, fromlist=["*"])
+            if hasattr(mod, "get_runnable_pip"):
+                mod.get_runnable_pip = lambda: runner
+        except Exception:
+            pass
+    try:
+        from pip._vendor.pyproject_hooks import _impl as hooks_impl
+        from pip._vendor.pyproject_hooks import _in_process as hooks_inproc
+        @contextlib.contextmanager
+        def _script_path():
+            yield inproc
+        hooks_impl._in_proc_script_path = _script_path
+        hooks_inproc._in_proc_script_path = _script_path
+    except Exception:
+        pass
+
+
 def _configure_dns():
     """Make dnspython use Android's DNS servers instead of the missing /etc/resolv.conf."""
     raw = os.environ.get("OPENCODE_DNS_SERVERS", "")
@@ -112,6 +214,7 @@ def configure_env(env_json):
         _ENV_APPLIED = True
     except Exception:
         pass
+    _configure_android_python()
     _configure_dns()
     return 0
 
@@ -261,12 +364,12 @@ def info():
     return json.dumps(result, ensure_ascii=False)
 
 
-def pip_run(args, workspace, home, tmp, timeout_ms=120000):
+def pip_run(args, workspace, home, tmp, timeout_ms=180000):
     """Run pip in-process. `install` defaults to --target <workspace>/.pydeps."""
     started = _MONOTONIC()
     out = io.StringIO()
     err = io.StringIO()
-    timeout_s = max(5.0, min(float(timeout_ms or 120000) / 1000.0, 300.0))
+    timeout_s = max(5.0, min(float(timeout_ms or 180000) / 1000.0, 600.0))
     deadline = started + timeout_s
     for key, value in (("HOME", home), ("TMPDIR", tmp)):
         if value:
@@ -289,15 +392,6 @@ def pip_run(args, workspace, home, tmp, timeout_ms=120000):
         return json.dumps({"ok": False, "stdout": "", "stderr": "", "error": "Empty pip arguments; example: install requests"})
     target = _pydeps_dir(workspace) if workspace else None
     if argv[0] == "install":
-        # Android's embedded runtime cannot build source distributions: pip's build isolation
-        # subprocess (app_process64) crashes, and native extensions need Android/bionic wheels.
-        # Only prebuilt wheels (pure Python at runtime) are supported.
-        has_binary_policy = any(
-            a == "--only-binary" or a.startswith("--only-binary=") or
-            a == "--no-binary" or a.startswith("--no-binary=") for a in argv
-        )
-        if not has_binary_policy:
-            argv.append("--only-binary=:all:")
         if target:
             os.makedirs(target, exist_ok=True)
             has_target = any(a == "--target" or a == "-t" or a.startswith("--target=") for a in argv)
@@ -313,6 +407,8 @@ def pip_run(args, workspace, home, tmp, timeout_ms=120000):
     try:
         if workspace:
             os.chdir(workspace)
+        _configure_android_python()
+        _patch_pip_for_android()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             from pip._internal.cli.main import main as pip_main
 
@@ -367,13 +463,18 @@ def pip_run(args, workspace, home, tmp, timeout_ms=120000):
         or "no matching distributions" in combined
     )
     if exit_code != 0 and (source_build or no_wheel):
-        hint = (
-            "Runtime pip only installs prebuilt wheels; source builds are disabled on Android "
-            "(pip's build-isolation subprocess cannot run). Pure-Python wheels (py3-none-any) and "
-            "packages with Android/bionic wheels (cp314 ... android_arm64_v8a, e.g. numpy) install "
-            "normally. If no compatible Android wheel exists for this package/version, bundle it "
-            "at build time via Chaquopy's pip block or use a pure-Python alternative."
-        )
+        if source_build:
+            hint = (
+                "Source builds require the Clang toolchain pack (Settings → Phone tools → "
+                "Compilers → Clang) so `clang`/`ar`/`ranlib` are in PATH; check the build log "
+                "above for missing headers or C library dependencies."
+            )
+        else:
+            hint = (
+                "No compatible Android wheel was found for this package/version. Install the "
+                "Clang toolchain pack (Settings → Phone tools → Compilers) to build the source "
+                "distribution, or pass --only-binary=:all: to fail fast on sdists."
+            )
         result["ok"] = False
         result["hint"] = hint
         if not result.get("error"):

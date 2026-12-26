@@ -10,20 +10,29 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.15-local.6`
+## Текущий релиз: `0.9.15-local.7`
 
 | | |
 | --- | --- |
-| Версия | `0.9.15-local.6` (versionCode 31) |
-| APK | `OpenCode-Local-0.9.15-local.6-arm64.apk` — **113 683 713 байт** |
-| SHA-256 | `e488992dfcbff3eda72258d5a0766ba73ac78e643635446a4c794845a58fa0ec` |
+| Версия | `0.9.15-local.7` (versionCode 32) |
+| APK | `OpenCode-Local-0.9.15-local.7-arm64.apk` — **114 175 315 байт** |
+| SHA-256 | `8187688f15f2b07ad0337cabe0d77abf1b37351ba318dffa96dbe8c79af5d6ed` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
 
+- **Сборка из исходников в pip на телефоне (`.7`)** — `python_pip` теперь собирает sdist с
+  PEP 517 build isolation вместо принудительного `--only-binary=:all:`. Встроенный Python запускает
+  hook-подпроцессы через standalone CLI Python (`local-opencode/bin/python3`); `PythonCliRuntime`
+  распаковывает заголовки CPython 3.14.8 (`scripts/build-python-headers.sh` →
+  `assets/toolchains/python-include.zip`), создаёт `.py`-симлинки на `__pip-runner__.py` /
+  `_in_process.py` для sourceless pip Chaquopy и ставит `oc_android_site.py` + `.pth`, исправляя
+  build-host пути sysconfig; `ToolEnvironment` экспортирует Android clang/ar/ranlib/CFLAGS/LDSHARED
+  (`-O3 -DNDEBUG`). Проверено на телефоне: sdist `markupsafe` → нативный
+  `cp314-android_24_arm64_v8a` wheel и импорт скомпилированного `_speedups`.
 - **Идентичность загрузчика, `ld`, шаблоны CMake и DNS Go (`.6`)** — `libtool_loader.so` теперь
   перехватывает `readlink`/`readlinkat` для `/proc/self/exe`, передаёт путь multicall-обёртки в
   `argv[0]` и экспортирует `OC_PROGRAM_NAME`/`OC_PROGRAM_PATH`, поэтому `$^X` Perl — это обёртка
@@ -157,16 +166,16 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.15-local.6-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6) и
+Скачайте `OpenCode-Local-0.9.15-local.7-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7) и
 установите поверх текущей версии (или обновитесь в «Настройки → Обновления» внутри приложения):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.6-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.7-arm64.apk
 ```
 
 Встроенный апдейтер появляется начиная с `0.9.15-local.1`: если у вас `0.9.15-local.1` или
-новее, установите `.6` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
+новее, установите `.7` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
 апдейтера), установите `.1`+ один раз вручную, а следующие релизы можно ставить из
 «Настройки → Обновления».
 
@@ -181,13 +190,13 @@ adb install -r OpenCode-Local-0.9.15-local.6-arm64.apk
 ## Сборка из исходников
 
 Что нужно: JDK 21, Android SDK platform 37.1 и build-tools 37.0.0, NDK r28c, Zig 0.17.1, стабильный
-Rust с целью `aarch64-linux-android`, а также clang, cmake, make, perl, patch, curl и zstd.
+Rust с целью `aarch64-linux-android`, host Python 3.14, а также clang, cmake, make, perl, patch, curl и zstd.
 
 ```sh
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.6 OC_VERSION_CODE=31 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.7 OC_VERSION_CODE=32 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

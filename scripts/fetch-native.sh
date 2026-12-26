@@ -23,7 +23,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$DEST"
 
-echo "[1/2] OpenCode server 2.6.7 (bionic aarch64)…"
+echo "[1/7] OpenCode server 2.6.7 (bionic aarch64)…"
 if [ "${OPENCODE_PREBUILT:-0}" = "1" ]; then
   echo "  using old prebuilt bd-loser binary (OPENCODE_PREBUILT=1)"
   curl -fsSL --retry 3 -o "$TMP/opencode.deb" \
@@ -42,20 +42,23 @@ else
   bash "$ROOT/scripts/build-opencode-android.sh" "$DEST/libopencode_server.so"
 fi
 
-echo "[2/3] Self-building CLI tools, libraries, QuickJS, ripgrep and TinyCC…"
+echo "[2/7] Self-building CLI tools, libraries, QuickJS, ripgrep and TinyCC…"
 bash "$ROOT/scripts/build-selfbuilt-userland.sh"
 
-echo "[3/5] Building zstd loaders and compressed payloads…"
+echo "[3/7] Building zstd loaders and compressed payloads…"
 bash "$ROOT/scripts/build-zstd-loaders.sh"
 
-echo "[4/5] Building generic downloadable-toolchain loader…"
+echo "[4/7] Building generic downloadable-toolchain loader…"
 bash "$ROOT/scripts/build-tool-loader.sh"
 
-echo "[5/6] Building standalone Python CLI launcher…"
+echo "[5/7] Building standalone Python CLI launcher…"
 bash "$ROOT/scripts/build-python-cli.sh"
 
-echo "[6/6] Building LD_PRELOAD exec/path compatibility shim…"
+echo "[6/7] Building LD_PRELOAD exec/path compatibility shim…"
 bash "$ROOT/scripts/build-exec-shim.sh"
+
+echo "[7/7] Building CPython 3.14.8 headers for pip source builds…"
+bash "$ROOT/scripts/build-python-headers.sh"
 
 echo "Done. Native payloads are in $DEST"
 ls -lh "$DEST"
