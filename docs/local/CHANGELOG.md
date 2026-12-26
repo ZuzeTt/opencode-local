@@ -1,4 +1,41 @@
-## `0.9.15-local.7` (latest published, versionCode 32) — pip source builds
+## `0.9.15-local.8` (latest published, versionCode 33) — C++ extensions + background pip jobs
+
+Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8>
+(versionCode 33, versionName `0.9.15-local.8`); previous published release is
+`v0.9.15-local.7`. APK `OpenCode-Local-0.9.15-local.8-arm64.apk`: 114,576,799 bytes, SHA-256
+`584e146fc4ae06e2aa9f86a64497f62baa3fe76b2d8498ed5f2fc21a95a9aec4`, signed with the release key + v3 rotation lineage.
+
+- **C++ pip extensions in in-process `python_run`:** the APK now bundles NDK r28c
+  `libc++_shared.so` in `jniLibs/arm64-v8a/` (1,253,080 bytes stripped, SHA-256
+  `430f7cde7c1a88042bb9e39ae1c1f4b9f5819f3bd95acd1453d2e02c63ba1870`, identical to the Clang pack's
+  `lib/libc++_shared.so`). `scripts/build-python-cli.sh` copies and strips it; `keepDebugSymbols`
+  includes it. Android's app linker namespace searches `nativeLibraryDir`, and
+  `ToolEnvironment`'s `LD_LIBRARY_PATH` includes it for CLI Python subprocesses — so
+  `ujson.cpython-314-aarch64-linux-android.so` resolves `libc++_shared.so` inside the app process
+  (previously only standalone CLI `python3` worked because it saw the Clang pack's `ul-libs`
+  symlink).
+- **Long pip builds / MCP timeout:** `python_pip` waits at most 30 s in the foreground. If pip is
+  still working it returns `{"ok":true,"status":"running","running":true,"job":"N","elapsed_ms":...}`
+  and pip continues in the background; the new MCP tool `python_pip_status` (arg `job`) returns
+  running/elapsed JSON or the final pip JSON. Overall timeout default is 600 s (max 3600 s);
+  `python_run` and another `python_pip` return a clear busy JSON with the active job id while a
+  background job is running (avoids stdout/redirect races); console-script symlinks are synced in
+  the job `finally` block.
+- **Verification (phone debug package, then uninstalled):**
+  - `python_pip install --no-cache-dir --no-binary=:all: --no-deps ujson` built
+    `ujson-6.1.0-cp314-cp314-android_24_arm64_v8a.whl` (70,761 bytes) and installed it into
+    `.pydeps`; `python_run` imported `ujson.cpython-314-aarch64-linux-android.so` and
+    `ujson.dumps({"a":[1,2,3]})` returned `{"a":[1,2,3]}`.
+  - The same 44.6 s ujson build returned job `1` after 30 s (`status=running`); two
+    `python_pip_status` polls (41 s, 43 s) stayed running, and the next returned final
+    `ok=true, exit_code=0, duration_ms=44613`; `python_run` then imported `ujson` successfully.
+- **Release installation:** `OpenCode-Local-0.9.15-local.8-arm64.apk` installed in place over
+  `0.9.15-local.7` with `adb install -r` (versionCode 32 → 33, `firstInstallTime` 2026-12-23
+  21:32:13 preserved, data/sessions kept); release app + `libopencode_server.so` running; debug
+  package uninstalled; official app untouched. Clang pack unchanged (`23.1.8-6` already ships the
+  same `libc++_shared.so` for external builds).
+
+## `0.9.15-local.7` (versionCode 32) — pip source builds
 
 Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7>
 (versionCode 32, versionName `0.9.15-local.7`); previous published release is

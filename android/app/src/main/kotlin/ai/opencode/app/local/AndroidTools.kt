@@ -334,12 +334,20 @@ object AndroidTools {
 
         ToolDefinition(
             "python_pip",
-            "Run pip inside the embedded Python runtime. 'install ...' automatically targets <workspace>/.pydeps, which subsequent python_run calls import from. Prebuilt wheels install normally; source distributions (sdists) are built with build isolation using the Clang toolchain pack + bundled CPython 3.14.8 headers (CC/CXX/CFLAGS/LDSHARED are configured automatically). Install or update Clang in Settings → Phone tools → Compilers for source builds; --no-binary/--only-binary flags are respected. Examples: args='--version', args='list', args='install requests', args='install --no-binary=:all: markupsafe'.",
+            "Run pip inside the embedded Python runtime. 'install ...' automatically targets <workspace>/.pydeps, which subsequent python_run calls import from. Prebuilt wheels install normally; source distributions (sdists) are built with build isolation using the Clang toolchain pack + bundled CPython 3.14.8 headers (CC/CXX/CFLAGS/LDSHARED are configured automatically); C++ extension runtime libc++_shared.so is bundled in the APK. Install or update Clang in Settings → Phone tools → Compilers for source builds; --no-binary/--only-binary flags are respected. Long builds return immediately after ~30 s with {\"running\":true,\"job\":\"...\"}; poll python_pip_status(job=...) until the final JSON result (pip keeps building in the background meanwhile). Examples: args='--version', args='list', args='install requests', args='install --no-binary=:all: markupsafe'.",
             schema(required = listOf("args")) {
                 put("args", stringProp("Arguments passed to pip, e.g. 'install requests' or '--version'"))
-                put("timeout_ms", intProp("Timeout in milliseconds (default 180000, max 600000)", 5000, 600000))
+                put("timeout_ms", intProp("Overall pip timeout in milliseconds (default 600000, max 3600000)", 5000, 3600000))
             },
-        ) { context, args -> PythonRuntime.pip(context, args.reqStr("args"), (args.int("timeout_ms") ?: 180000).coerceIn(5000, 600000)) },
+        ) { context, args -> PythonRuntime.pip(context, args.reqStr("args"), (args.int("timeout_ms") ?: 600000).coerceIn(5000, 3600000)) },
+
+        ToolDefinition(
+            "python_pip_status",
+            "Get status/result of a python_pip job that returned {\"running\":true,\"job\":\"...\"}. Returns the same running JSON with elapsed time while still building, or the final pip JSON (ok/exit_code/stdout/stderr) once completed.",
+            schema(required = listOf("job")) {
+                put("job", stringProp("Job id returned by python_pip"))
+            },
+        ) { context, args -> PythonRuntime.pipStatus(context, args.reqStr("job")) },
 
         ToolDefinition(
             "c_run",

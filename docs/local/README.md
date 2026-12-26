@@ -11,13 +11,18 @@ This folder documents the **local fork** of `anomalyco/opencode-mobile` (the app
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix for the problems already hit (sync, huge binaries, 16 KB warning, W^X/TCC/musl, zstd loader failures, confirmation dialog, release signing/rotation, CI, etc.). |
 | [TOOLS_EXTENSIONS.md](TOOLS_EXTENSIONS.md) | Implemented Android MCP tool bridge (31 tools) + confirmation gate, hybrid JNI/CLI scripting runtimes (Python 3.14 + pip/setuptools/ensurepip, self-built QuickJS-NG, self-built TinyCC), self-built GNU CLI userland behind zstd loaders, permissions, verification, how to add more. |
 | [VERIFICATION.md](VERIFICATION.md) | Detailed on-device verification log for every build, including `.20` ThinLTO/packs/Python CLI/make/pkg-config/TCC/cleanup and `.21` pip/pytest command + TCC re-extraction fixes. |
-| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.7` with what was verified. |
+| [CHANGELOG.md](CHANGELOG.md) | Every local build from `0.9.11-local` through `0.9.15-local.8` with what was verified. |
 | [licenses/](licenses/) + [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) | Third-party components, license texts, corresponding-source links and written offer (GPL/LGPL compliance). |
 
 ## Current state (as of 2026‑12‑26)
 
-- Latest local version: **`0.9.15-local.7`** (versionCode 32), base upstream `android/v0.9.15`.
-  APK `OpenCode-Local-0.9.15-local.7-arm64.apk`: 114,175,315 bytes (~108 MiB), SHA-256 `8187688f15f2b07ad0337cabe0d77abf1b37351ba318dffa96dbe8c79af5d6ed`.
+- Latest local version: **`0.9.15-local.8`** (versionCode 33), base upstream `android/v0.9.15`.
+  APK `OpenCode-Local-0.9.15-local.8-arm64.apk`: 114,576,799 bytes (~109 MiB), SHA-256 `584e146fc4ae06e2aa9f86a64497f62baa3fe76b2d8498ed5f2fc21a95a9aec4`.
+- **`0.9.15-local.8` changes:** APK bundles NDK r28c `libc++_shared.so` (`build-python-cli.sh` copies/strips
+  it into `jniLibs/arm64-v8a/`), fixing in-process `python_run` imports of C++ pip extensions
+  (`ujson` verified). `python_pip` returns `{"running":true,"job":"...","status":"running"}` after
+  ~30 s for long builds; new `python_pip_status(job=...)` returns running/elapsed or the final pip
+  JSON; pip continues in background; default timeout 600 s, max 3600 s.
 - **`0.9.15-local.7` changes:** pip source builds work in embedded and CLI Python: `python_pip` no longer
   forces `--only-binary=:all:`, embedded `sys.executable` points to the standalone CLI Python for
   build-isolation hooks, pip runner scripts have `.py` symlinks, CPython 3.14.8 Android headers are

@@ -364,12 +364,12 @@ def info():
     return json.dumps(result, ensure_ascii=False)
 
 
-def pip_run(args, workspace, home, tmp, timeout_ms=180000):
+def pip_run(args, workspace, home, tmp, timeout_ms=600000):
     """Run pip in-process. `install` defaults to --target <workspace>/.pydeps."""
     started = _MONOTONIC()
     out = io.StringIO()
     err = io.StringIO()
-    timeout_s = max(5.0, min(float(timeout_ms or 180000) / 1000.0, 600.0))
+    timeout_s = max(5.0, min(float(timeout_ms or 600000) / 1000.0, 3600.0))
     deadline = started + timeout_s
     for key, value in (("HOME", home), ("TMPDIR", tmp)):
         if value:

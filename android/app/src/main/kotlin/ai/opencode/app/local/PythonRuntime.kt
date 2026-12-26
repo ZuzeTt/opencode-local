@@ -6,10 +6,17 @@ import android.os.Looper
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Embedded CPython runtime (Chaquopy, JNI). Unlike CLI runtimes placed in nativeLibraryDir,
@@ -22,6 +29,16 @@ object PythonRuntime {
     private val executor = Executors.newCachedThreadPool { runnable ->
         Thread(runnable, "python-tool").apply { isDaemon = true }
     }
+    private data class PipJob(
+        val id: String,
+        val args: String,
+        val startedAt: Long,
+        val future: Future<String>,
+    )
+    private val pipJobs = ConcurrentHashMap<String, PipJob>()
+    private val pipSeq = AtomicLong()
+    private val activePipJob = AtomicReference<String?>(null)
+    private const val PIP_FOREGROUND_WAIT_MS = 30_000L
 
     private fun ensureStarted(context: Context) {
         if (started.get() && Python.isStarted()) return
@@ -64,6 +81,9 @@ object PythonRuntime {
         File(context.filesDir, "local-opencode/tmp").apply { mkdirs() }
 
     fun run(context: Context, code: String, timeoutMs: Int): String {
+        activePipJob.get()?.let { job ->
+            return busyJson(job)
+        }
         ensureStarted(context)
         val module = Python.getInstance().getModule("opencode_python")
         val envJson = ToolEnvironment.asJson(context).toString()
@@ -93,35 +113,89 @@ object PythonRuntime {
         }
     }
 
+    private fun busyJson(job: String, tool: String = "python_pip"): String = buildJsonObject {
+        put("ok", false)
+        put("running", true)
+        put("job", job)
+        put("error", "Python is busy with background pip job $job; poll python_pip_status with job=\"$job\" or wait for it to finish before calling $tool.")
+    }.toString()
+
+    private fun runningJson(job: PipJob): String = buildJsonObject {
+        put("ok", true)
+        put("status", "running")
+        put("running", true)
+        put("job", job.id)
+        put("args", job.args)
+        put("started_at", job.startedAt)
+        put("elapsed_ms", System.currentTimeMillis() - job.startedAt)
+        put("stdout", "")
+        put("stderr", "")
+        put("message", "pip is still running in the background; call python_pip_status with job=\"${job.id}\" to get the final JSON result. Installation may complete meanwhile.")
+    }.toString()
+
+    private fun errorJson(message: String): String = buildJsonObject {
+        put("ok", false)
+        put("stdout", "")
+        put("stderr", "")
+        put("error", message)
+    }.toString()
+
     fun pip(context: Context, args: String, timeoutMs: Int): String {
+        activePipJob.get()?.let { job -> return busyJson(job) }
         ensureStarted(context)
         val module = Python.getInstance().getModule("opencode_python")
         val envJson = ToolEnvironment.asJson(context).toString()
-        val future = executor.submit<String> {
-            module.callAttr("configure_env", envJson)
-            module.callAttr(
-                "pip_run",
-                args,
-                workspace(context).path,
-                home(context).path,
-                tmp(context).path,
-                timeoutMs,
-            ).toString()
+        val workspaceDir = workspace(context)
+        val homeDir = home(context)
+        val tmpDir = tmp(context)
+        val id = pipSeq.incrementAndGet().toString()
+        val startedAt = System.currentTimeMillis()
+        if (!activePipJob.compareAndSet(null, id)) {
+            return busyJson(activePipJob.get() ?: "unknown")
         }
+        val future = executor.submit<String> {
+            try {
+                module.callAttr("configure_env", envJson)
+                module.callAttr(
+                    "pip_run",
+                    args,
+                    workspaceDir.path,
+                    homeDir.path,
+                    tmpDir.path,
+                    timeoutMs,
+                ).toString()
+            } finally {
+                activePipJob.compareAndSet(id, null)
+                runCatching { CliRuntimes.syncPythonConsoleScripts(context.applicationContext) }
+            }
+        }
+        val job = PipJob(id, args, startedAt, future)
+        pipJobs[id] = job
+        val waitMs = minOf(timeoutMs.toLong().coerceAtLeast(0L), PIP_FOREGROUND_WAIT_MS)
         return try {
-            future.get(timeoutMs + 5000L, TimeUnit.MILLISECONDS)
+            future.get(waitMs, TimeUnit.MILLISECONDS)
         } catch (_: TimeoutException) {
-            future.cancel(true)
-            """{"ok":false,"stdout":"","stderr":"","error":"pip timed out after ${timeoutMs} ms"}"""
-        } catch (error: java.util.concurrent.ExecutionException) {
+            runningJson(job)
+        } catch (error: ExecutionException) {
+            activePipJob.compareAndSet(id, null)
             val cause = error.cause ?: error
-            val message = (cause.message ?: cause.javaClass.simpleName)
-                .replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\n", "\\n")
-            """{"ok":false,"stdout":"","stderr":"","error":"pip bridge failed: $message"}"""
-        } finally {
-            runCatching { CliRuntimes.syncPythonConsoleScripts(context) }
+            errorJson("pip bridge failed: ${cause.message ?: cause.javaClass.simpleName}")
+        }
+    }
+
+    fun pipStatus(context: Context, jobId: String): String {
+        val id = jobId.trim()
+        val job = pipJobs[id]
+            ?: return errorJson("Unknown pip job '$id'; start one with python_pip first.")
+        if (!job.future.isDone) return runningJson(job)
+        return try {
+            job.future.get()
+        } catch (error: ExecutionException) {
+            val cause = error.cause ?: error
+            errorJson("pip job $id failed: ${cause.message ?: cause.javaClass.simpleName}")
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+            errorJson("Interrupted while reading pip job $id.")
         }
     }
 

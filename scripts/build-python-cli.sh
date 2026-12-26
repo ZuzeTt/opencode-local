@@ -26,4 +26,15 @@ mkdir -p "$DEST"
   "$ROOT/scripts/python_cli.c" -ldl -o "$DEST/libpython_cli.so"
 "$STRIP" "$DEST/libpython_cli.so"
 chmod 755 "$DEST/libpython_cli.so"
-ls -lh "$DEST/libpython_cli.so"
+# C++ Python extensions built by the Clang pack link NEEDED libc++_shared.so; bundle the same
+# NDK r28c runtime in nativeLibraryDir so it resolves both in the embedded app process and in
+# CLI Python subprocesses (LD_LIBRARY_PATH includes nativeLibraryDir).
+LIBCXX_SRC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+if [ -f "$LIBCXX_SRC" ]; then
+  cp -L "$LIBCXX_SRC" "$DEST/libc++_shared.so"
+  "$STRIP" --strip-all "$DEST/libc++_shared.so"
+  chmod 755 "$DEST/libc++_shared.so"
+  ls -lh "$DEST/libc++_shared.so"
+else
+  echo "python_cli: warning: $LIBCXX_SRC not found; C++ extensions may miss libc++_shared.so" >&2
+fi

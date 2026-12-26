@@ -112,7 +112,15 @@ No dangerous permission needed:
   `CFLAGS=-O3 -DNDEBUG`, `LDSHARED="clang -shared -L<nativeLibDir>"` (Clang toolchain pack from
   Settings → Compilers is required for sdists). Prebuilt wheels still work; `--no-binary` /
   `--only-binary` flags are respected. Verified `markupsafe` sdist → cp314 Android wheel with
-  `_speedups` loaded.
+  `_speedups` loaded. The APK bundles `libc++_shared.so` in nativeLibraryDir so C++ extensions
+  (verified `ujson` 6.1.0) import in in-process `python_run` too. Calls still running after ~30 s
+  return `{"ok":true,"running":true,"job":"N","status":"running",...}` while pip keeps building in
+  the background; poll `python_pip_status` with `job=N` for the final JSON (overall timeout default
+  600 s, max 3600 s). While a background pip job is active, further `python_pip`/`python_run` calls
+  return a busy JSON with the active job id.
+- `python_pip_status` → `android_python_pip_status` — args `job` (id returned by `python_pip` when
+  it hands off a long build); returns running/elapsed JSON or the final pip result JSON
+  (`ok`, `exit_code`, `args`, `target`, `stdout`, `stderr`, `duration_ms`).
 - `c_run` → `android_c_run` — compile and run C source with TinyCC (`tcc -run`, in memory) on arm64
   bionic with bundled ndk-sysroot headers + `libc`/`libm`/`libdl`; returns JSON with exit_code,
   stdout, stderr, duration.

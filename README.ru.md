@@ -10,20 +10,29 @@ OpenCode Local — автономный Android-форк официальног�
 MCP-мост (34 инструмента телефона), гибридные среды выполнения скриптов и самособранный нативный
 payload.
 
-## Текущий релиз: `0.9.15-local.7`
+## Текущий релиз: `0.9.15-local.8`
 
 | | |
 | --- | --- |
-| Версия | `0.9.15-local.7` (versionCode 32) |
-| APK | `OpenCode-Local-0.9.15-local.7-arm64.apk` — **114 175 315 байт** |
-| SHA-256 | `8187688f15f2b07ad0337cabe0d77abf1b37351ba318dffa96dbe8c79af5d6ed` |
+| Версия | `0.9.15-local.8` (versionCode 33) |
+| APK | `OpenCode-Local-0.9.15-local.8-arm64.apk` — **114 576 799 байт** |
+| SHA-256 | `584e146fc4ae06e2aa9f86a64497f62baa3fe76b2d8498ed5f2fc21a95a9aec4` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` — ставится рядом с официальным `ai.opencode.mobilecode` |
-| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7> |
+| Релиз | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8> |
 | Документация | [`docs/local/README.md`](docs/local/README.md) |
 
 ## Возможности
 
+- **C++ расширения pip и фоновые задачи pip (`.8`)** — в APK теперь входит `libc++_shared.so`
+  (тот же stripped-рантайм NDK r28c, что в паке Clang), поэтому C++-расширения из sdist (например
+  `ujson`) импортируются и во встроенном (`python_run`), а не только в CLI `python3` (раньше —
+  `dlopen failed: library "libc++_shared.so" not found`). Для долгих сборок `python_pip` через
+  ~30 с возвращает job-хэндл (`{"running":true,"job":"1"}`), а новый инструмент
+  `python_pip_status(job=...)` опрашивает его до финального JSON; pip продолжает установку в фоне,
+  общий таймаут по умолчанию 600 с / максимум 3600 с. Проверено на телефоне: sdist `ujson` 6.1.0
+  собран и импортирован в `python_run` (`ujson.dumps` работает); 44-секундная сборка вернула job
+  на 30-й секунде и завершилась через status-polling.
 - **Сборка из исходников в pip на телефоне (`.7`)** — `python_pip` теперь собирает sdist с
   PEP 517 build isolation вместо принудительного `--only-binary=:all:`. Встроенный Python запускает
   hook-подпроцессы через standalone CLI Python (`local-opencode/bin/python3`); `PythonCliRuntime`
@@ -166,16 +175,16 @@ payload.
 
 ## Установка и обновление
 
-Скачайте `OpenCode-Local-0.9.15-local.7-arm64.apk` со
-[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7) и
+Скачайте `OpenCode-Local-0.9.15-local.8-arm64.apk` со
+[страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8) и
 установите поверх текущей версии (или обновитесь в «Настройки → Обновления» внутри приложения):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.7-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.8-arm64.apk
 ```
 
 Встроенный апдейтер появляется начиная с `0.9.15-local.1`: если у вас `0.9.15-local.1` или
-новее, установите `.7` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
+новее, установите `.8` из «Настройки → Обновления». Если всё ещё `0.9.11-local.25` (без
 апдейтера), установите `.1`+ один раз вручную, а следующие релизы можно ставить из
 «Настройки → Обновления».
 
@@ -196,7 +205,7 @@ Rust с целью `aarch64-linux-android`, host Python 3.14, а также clan
 scripts/fetch-native.sh          # собирает все нативные payload'ы из исходников
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.7 OC_VERSION_CODE=32 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.8 OC_VERSION_CODE=33 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись релизным ключом + цепочка ротации
 ```
 

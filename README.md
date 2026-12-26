@@ -9,21 +9,29 @@ a PC. An optional paired PC only feeds it: configs, skills and provider credenti
 phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
 scripting runtimes and a self-built native payload.
 
-## Current release: `0.9.15-local.7`
+## Current release: `0.9.15-local.8`
 
 | | |
 | --- | --- |
-| Version | `0.9.15-local.7` (versionCode 32) |
-| APK | `OpenCode-Local-0.9.15-local.7-arm64.apk` — **114,175,315 bytes** |
-| SHA-256 | `8187688f15f2b07ad0337cabe0d77abf1b37351ba318dffa96dbe8c79af5d6ed` |
+| Version | `0.9.15-local.8` (versionCode 33) |
+| APK | `OpenCode-Local-0.9.15-local.8-arm64.apk` — **114,576,799 bytes** |
+| SHA-256 | `584e146fc4ae06e2aa9f86a64497f62baa3fe76b2d8498ed5f2fc21a95a9aec4` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7> |
+| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8> |
 | Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
 | Fork base | upstream `android/v0.9.15` (latest official Android release) |
 
 ## Highlights
 
+- **C++ pip extensions + background pip jobs (`.8`)** — the APK now bundles `libc++_shared.so`
+  (same stripped NDK r28c runtime as the Clang pack), so C++ extensions built from sdists (e.g.
+  `ujson`) import in in-process `python_run` too (previously `dlopen failed: library
+  "libc++_shared.so" not found`). `python_pip` returns a running job handle after ~30 s for long
+  builds (`{"running":true,"job":"1"}`) and the new `python_pip_status(job=...)` tool polls it
+  until completion; pip keeps installing in the background, overall timeout default 600 s / max
+  3600 s. Verified on phone: `ujson` 6.1.0 sdist built + imported in `python_run` (`ujson.dumps`
+  works); 44 s build returned a job at 30 s and completed via status polling.
 - **Pip source builds on the phone (`.7`)** — `python_pip` now builds sdists with PEP 517 build
   isolation instead of forcing `--only-binary=:all:`. Embedded Python uses the standalone CLI
   Python (`local-opencode/bin/python3`) for hook subprocesses; `PythonCliRuntime` extracts CPython
@@ -157,16 +165,16 @@ scripting runtimes and a self-built native payload.
 
 ## Install / update
 
-Download `OpenCode-Local-0.9.15-local.7-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7), then install
+Download `OpenCode-Local-0.9.15-local.8-arm64.apk` from the
+[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8), then install
 in place (or update from Settings → Updates inside the app):
 
 ```sh
-adb install -r OpenCode-Local-0.9.15-local.7-arm64.apk
+adb install -r OpenCode-Local-0.9.15-local.8-arm64.apk
 ```
 
 The in-app updater ships starting with `0.9.15-local.1`: if you are on `0.9.15-local.1` or newer,
-install `.7` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
+install `.8` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
 install `.1`+ once manually, then future releases can be installed from Settings → Updates.
 
 Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
@@ -186,7 +194,7 @@ zstd.
 scripts/fetch-native.sh          # builds all native payloads from source
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.7 OC_VERSION_CODE=32 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.8 OC_VERSION_CODE=33 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
 ```
 
