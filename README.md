@@ -2,253 +2,177 @@
 
 **English** | [Русский](README.ru.md)
 
-OpenCode Local is a standalone Android fork of the official
-[OpenCode Mobile](https://github.com/anomalyco/opencode-mobile) app. It runs the full OpenCode server
-**on the phone itself**, keeping the phone as the primary workspace instead of a remote terminal for
-a PC. An optional paired PC only feeds it: configs, skills and provider credentials sync to the
-phone in the background. The app also ships an in-app Android MCP bridge (34 phone tools), hybrid
-scripting runtimes and a self-built native payload.
+OpenCode Local is a standalone Android fork of
+[OpenCode Mobile](https://github.com/anomalyco/opencode-mobile). The full OpenCode server runs
+**on the phone itself**, so the phone is the primary workspace rather than a remote terminal for a
+PC. A paired PC is optional and only acts as a sync source for configuration, skills and provider
+credentials.
 
-## Current release: `0.9.15-local.9`
+The fork is Android-only (`arm64-v8a`), uses the separate package id
+`ai.opencode.mobilecode.local`, and can be installed alongside the official app.
+
+## Latest release
 
 | | |
 | --- | --- |
-| Version | `0.9.15-local.9` (versionCode 34) |
-| APK | `OpenCode-Local-0.9.15-local.9-arm64.apk` — **114,580,895 bytes** |
+| Version | **`0.9.15-local.9`** (versionCode 34) |
+| APK | [`OpenCode-Local-0.9.15-local.9-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.9/OpenCode-Local-0.9.15-local.9-arm64.apk) — 114,580,895 bytes (~109 MiB) |
 | SHA-256 | `7804d16662bf9328f7fb2f76f29204cf123fc47242ad93f377aeafcf75136a21` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
-| Package | `ai.opencode.mobilecode.local` — installs alongside the official `ai.opencode.mobilecode` |
-| Release | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9> |
-| Maintainer docs | [`docs/local/README.md`](docs/local/README.md) |
-| Fork base | upstream `android/v0.9.15` (latest official Android release) |
+| Package | `ai.opencode.mobilecode.local` |
+| Release notes | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9> |
+| Based on | Upstream `android/v0.9.15`; bundled OpenCode server 2.6.7 |
+| Signing | Dedicated release key with v3 rotation lineage (updates preserve app data) |
 
-## Highlights
+## What is included
 
-- **Power optimization: low idle CPU and background server shutdown (`.9`)** — the bundled
-  server now runs with Bun's GC timer spaced to 60 s (instead of every 1 s / 30 s), synchronous JSC
-  JIT (`BUN_JSC_useConcurrentJIT=0`), and remote model-catalog / self-update checks disabled; this
-  cuts idle server CPU roughly in half while retaining periodic memory reclamation. When the app
-  is backgrounded and no session, pip job, toolchain install or PC sync is active for ~30 s, the
-  local server + foreground service are stopped automatically; reopening the app restarts the
-  server on the same port. On the phone this releases the entire server process (~284 MB PSS) and
-  its idle CPU while backgrounded (app alone ~59 MB PSS, 0.07% CPU); foreground idle drops from
-  ~1.8–2.6% to ~0.9–1.1% CPU (plus a short 60 s GC burst), app PSS ~63–75 MB, server PSS
-  ~284 MB after GC (see CHANGELOG).
-- **C++ pip extensions + background pip jobs (`.8`)** — the APK now bundles `libc++_shared.so`
-  (same stripped NDK r28c runtime as the Clang pack), so C++ extensions built from sdists (e.g.
-  `ujson`) import in in-process `python_run` too (previously `dlopen failed: library
-  "libc++_shared.so" not found`). `python_pip` returns a running job handle after ~30 s for long
-  builds (`{"running":true,"job":"1"}`) and the new `python_pip_status(job=...)` tool polls it
-  until completion; pip keeps installing in the background, overall timeout default 600 s / max
-  3600 s. Verified on phone: `ujson` 6.1.0 sdist built + imported in `python_run` (`ujson.dumps`
-  works); 44 s build returned a job at 30 s and completed via status polling.
-- **Pip source builds on the phone (`.7`)** — `python_pip` now builds sdists with PEP 517 build
-  isolation instead of forcing `--only-binary=:all:`. Embedded Python uses the standalone CLI
-  Python (`local-opencode/bin/python3`) for hook subprocesses; `PythonCliRuntime` extracts CPython
-  3.14.8 headers (`scripts/build-python-headers.sh` → `assets/toolchains/python-include.zip`),
-  materialises `__pip-runner__.py` / `_in_process.py` symlinks for Chaquopy's sourceless pip, and
-  installs `oc_android_site.py` + `.pth` fixing build-host sysconfig paths; `ToolEnvironment`
-  exports Android clang/ar/ranlib/CFLAGS/LDSHARED defaults (`-O3 -DNDEBUG`). Verified on phone with
-  `markupsafe` sdist → native `cp314-android_24_arm64_v8a` wheel + compiled `_speedups` import.
-- **Loader identity, `ld` alias, CMake Templates and Go DNS (`.6`)** — `libtool_loader.so` now
-  interposes `readlink`/`readlinkat` for `/proc/self/exe`, passes the multicall wrapper path as
-  `argv[0]` and exports `OC_PROGRAM_NAME`/`OC_PROGRAM_PATH`, so Perl `$^X` is the wrapper (not
-  `libtool_loader.so`) and OpenSSL Makefiles work. Toolchain packs: Clang `23.1.8-6` adds `ld` /
-  `aarch64-linux-android-ld` via LLD GNU driver (`-print-prog-name=ld` resolves to an absolute
-  path); build-tools `1.4` bundles CMake `Templates/` for CPack; go-tools `1.3` patches Go's pure
-  resolver to use `OPENCODE_DNS_SERVERS`/`OPENCODE_DNS_SEARCH` (plus `OPENCODE_DNS_SEARCH` in
-  `ToolEnvironment`) and makes `os.Executable()` honor `OC_PROGRAM_PATH`.
-- **LD_PRELOAD exec/path shim for every child process (`.5`)** — new `liboc_exec_shim.so` is
-  injected via `LD_PRELOAD` into app-spawned processes (mksh, Python, Perl, dynamic CLI): it
-  emulates `execve/execvp/execvpe/execl*/posix_spawn*/fexecve` for app-private targets (ELF→
-  `oc-run`, `#!`/text scripts→interpreter) and maps `/tmp`→`$TMPDIR`, `/bin`→`/system/bin`,
-  `/usr/bin`→`$OPENCODE_BIN`. Static coreutils (incl. `env`) now also has exec fallback wrappers
-  and execute-bit/access compatibility; `/system/bin/sh -c './sc.sh'`, `make SHELL=/bin/sh`,
-  `env ./tls5`, `python3 subprocess.run(['./tls5'])`, `perl system('./sc.sh')` work without relying
-  on bash.
-- **W^X script execution and `/tmp` for static userland (`.4`)** — bundled Bash now falls back
-  on Android's `execve` EACCES: `#!` scripts run through their interpreter (mapping `/bin/sh`→bash,
-  `/usr/bin/env`→PATH), ELF binaries in the workspace run through `oc-run`, and text scripts run via
-  Bash; `oc-run` itself also recognises `#!` scripts. `make` recipes are forced to use the patched
-  bundled Bash via a `SHELL=...` argument (`libcli_loader.so`), and `logger`/`oc-run` link static
-  userland Bash + coreutils with a path shim (`/tmp`→`$TMPDIR`, `/bin`→`/system/bin`,
-  `/usr/bin`→`local-opencode/bin`) so `touch /tmp/...`, redirections and `mktemp /tmp/...` work
-  for the app UID. `OPENCODE_BIN` is exported with the unified env. Toolchain rows show **Update**
-  for installed packs whose manifest version changed (e.g. Clang `23.1.8-2` → `23.1.8-3`).
-- **Loader TLS/path shim and clang compat layer (`.3`)** — `oc-run` now runs dynamic PIE programs
-  through `/system/bin/linker64` in a child with a memfd copy, fixing non-zero `__thread` `.tdata`
-  initialization; static/ET_EXEC and Go paths stay as before. `libtool_loader.so` maps `/tmp` →
-  `$TMPDIR`, `/bin` → `/system/bin`, `/usr/bin` → `local-opencode/bin` for dynamic pack tools and
-  sets default `TMPDIR`/`HOME`/`LANG`/`LC_ALL`. Clang pack **23.1.8-5** (65,157,201 bytes, SHA-256
-  `70860ae3e8b20f3c36fec2c9cf7ffbaef1c9ce36c9d6040dd94ae8a52c11c68d`) defaults to `aarch64-linux-android37`, bundles bionic/glibc compat
-  (`pthread_cancel*` stubs returning `ENOSYS`, `program_invocation_*`, `gnu_get_libc_version`,
-  `-lrt/-lpthread/-lutil/-lcrypt/-lnsl/-lsocket/-lresolv` link scripts), warning-translates
-  `-static` to dynamic, and exposes `gcc`/`g++` through the wrapper; GCC pack **1.1**
-  (`488eb3f8f73c10274a8628bddf918500f67da5fec29d29bedde8959515d116c6`) follows.
-- **Background toolchain installs, deeper dependencies and GCC pack (`.2`)** — Settings →
-  Compilers now downloads the tapped pack and all transitive dependencies in parallel (each
-  unpacks in its own staging dir and commits after dependencies succeed), keeps downloading in the
-  background with per-pack progress/completion notifications, and cascades removal: removing a
-  dependency removes every installed pack that depends on it. Adds the tiny `gcc` pack (`gcc`,
-  `g++`, `gcc-ar`, `gcc-ranlib`) as a GCC-compatible Clang driver mode; installs `clang`
-  automatically.
-- **In-app app updates (`0.9.15-local.1`)** — Settings → Updates checks the fork's
-  GitHub Releases, downloads the next APK with progress, verifies SHA-256/package/signature, and
-  hands it to Android's system installer with data preserved. Shows an available-update badge,
-  notification alerts and ongoing download-progress notifications, with links to grant install
-  and notification permissions when needed.
-- **On-device OpenCode 2.6.7 server** — self-built `libopencode_server.so` on `127.0.0.1`, with a
-  private HOME, XDG dirs and workspace, a random per-install Basic-auth password, and a foreground
-  service that keeps it alive in the background.
-- **Background PC → phone sync** — optional pairing pulls config files, skills and provider
-  credentials from a PC over its authenticated API. The flow is one-way; binaries, media and files
-  over 1 MB are skipped, and the local Home always stays primary. If the PC is off, the phone keeps
-  working.
-- **Android MCP tools** — an in-app `android` bridge exposes 34 `android_*` tools: device info,
-  clipboard, notifications, media, apps, settings, contacts, SMS, calendar, location and
-  accessibility UI control. Side-effecting tools go through an **in-app confirmation gate**; since
-  `.18` only `sms_send`, `ui_tap`, `ui_swipe` and `ui_type` prompt, with **Allow once / Allow for
-  this session / Deny**.
-- **Hybrid runtimes** — Python 3.14 through Chaquopy/JNI (with pip), QuickJS-NG 0.18, and TinyCC
-  0.9.28 for C code, callable from tools or the shell.
-- **Self-built userland** — bash, GNU coreutils, sed, gawk, findutils, tar, xz, zstd, diffutils, jq,
-  grep, gzip, bzip2, git, curl, wget, ripgrep, OpenSSL/libcurl; static tools are built with LTO.
-- **Custom in-memory zstd loader (`.17`)** — the server is decompressed through `memfd_create` +
-  `android_dlopen_ext`, static CLI tools through an in-process ELF loader, using zstd `-22 --ultra`.
-  The APK shrinks from 128.7 MB (`.16`) to 113.3 MB (`.17`): −15.4 MB (−11.95%).
-- **Dedicated release signing key** — with v3 rotation lineage from the earlier debug key, so `.16`
-  installs update in place without losing data.
-- **Confirmation gate rework (`.18`)** — narrowed dangerous tools to SMS send and UI tap/swipe/type;
-  three-button dialog (Allow once / Allow for this session / Deny) with an in-memory per-tool session
-  allowance, plus a Settings → Phone tools toggle (default ON) and Android 14+ full-screen permission
-  helper. The gate posts a high-priority notification with `setFullScreenIntent`, handles
-  `singleTop`/`onNewIntent` and queues requests, so it appears even when the app is minimized.
-- **Android-only repository (`.18`)** — removed the upstream `ios/` tree, the iOS release workflow
-  and iOS issue-form options; the fork and its native payloads are Android-only.
-- **Media, document and shell packs (`.25`)** — downloadable **`media-tools` 1.1** (FFmpeg 9.1 /
-  ffprobe, Tesseract 5.5.6 with eng/rus/osd tessdata, ImageMagick 7.1.2-38 `magick`/`convert`
-  + DejaVuSans), **`doc-tools` 1.1** (qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 static) and
-  **`shell-tools` 1.1** (ShellCheck 0.12.0 static, patched for Android seccomp). `tool_loader.so`
-  now maps static ET_EXEC binaries at fixed vaddrs and zeroes GPRs before entry (static glibc
-  `rtld_fini`/atexit works), so `pandoc` and `shellcheck` run via `type=static`.
-- **Go tools pack (`.24`)** — downloadable `go-tools` 1.2 pack: **Go 1.27.5** Android arm64
-  toolchain (`go`, `gofmt`, cross-built with host bootstrap and Termux Android netlink/pidfd
-  patches), **gh 2.108.0**, **shfmt 3.15.0**, **delve 1.28.0** (`dlv`/`delve`). The in-process
-  loader now enters Go's PIE `rt0` with a crafted startup stack inside the pthread stack, so Go
-  and cgo binaries run from app storage; the `go` wrapper routes `pkg/tool` invocations and
-  `go run`/`go test` through `oc-run` (`-toolexec`/`-exec`), and `go vet` honors
-  `OC_GO_EXEC_WRAPPER`.
-- **Build tools pack (`.23`)** — new downloadable `build-tools` 1.3 pack with **CMake 4.5.2**,
-  **Ninja 1.13.2**, **Meson 1.13.0** (wrapper with bundled Android cross file), **m4 1.4.21**,
-  **Perl 5.44.0**, **Autoconf 2.73**, **Automake 1.20** and **Libtool 2.6.2** (native tools
-  built with `-O3`/ThinLTO; Perl cross-built with perl-cross). `libtool_loader.so` now runs pack
-  scripts through `bash`/`python3`/`perl` (`type=script` + `interpreter=`), and
-  `ToolchainManager` expands `@PACK@`/`@ROOT@`/`@BIN@` placeholders in unpacked text files so the
-  Autotools/Perl scripts are relocatable. CMake fixes: Android libuv backend, Android `qsort_r`
-  fallback, `OC_CMAKE_ROOT`/`OC_CMAKE_COMMAND` overrides and no PIE `thread_local` (avoids bionic
-  TLS corruption under the in-process loader).
-- **MCP toolchain downloads (`.22`)** — new `android_toolchains_list`, `android_toolchains_install`
-  and `android_toolchains_remove` MCP tools let the local agent discover, download/install in the
-  background (with automatic dependencies) and remove packs itself. First staged pack
-  `rust-tools` 1.100.1-3 adds `rustfmt`/`cargo-fmt`, `cargo-clippy`/`clippy-driver`, `rustdoc`,
-  `rust-analyzer` and `rust-analyzer-proc-macro-srv` (built with `-O3`/ThinLTO from the same Rust
-  tree); manifest/download HTTP caching disabled so fresh packs appear immediately.
-- **`.21` fixes** — `pip`/`pip3`/`pip3.14` are now commands in `PATH` out of the box, and console
-  scripts such as `pytest` are exposed automatically from both `PYTHONHOME/bin` and
-  `workspace/.pydeps/bin` (so `python_pip`/`--target` installs work as commands too). TinyCC runtime
-  extraction now uses `.ready-v3`, forcing patched headers to be re-extracted on existing installs
-  updated from older releases.
-- **Toolchain and runtime polish (`.20`)** — ThinLTO rebuilds of both downloadable compiler packs
-  (Clang/LLVM/LLD 23.1.8 with `LLVM_ENABLE_LTO=Thin`, Rust 1.100.1 with `lto = "thin"`), automatic
-  toolchain dependency installation (Rust pulls/updates Clang first) and a compact one-card
-  Compilers screen. Adds a standalone `python`/`python3` CLI (real separate CPython process,
-  extension modules via memfd, `pip`/`pytest` console scripts), persistent `python_run` state with
-  a 600 s timeout, GNU make + pkg-config in the userland, `rg` in `PATH`, TCC header fixes, stale
-  `bin`/`ul-libs` symlink cleanup and automatic cleanup of cached pack downloads.
-- **Downloadable self-built compiler toolchains (`.19`)** — Settings → Phone tools → Compilers
-  downloads optional self-built clang/LLD 23.1.8 and Rust 1.100.1 (rustc + cargo + std) packs from
-  the separate [`ZuzeTt/opencode-local-toolchains`](https://github.com/ZuzeTt/opencode-local-toolchains)
-  repository, verifies SHA-256 and loads them in-process from app-private storage through the tiny
-  `libtool_loader.so` stub (Variant A, no `execve` of downloaded code). The in-APK stack is
-  untouched; compile C/C++/Rust, use cargo (including build scripts and proc-macros), and run
-  produced binaries with `oc-run ./binary`.
+- **OpenCode server on the phone** — self-built `libopencode_server.so` (OpenCode 2.6.7,
+  Bun/bionic arm64) bound to `127.0.0.1`, with a private HOME/XDG tree, workspace, per-install
+  random Basic-auth password and a foreground service. The server payload is stored zstd-compressed
+  and loaded in memory through a small stub, without executing code from app storage.
+- **Low-power lifecycle** — idle server tuning (spaced Bun GC timer, no background concurrent JIT,
+  longer mimalloc purge delay, no remote model-catalog or server self-update checks). After the app
+  has been in the background for a 30 s grace period with no active session, pip job, toolchain
+  install or PC sync, the local server and foreground service are stopped automatically. Reopening
+  the app restarts them on the same saved port.
+  On the test phone this reduced idle CPU from ~1.8–2.6% to ~0.9–1.1% and background memory from
+  ~390–450 MB to a single app process of ~59 MB PSS at ~0.07% CPU (measurements in
+  [CHANGELOG.md](docs/CHANGELOG.md)).
+- **Android agent bridge** — an in-process MCP server on loopback exposes **35 `android_*` tools**
+  for device info, clipboard, notifications, media, apps, settings, contacts, SMS, calendar,
+  location and accessibility/UI control. Dangerous actions (`sms_send`, `ui_tap`, `ui_swipe`,
+  `ui_type`) require an in-app **Allow once / Allow for this session / Deny** confirmation unless
+  disabled in Settings.
+- **Hybrid runtimes and shell** — embedded Python 3.14.8 (Chaquopy/JNI) with `pip` 26.3.1 and
+  `setuptools` 84.2.1, a standalone CLI `python`/`python3`, QuickJS-NG 0.18.0, TinyCC 0.9.28, and a
+  self-built userland (bash 5.3, GNU coreutils 9.12, sed, gawk, grep, findutils, tar, xz, zstd,
+  diffutils, jq, git, curl, wget, OpenSSL/libcurl, ripgrep 16.0.0, GNU make, pkg-config).
+  Static tools are compressed and loaded in-process; compiled binaries in app storage run through
+  `oc-run` or the Cargo runner because of Android W^X restrictions.
+- **On-device pip builds** — `python_pip` supports prebuilt wheels and PEP 517 source builds:
+  CPython 3.14.8 headers, Android compiler defaults and `libc++_shared.so` are bundled so C and C++
+  extensions can be built and imported. Long builds continue as background jobs polled with
+  `python_pip_status`.
+- **Downloadable toolchain packs** — heavy compilers stay out of the APK and are installed from
+  [ZuzeTt/opencode-local-toolchains](https://github.com/ZuzeTt/opencode-local-toolchains) through
+  Settings → Phone tools → Compilers or the MCP tools, with SHA-256 checks and automatic
+  dependencies. All packs are loaded in-process through `libtool_loader.so`.
 
-## Install / update
+### Available toolchain packs
 
-Download `OpenCode-Local-0.9.15-local.9-arm64.apk` from the
-[release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9), then install
-in place (or update from Settings → Updates inside the app):
+| Pack | Version | Contents | Download |
+| --- | --- | --- | --- |
+| `clang` | `23.1.8-6` | Clang/LLVM 23.1.8 + LLD, binutils, NDK r30 API 37 sysroot | 62.1 MiB |
+| `gcc` | `1.1` | GCC-compatible driver aliases (`gcc`, `g++`) backed by Clang | <1 KiB |
+| `rust` | `1.100.1-3` | Rust 1.100.1 (`rustc`, `cargo`, std) | 82.5 MiB |
+| `rust-tools` | `1.100.1-3` | `rustfmt`, `clippy`, `rustdoc`, `rust-analyzer` | 23.9 MiB |
+| `build-tools` | `1.4` | CMake 4.5.2, Ninja 1.13.2, Meson 1.13.0, m4, Perl, Autotools | 23.0 MiB |
+| `go-tools` | `1.3` | Go 1.27.5, `gofmt`, `gh` 2.108.0, `shfmt` 3.15.0, delve 1.28.0 | 80.4 MiB |
+| `debug-tools` | `1.2` | LLDB 23.1.8, `lldb-server`, GNU GDB 18.1 | 11.8 MiB |
+| `media-tools` | `1.1` | FFmpeg/ffprobe 9.1, Tesseract 5.5.6, ImageMagick 7.1.2-38 | 32.8 MiB |
+| `doc-tools` | `1.2` | qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 | 65.0 MiB |
+| `shell-tools` | `1.2` | ShellCheck 0.12.0 | 5.1 MiB |
 
-```sh
-adb install -r OpenCode-Local-0.9.15-local.8-arm64.apk
-```
+`gcc`/`g++` are GCC-compatible Clang driver commands, not GNU GCC. `-static` requests are
+translated to dynamic linking with a warning because bionic does not provide a static libc.
 
-The in-app updater ships starting with `0.9.15-local.1`: if you are on `0.9.15-local.1` or newer,
-install `.9` from Settings → Updates. If you are still on `0.9.11-local.25` (no updater yet),
-install `.1`+ once manually, then future releases can be installed from Settings → Updates.
+- **PC → phone sync** — optional one-way sync pulls the PC's OpenCode config files (text files up
+  to 1 MiB), default-location skills and provider credentials over the paired API in the
+  background. Binaries, media and large files are skipped. The phone stays fully usable when the
+  PC is offline.
+- **Built-in updates** — Settings → Updates checks GitHub Releases, downloads the next APK with
+  progress, verifies SHA-256/package/signature and hands it to Android's system installer with data
+  preserved.
 
-Requires Android 13+ on an arm64 device. **Do not uninstall the app if you want to keep sessions and
-keys:** uninstalling clears private app storage. In-place updates preserve data.
+## Install and update
 
-On first launch the local server starts under the foreground notification and the app connects to
-it automatically; free models work without an account, and providers are configured under
-Settings → Connections. PC sync is optional: open Settings → PC Sync → Connect a PC.
+Requirements: Android 13 or newer on an arm64 device.
+
+1. Download `OpenCode-Local-0.9.15-local.9-arm64.apk` from the
+   [release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9).
+2. Install it over the previous version, preferably from **Settings → Updates** inside the app
+   (available since `0.9.15-local.1`). If you are still on `0.9.11-local.25`, install `.1` or newer
+   manually once, then use the built-in updater.
+3. From a computer:
+
+   ```sh
+   adb install -r OpenCode-Local-0.9.15-local.9-arm64.apk
+   ```
+
+**Do not uninstall the app if you want to keep sessions, keys and synced configuration.**
+Uninstalling clears private app storage; in-place updates preserve it. Every release is signed with
+the same release key and v3 rotation lineage.
+
+On first launch the local server starts under a foreground notification and the app connects to it
+automatically. Free models work without an account; connect providers under Settings → Connections.
+PC sync is optional: Settings → PC Sync → Connect a PC.
 
 ## Build from source
 
-Prerequisites: JDK 21, Android SDK platform 37.1 and build-tools 37.0.0, NDK r28c, Zig 0.17.1,
-stable Rust with the `aarch64-linux-android` target, plus clang, cmake, make, perl, patch, curl and
-zstd.
+Prerequisites: Linux host, JDK 21, Android SDK platform 37.1 and build-tools 37.0.0, NDK r28c
+(`28.2.13676358`), Zig 0.17.1, stable Rust with the `aarch64-linux-android` target, host
+`python3.14`, plus clang, cmake, make, perl, patch, curl, git and zstd.
 
 ```sh
-scripts/fetch-native.sh          # builds all native payloads from source
+scripts/fetch-native.sh          # build native payloads from source (gitignored)
 cd android
 ./gradlew :app:assembleDebug -x lint
 OC_VERSION_NAME=0.9.15-local.9 OC_VERSION_CODE=34 ./gradlew :app:assembleRelease -x lint
-cd .. && scripts/sign-release.sh # signs with the release key + rotation lineage
+cd .. && scripts/sign-release.sh # sign with keystore/release.p12 + rotation.lin
 ```
 
-Native payloads and APKs are not committed to git; build outputs land under
-`android/app/build/outputs/apk/`. Signing secrets live in the gitignored `keystore/` directory —
-back it up. CI on `main` runs the fast `assembleDebug` + unit-test gate with JDK 21 (native
-payloads are not needed there); native payloads are built by `native-payloads.yml` on version tags.
-Full instructions: [`docs/local/BUILD_TEST.md`](docs/local/BUILD_TEST.md).
+Native payloads and APKs are not committed to git; outputs land under
+`android/app/build/outputs/apk/`. Release signing material lives in the gitignored `keystore/`
+directory and must be backed up. Full instructions, the release checklist and the test matrix are
+in [docs/BUILDING.md](docs/BUILDING.md).
+
+There are no GitHub Actions workflows in this fork; builds, checks and releases are run locally
+with `android/scripts/check.sh` and the commands above.
 
 ## Privacy and safety
 
-- The server listens only on loopback (`127.0.0.1`) and stores data in private app storage.
+- The local server listens only on `127.0.0.1` and stores data in private app storage.
+- The Android MCP bridge is protected by a per-install random bearer token.
 - PC sync is strictly one-way (PC → phone); secret values are never logged.
-- Dangerous phone tools pass through the in-app Allow once / Allow for this session / Deny gate
-  (can be turned off in Settings → Phone tools).
-- Android runtime permissions and service access (notifications, accessibility) still apply and are
-  requested as needed.
-
-## Provenance and licences
-
-OpenCode Local is MIT-licensed. Its bundled components are self-built from source; installed
-libraries and their licences are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and
-[`docs/local/licenses/`](docs/local/licenses/). GPL/LGPL components come with the corresponding
-written offer. Chaquopy/CPython, AndroidX and WebRTC/Jingle remain Maven artifacts. TinyCC's sysroot
-headers and CRT come from Termux `ndk-sysroot`; `libopencode_server.so` is built from OpenCode 2.6.7
-with [bd-loser/opencode-bionic](https://github.com/bd-loser/opencode-bionic) patches. See
-[`docs/local/HANDOFF.md`](docs/local/HANDOFF.md).
-
-## Documentation
-
-- [`docs/local/README.md`](docs/local/README.md) — documentation index
-- [`docs/local/VERIFICATION.md`](docs/local/VERIFICATION.md) — full on-device verification report
-- [`docs/local/CHANGELOG.md`](docs/local/CHANGELOG.md) — release history
-- [`docs/local/BUILD_TEST.md`](docs/local/BUILD_TEST.md) — build, signing, release and test guide
-- [`docs/local/TOOLS_EXTENSIONS.md`](docs/local/TOOLS_EXTENSIONS.md) — Android tools, MCP bridge and runtimes
-- [`docs/local/ARCHITECTURE.md`](docs/local/ARCHITECTURE.md) — server, services and app state
-- [`docs/local/PC_SYNC.md`](docs/local/PC_SYNC.md) — sync engine and limits
-- [`docs/local/TROUBLESHOOTING.md`](docs/local/TROUBLESHOOTING.md) — known issues and fixes
-- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — third-party licences
+- Dangerous phone tools pass through the in-app confirmation gate by default.
+- Android runtime permissions and service access (notifications, accessibility) still apply and
+  are requested as needed.
 
 ## Known limitations
 
-- Only `arm64-v8a` is supported.
-- State lives in private storage; uninstalling removes sessions and keys.
-- Background work depends on the foreground service notification.
-- PC sync skips binaries, media and files over 1 MB, and copies only the PC's default config location.
-- Legacy upstream onboarding and live-activity app tests are excluded from this fork's CI gate.
+- Only `arm64-v8a` on Android 13+ is supported.
+- Uninstalling removes sessions and keys; keep a backup of the release keystore for future updates.
+- While a session, pip job, toolchain install or PC sync is active in the background, the local
+  server stays running; otherwise it stops after the 30 s grace period.
+- The foreground server remains the largest memory cost (~284 MB PSS after GC on the test phone).
+- PC sync copies textual configs up to 1 MiB and default-location skills only; binaries, media and
+  project-local skills of other PC projects are skipped.
+- `gcc`/`g++` are Clang driver aliases, not GNU GCC; `-static` links dynamically with a warning.
+- Some Python packages do not support Android (for example, `psutil` currently stops on its own
+  `platform android is not supported` check).
+- Node.js/npm are not bundled. Server plugins or MCP commands that require them need a native
+  replacement or a separate pack.
+- Remote model-catalog refresh and server self-update are disabled to save power; models are
+  bundled and the app has its own updater.
+
+## Documentation
+
+- [Documentation index](docs/README.md)
+- [Build, signing and testing](docs/BUILDING.md)
+- [Agent tools, runtimes and toolchain packs](docs/TOOLS_AND_TOOLCHAINS.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [PC → phone sync](docs/PC_SYNC.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Release verification log](docs/VERIFICATION.md)
+- [Changelog](docs/CHANGELOG.md)
+- [Maintainer notes](docs/MAINTAINERS.md)
+
+## Provenance and licence
+
+OpenCode Local is MIT-licensed. Bundled components are built from source; third-party licences,
+corresponding-source links and the GPL/LGPL written offer are in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`docs/licenses/`](docs/licenses/). The server
+is built from OpenCode 2.6.7 with
+[bd-loser/opencode-bionic](https://github.com/bd-loser/opencode-bionic) patches. TinyCC sysroot
+headers and CRT come from Termux `ndk-sysroot`; Chaquopy/CPython, AndroidX and WebRTC/Jingle remain
+Maven artifacts.

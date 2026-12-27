@@ -1,29 +1,29 @@
 # Third-Party Notices and GPL/LGPL Compliance
 
 This document covers the third-party software bundled in **OpenCode Local** (`ai.opencode.mobilecode.local`),
-release **0.9.11-local.25** (Android arm64-v8a APK). It lists the exact component versions, licenses,
+release **0.9.15-local.9** (Android arm64-v8a APK). It lists the exact component versions, licenses,
 upstream source archives, the scripts and patches used to build them in this repository, and how to
 obtain the complete corresponding source for GPL/LGPL-covered binaries.
 
-Full license texts are collected in [`docs/local/licenses/`](docs/local/licenses/):
+Full license texts are collected in [`docs/licenses/`](docs/licenses/):
 
 | License | Local text |
 |---|---|
-| GNU GPL v2.0 | [`GPL-2.0.txt`](docs/local/licenses/GPL-2.0.txt) |
-| GNU GPL v3.0 | [`GPL-3.0.txt`](docs/local/licenses/GPL-3.0.txt) |
-| GNU LGPL v2.1 | [`LGPL-2.1.txt`](docs/local/licenses/LGPL-2.1.txt) |
-| Apache License 2.0 | [`Apache-2.0.txt`](docs/local/licenses/Apache-2.0.txt) |
-| MIT | [`MIT.txt`](docs/local/licenses/MIT.txt), [`MIT-quickjs.txt`](docs/local/licenses/MIT-quickjs.txt), [`MIT-ripgrep.txt`](docs/local/licenses/MIT-ripgrep.txt) |
-| ISC (pkgconf) | [`ISC-pkgconf.txt`](docs/local/licenses/ISC-pkgconf.txt) |
-| BSD 0-Clause (0BSD, XZ Utils) | [`BSD-0-Clause-xz.txt`](docs/local/licenses/BSD-0-Clause-xz.txt) |
-| BSD 2-Clause (Oniguruma) | [`BSD-2-Clause-oniguruma.txt`](docs/local/licenses/BSD-2-Clause-oniguruma.txt) |
-| BSD 3-Clause (Zstandard) | [`BSD-3-Clause-zstd.txt`](docs/local/licenses/BSD-3-Clause-zstd.txt) |
-| bzip2 license | [`bzip2.txt`](docs/local/licenses/bzip2.txt) |
-| curl license | [`curl.txt`](docs/local/licenses/curl.txt) |
-| jq license (MIT + bundled notices) | [`jq.txt`](docs/local/licenses/jq.txt) |
-| PCRE2 license (BSD-3-Clause WITH PCRE2-exception) | [`PCRE2-LICENSE.txt`](docs/local/licenses/PCRE2-LICENSE.txt) |
-| zlib license | [`zlib.txt`](docs/local/licenses/zlib.txt) |
-| Unlicense (ripgrep alternative) | [`Unlicense.txt`](docs/local/licenses/Unlicense.txt) |
+| GNU GPL v2.0 | [`GPL-2.0.txt`](docs/licenses/GPL-2.0.txt) |
+| GNU GPL v3.0 | [`GPL-3.0.txt`](docs/licenses/GPL-3.0.txt) |
+| GNU LGPL v2.1 | [`LGPL-2.1.txt`](docs/licenses/LGPL-2.1.txt) |
+| Apache License 2.0 | [`Apache-2.0.txt`](docs/licenses/Apache-2.0.txt) |
+| MIT | [`MIT.txt`](docs/licenses/MIT.txt), [`MIT-quickjs.txt`](docs/licenses/MIT-quickjs.txt), [`MIT-ripgrep.txt`](docs/licenses/MIT-ripgrep.txt) |
+| ISC (pkgconf) | [`ISC-pkgconf.txt`](docs/licenses/ISC-pkgconf.txt) |
+| BSD 0-Clause (0BSD, XZ Utils) | [`BSD-0-Clause-xz.txt`](docs/licenses/BSD-0-Clause-xz.txt) |
+| BSD 2-Clause (Oniguruma) | [`BSD-2-Clause-oniguruma.txt`](docs/licenses/BSD-2-Clause-oniguruma.txt) |
+| BSD 3-Clause (Zstandard) | [`BSD-3-Clause-zstd.txt`](docs/licenses/BSD-3-Clause-zstd.txt) |
+| bzip2 license | [`bzip2.txt`](docs/licenses/bzip2.txt) |
+| curl license | [`curl.txt`](docs/licenses/curl.txt) |
+| jq license (MIT + bundled notices) | [`jq.txt`](docs/licenses/jq.txt) |
+| PCRE2 license (BSD-3-Clause WITH PCRE2-exception) | [`PCRE2-LICENSE.txt`](docs/licenses/PCRE2-LICENSE.txt) |
+| zlib license | [`zlib.txt`](docs/licenses/zlib.txt) |
+| Unlicense (ripgrep alternative) | [`Unlicense.txt`](docs/licenses/Unlicense.txt) |
 
 The GPL-2.0, GPL-3.0, LGPL-2.1 and Apache-2.0 texts were copied verbatim from the system
 `common-licenses` texts (standard FSF / Apache texts). The remaining texts were copied from the
@@ -38,7 +38,8 @@ the Termux `ndk-sysroot` headers/CRT data in the TinyCC section, and the CA cert
 
 Build entry points in this repository:
 
-- [`scripts/fetch-native.sh`](scripts/fetch-native.sh) — runs the three build steps below.
+- [`scripts/fetch-native.sh`](scripts/fetch-native.sh) — runs the native build steps in order
+  (server, userland, zstd loaders, toolchain loader, Python CLI, exec shim, CPython headers).
 - [`scripts/build-selfbuilt-userland.sh`](scripts/build-selfbuilt-userland.sh) — builds the
   static musl PIE CLI tools with Zig 0.17.1 (`-flto` for the static tools; QuickJS-NG is non-LTO),
   the NDK r28c bionic libraries/tools, ripgrep, and TinyCC + its self-built runtime objects.
@@ -48,6 +49,13 @@ Build entry points in this repository:
   compresses the server payload and static CLI payloads with `zstd -22 --ultra`.
 - [`scripts/build-opencode-android.sh`](scripts/build-opencode-android.sh) — builds the
   OpenCode 2.6.7 server for Android/bionic.
+- [`scripts/build-tool-loader.sh`](scripts/build-tool-loader.sh) — builds the generic downloadable
+  toolchain loader `libtool_loader.so`.
+- [`scripts/build-python-cli.sh`](scripts/build-python-cli.sh) — builds the standalone Python CLI
+  launcher `libpython_cli.so` and bundles the stripped NDK r28c `libc++_shared.so`.
+- [`scripts/build-exec-shim.sh`](scripts/build-exec-shim.sh) — builds `liboc_exec_shim.so`.
+- [`scripts/build-python-headers.sh`](scripts/build-python-headers.sh) — packages CPython 3.14.8
+  Android headers for pip source builds (`assets/toolchains/python-include.zip`).
 
 Modifications applied in this repository:
 
@@ -77,7 +85,7 @@ repository is public at **https://github.com/ZuzeTt/opencode-local** (fork of
 `https://github.com/anomalyco/opencode-mobile`). We will also provide the complete corresponding
 source on written request — open an issue at
 **https://github.com/ZuzeTt/opencode-local/issues** — valid for at least three years from the
-release of `0.9.11-local.17`, for no more than the cost of distributing the source. No additional
+release of `0.9.15-local.9`, for no more than the cost of distributing the source. No additional
 license restrictions are placed on the GPL/LGPL code.
 
 **LGPL-2.1 / TinyCC notice.** TinyCC is free software: you can redistribute it and/or modify it
@@ -101,8 +109,8 @@ does not change their licenses. The compressed payloads contain:
 `libcli_bash.so`, `libcli_bzip2.so`, `libcli_coreutils.so`, `libcli_diff.so`, `libcli_diff3.so`,
 `libcli_find.so`, `libcli_gawk.so`, `libcli_grep.so`, `libcli_gzip.so`, `libcli_jq.so`,
 `libcli_make.so`, `libcli_pkgconf.so`, `libcli_sdiff.so`, `libcli_sed.so`, `libcli_tar.so`,
-`libcli_xargs.so`, `libcli_xz.so`, `libcli_xzdec.so`, `libcli_zstd.so` (plus `libcli_cmp.so`
-alias/generated targets; 21 static payload frames, 132 command aliases in `.20`).
+`libcli_xargs.so`, `libcli_xz.so`, `libcli_xzdec.so`, `libcli_zstd.so` and `libcli_cmp.so`
+(20 static payload frames; GNU make and pkgconf were added in `.20`).
 
 | Component | Version | Bundled artifact(s) | License (SPDX) | Upstream source | Local build / patches |
 |---|---|---|---|---|---|
@@ -174,29 +182,36 @@ containers loaded by small native stubs:
 | Project loader stubs | — | `libopencode_server.so` (loader, replaces raw server), `libcli_loader.so` | Project code (OpenCode Local; see repository `LICENSE`) + zstd decompressor terms | This repository: `scripts/zstd_server_loader.c`, `scripts/zstd_cli_loader.c` | `scripts/build-zstd-loaders.sh` |
 | Compressed payload containers | — | `libopencode_server_payload.so`, `libcli_payloads.so` | Contain only the self-built programs listed in §1/§3; no new third-party code | Built from the artifacts above | `scripts/build-zstd-loaders.sh` (`zstd -22 --ultra -q`) |
 
-## 3a. Optional downloadable compiler toolchains (added in `.19`)
+## 3a. Optional downloadable toolchain packs (added in `.19`)
 
 These components are **not bundled in the APK**. They are self-built by the separate public
 repository [`ZuzeTt/opencode-local-toolchains`](https://github.com/ZuzeTt/opencode-local-toolchains)
-(release `packs-v1`) and downloaded on demand from Settings → Phone tools → Compilers. The APK ships
-only the project's generic in-process loader stub `libtool_loader.so` (project code, MIT).
+(release `packs-v1`) and downloaded on demand from Settings → Phone tools → Compilers or via the
+MCP toolchain tools. The APK ships only the project's generic in-process loader stub
+`libtool_loader.so` (project code, MIT).
 
-| Component | Version | Artifact | License | Upstream source | Local build / patches |
-|---|---|---|---|---|---|
-| Clang / LLVM / LLD | 23.1.8 | `clang-23.1.8-arm64.zip` (63,198,211 bytes; SHA-256 `5663439159b6354c9325ad915bf5cc4695fd8486947c066f1632d505edf4c99f`) | Apache-2.0 WITH LLVM-exception (`notices/LLVM-LICENSE.txt` in the pack) | https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.8/llvm-project-23.1.8.src.tar.xz | `scripts/build-llvm.sh`, `scripts/package-clang.sh` in the toolchains repo (NDK r28c, arm64/API 33; only clang/lld/LLVM binutils + resource headers) |
-| Android NDK sysroot/resource headers and compiler runtime | NDK r28c (sysroot headers/libs API 33; compiler-rt/libunwind from clang 19 in NDK r28c) | included in the Clang pack (`sysroot/`, `lib/clang/23/lib/...`) | Apache-2.0 (`notices/NDK-NOTICE.txt` in the pack) | https://dl.google.com/android/repository/android-ndk-r28c-linux.zip | Packaged by `scripts/package-clang.sh` |
-| Rust compiler, Cargo, standard library | 1.100.1 (Cargo 0.101.0 / cargo 1.100.1) | `rust-1.100.1-arm64.zip` (86,489,560 bytes; SHA-256 `f584f810e50e983743ebfc95d49522b4d5902bd2991b58d5e0946cbc4a34ab5e`) | MIT OR Apache-2.0; Cargo third-party notices included in pack `notices/` | https://static.rust-lang.org/dist/rustc-1.100.1-src.tar.xz | `scripts/build-rust.sh`, `scripts/package-rust.sh` + `patches/rust/0001–0017` in the toolchains repo; Termux Android patches + local patches; built against the LLVM 23 above |
-| Rust tools (rustfmt/cargo-fmt, cargo-clippy/clippy-driver, rustdoc, rust-analyzer, rust-analyzer-proc-macro-srv) — added in `.22` | 1.100.1-3 | `rust-tools-1.100.1-arm64.zip` (25,023,031 bytes; SHA-256 `0a2fa689a5dfa9704b1313578754c3ae3debae5ed64cae47d8367f61fd662451`) | MIT OR Apache-2.0; notices copied from the Rust pack | Same Rust 1.100.1 source tree (in-tree tools) | `scripts/build-rust-tools.sh`, `scripts/package-rust-tools.sh`; patches 0016/0017; ThinLTO `-O3` |
-| Build tools (CMake 4.5.2, Ninja 1.13.2, Meson 1.13.0, m4 1.4.21, Perl 5.44.0 + perl-cross 1.6.5, Autoconf 2.73, Automake 1.20, Libtool 2.6.2) — added in `.23` | 1.3 | `build-tools-1.3-arm64.zip` (23,944,471 bytes; SHA-256 `a9402c7efe0dbfd3106ba28767000fada7f7e31a28e80a5eebc7298ee358499f`) | BSD-3-Clause (CMake), Apache-2.0 (Ninja), Apache-2.0 (Meson), GPL-3.0-or-later (m4, Autoconf, Automake, Libtool, Perl Artistic/GPL); notices bundled in pack `notices/` | CMake https://cmake.org/files/v4.5/cmake-4.5.2.tar.gz; Ninja https://github.com/ninja-build/ninja/archive/refs/tags/v1.13.2.tar.gz; Meson https://pypi.org/project/meson/1.13.0/; m4 https://ftp.gnu.org/gnu/m4/m4-1.4.21.tar.xz; Perl https://www.cpan.org/src/5.0/perl-5.44.0.tar.xz + https://github.com/arsv/perl-cross/archive/refs/tags/1.6.5.tar.gz; Autoconf/Automake/Libtool https://ftp.gnu.org/gnu/ | Pack `build-tools` in `ZuzeTt/opencode-local-toolchains`; `scripts/package-build-tools.sh`, `patches/cmake/0001-android-build.patch`; built with NDK r28c clang `-O3`/ThinLTO |
-| Go tools (Go 1.27.5 toolchain, gh 2.108.0, shfmt 3.15.0, delve 1.28.0) — added in `.24` | 1.2 | `go-tools-1.2-arm64.zip` (84,334,681 bytes; SHA-256 `39f76cc034c6cb1e18054407b476eb7e9e2f45b97ee930459c39c1f9021702ce`) | BSD-3-Clause (Go), MIT (gh, shfmt, delve); notices bundled in pack `notices/` | Go https://go.dev/dl/go1.27.5.src.tar.gz; gh https://github.com/cli/cli; shfmt https://github.com/mvdan/sh; delve https://github.com/go-delve/delve | Pack `go-tools` in `ZuzeTt/opencode-local-toolchains`; `scripts/package-go-tools.sh`, `patches/go/`; Go toolchain cross-built from source; gh/shfmt/dlv built with host Go `-trimpath -ldflags="-s -w"` |
-| Media tools (FFmpeg 9.1, Tesseract 5.5.6, leptonica 1.87.0, ImageMagick 7.1.2-38, DejaVuSans) — added in `.25` | 1.1 | `media-tools-1.1-arm64.zip` (34,440,570 bytes; SHA-256 `8359b911f51ee917a54e476cce9f79ca9f98de332dd10e2ef951d46f51f618dc`) | LGPL-2.1+/GPL-3.0 (FFmpeg build configured without --enable-gpl), Apache-2.0 (Tesseract/Leptonica), ImageMagick License; notices in pack `notices/` | https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz, https://github.com/tesseract-ocr/tesseract, https://github.com/DanBloomberg/leptonica, https://github.com/ImageMagick/ImageMagick, https://github.com/tesseract-ocr/tessdata_fast | Pack `media-tools` in `ZuzeTt/opencode-local-toolchains`; `scripts/package-media-tools.sh` |
-| Document tools (qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 GHC-cross) — added in `.25`, GHC-cross 1.2 | 1.2 | `doc-tools-1.2-arm64.zip` (65 MB; SHA-256 `eea261f4885c6269c8f65855948813020db5e1be16d368e7576e24afd7e1440c`) | Apache-2.0 (qpdf), GPL-2.0+ (poppler), GPL-2.0+ (pandoc), GHC RTS BSD-3, LGPL/MIT runtime libs; notices in pack | https://github.com/qpdf/qpdf, https://poppler.freedesktop.org, https://github.com/jgm/pandoc, Termux ghc-cross-tools | Pack `doc-tools`; qpdf/poppler NDK clang -O3; pandoc cross-compiled with GHC 9.12.2 (ghc-cross) + bundled Termux runtime libs |
-| Shell tools (ShellCheck 0.12.0 GHC-cross) — added in `.25`, GHC-cross 1.2 | 1.2 | `shell-tools-1.2-arm64.zip` (5.1 MB; SHA-256 `d68bd276e5f9732f876d1687377c2f8ca48169a6465a7c3ac9e5c1793513e442`) | GPL-3.0-or-later, GHC RTS BSD-3, LGPL/MIT runtime libs | https://github.com/koalaman/shellcheck, Termux ghc-cross-tools | Pack `shell-tools`; GHC 9.12.2 cross-compiled from source + bundled runtime libs |
-| OpenSSL (vendored into Cargo), curl, libgit2, zlib-rs and other Cargo crate dependencies | OpenSSL 3.6.3 (openssl-src 300.6.1+3.6.3); curl 8.21.0 (curl-sys 0.4.90); libgit2 1.9.1 (libgit2-sys); versions pinned by `src/tools/cargo/Cargo.lock` in Rust 1.100.1 | statically linked into `rust/bin/cargo` (and `rustc_driver` where applicable) | OpenSSL: Apache-2.0 (OpenSSL 3); curl: curl license; libgit2: GPL-2.0 WITH linking exception; other crates: their respective MIT/Apache-2.0/BSD/ISC licenses (listed in `CARGO-LICENSE-THIRD-PARTY.txt` / crate metadata) | Upstream crates fetched from crates.io by Cargo at build time (`Cargo.lock` pinned); OpenSSL from the vendored `openssl-src` crate | Built by `scripts/build-rust.sh` with Cargo `vendored-openssl` and patch 0015 (keep stdio on Android) |
+The toolchains repository's `manifest.json` is the authoritative list of current pack ids,
+versions, sizes, SHA-256 hashes, commands and dependencies; each pack includes its own `notices/`
+directory with the full licence texts and upstream sources. Packs currently include:
 
-Corresponding source for the optional packs is the upstream LLVM 23.1.8, Rust 1.100.1 and Android
-NDK r28c source trees plus the build scripts/patches in the toolchains repository; the zips and
-manifest are published there in release `packs-v1`.
+- `clang` 23.1.8-6 — Clang/LLVM/LLD 23.1.8 built with ThinLTO, bionic/glibc compat layer, NDK r30
+  stable API 37 sysroot (Apache-2.0 WITH LLVM-exception; NDK notices Apache-2.0);
+- `gcc` 1.1 — GCC-compatible driver aliases backed by the Clang pack (not GNU GCC);
+- `rust` 1.100.1-3 and `rust-tools` 1.100.1-3 — Rust compiler/Cargo/std and rustfmt/clippy/rustdoc/
+  rust-analyzer built from Rust 1.100.1 with Termux and local patches, ThinLTO, linked against the
+  Clang pack (MIT OR Apache-2.0; Cargo third-party notices in the pack);
+- `build-tools` 1.4 — CMake 4.5.2, Ninja 1.13.2, Meson 1.13.0, m4, Perl, Autoconf, Automake and
+  Libtool (GPL/BSD/Apache/MIT licences; notices in the pack);
+- `go-tools` 1.3 — Go 1.27.5 Android arm64 toolchain plus gh, shfmt and delve (BSD/MIT licences;
+  notices in the pack);
+- `debug-tools` 1.2 — LLDB 23.1.8, lldb-server and GNU GDB 18.1;
+- `media-tools` 1.1 — FFmpeg 9.1, Tesseract 5.5.6, leptonica and ImageMagick 7.1.2-38;
+- `doc-tools` 1.2 — qpdf 12.4.4, poppler-utils 26.12.0 and pandoc 3.15;
+- `shell-tools` 1.2 — ShellCheck 0.12.0.
+
+Corresponding source for the optional packs is the upstream LLVM, Rust, Android NDK and tool
+source trees plus the build scripts, patches and packaging files in the toolchains repository; the
+zips and manifest are published there in release `packs-v1`.
 
 ## 4. OpenCode server and embedded runtime
 

@@ -31,7 +31,7 @@ android {
         }
     }
     // Release signing: a dedicated keystore lives outside git in <repo>/keystore/ (see
-    // scripts/sign-release.sh and docs/local/BUILD_TEST.md). The release APK is post-processed by
+    // scripts/sign-release.sh and docs/BUILDING.md). The release APK is post-processed by
     // scripts/sign-release.sh to add the v3 rotation lineage from the old debug key.
     val releaseProps = Properties().apply {
         val f = rootProject.file("../keystore/release.properties")

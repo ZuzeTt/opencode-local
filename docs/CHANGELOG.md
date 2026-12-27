@@ -1,4 +1,12 @@
-## `0.9.15-local.9` (latest published, versionCode 34) — power optimization
+# Changelog
+
+Release history for OpenCode Local, newest first. The version name resets its `local.N` counter
+when the upstream base version changes; Android `versionCode` stays globally monotonic. Each entry
+records the state at the time of release, so older entries may mention former filenames, CI
+workflows or "latest published" in their prose. Current release information is in the
+[README](../README.md); on-device checks are summarized in [VERIFICATION.md](VERIFICATION.md).
+
+## 0.9.15-local.9 (versionCode 34) — power optimization
 
 Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9>
 (versionCode 34, versionName `0.9.15-local.9`); previous published release is
@@ -42,7 +50,7 @@ Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   21:32:13 preserved, data/sessions kept); release app + server verified; debug package
   uninstalled; official app untouched.
 
-## `0.9.15-local.8` (versionCode 33) — C++ extensions + background pip jobs
+## 0.9.15-local.8 (versionCode 33) — C++ extensions and background pip jobs
 
 Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.8>
 (versionCode 33, versionName `0.9.15-local.8`); previous published release is
@@ -79,7 +87,7 @@ Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   package uninstalled; official app untouched. Clang pack unchanged (`23.1.8-6` already ships the
   same `libc++_shared.so` for external builds).
 
-## `0.9.15-local.7` (versionCode 32) — pip source builds
+## 0.9.15-local.7 (versionCode 32) — pip source builds
 
 Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.7>
 (versionCode 32, versionName `0.9.15-local.7`); previous published release is
@@ -129,7 +137,7 @@ Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   21:32:13 preserved, data/sessions kept); release app + `libopencode_server.so` running with
   foreground service id 4096; debug package uninstalled; official app untouched.
 
-## `0.9.15-local.6` (versionCode 31)
+## 0.9.15-local.6 (versionCode 31) — loader identity, ld alias, CMake Templates and Go DNS
 
 Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.6>
 (versionCode 31, versionName `0.9.15-local.6`); previous published release is
@@ -170,7 +178,7 @@ Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   → `example.com` resolved) and `os.Executable()` env override tested. Packs uploaded to
   `packs-v1`; manifest pushed to `main` (`33d9d78`).
 
-## `0.9.15-local.5` (versionCode 30)
+## 0.9.15-local.5 (versionCode 30) — exec/path shim for child processes
 
 Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.5>
 (versionCode 30, versionName `0.9.15-local.5`); previous published release is
@@ -206,7 +214,7 @@ Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   `0.9.15-local.4` with `adb install -r` (versionCode 29 → 30, `firstInstallTime` 2026-12-23
   21:32:13 and data preserved); app and `libopencode_server.so` start with `LD_PRELOAD` shim
   (foreground service id 4096); official app untouched.
-## `0.9.15-local.4` (latest published, versionCode 29)
+## 0.9.15-local.4 (versionCode 29) — W^X script execution and /tmp shim
 
 Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.4>
 (versionCode 29, versionName `0.9.15-local.4`); previous published release is
@@ -238,7 +246,7 @@ Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   Note: static payloads other than Bash/coreutils still lack the `/tmp` shim; Clang/GCC wrappers
   run through `libtool_loader` and already map `/tmp`.
 
-## `0.9.15-local.3` (latest published, versionCode 28)
+## 0.9.15-local.3 (versionCode 28) — oc-run TLS fix, loader path shim and Clang compat
 
 Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.3>
 (versionCode 28, versionName `0.9.15-local.3`); previous published release is
@@ -288,7 +296,7 @@ and the clang 23.1.8-3 / gcc 1.1 compat packs.
   21:32:13 and data/sessions preserved). Debug package removed; official `ai.opencode.mobilecode`
   untouched.
 
-## `0.9.15-local.2` (latest published, versionCode 27)
+## 0.9.15-local.2 (versionCode 27) — background toolchain installs, dependencies and GCC pack
 
 Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.2>
 (versionCode 27, versionName `0.9.15-local.2`); previous published release is
@@ -323,7 +331,7 @@ Released 2026‑12‑25 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   `firstInstallTime` (`2026-12-23 21:32:13`) and app data/sessions. Debug package uninstalled;
   the untouched official `ai.opencode.mobilecode` app remains installed alongside.
 
-## `0.9.15-local.1` (latest published, versionCode 26)
+## 0.9.15-local.1 (versionCode 26) — in-app updates and base 0.9.15
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.1>
 (versionCode 26, versionName `0.9.15-local.1`); previous published release is
@@ -364,7 +372,7 @@ APK's actual `versionCode` before installing.
   `0.9.15-local.1` and “up to date”. A successful PackageInstaller self-install on a shipped
   release still awaits the next version. Debug package was removed.
 
-## `0.9.11-local.25` (latest published, versionCode 25)
+## 0.9.11-local.25 (versionCode 25)
 
 - **Packs `doc-tools` 1.2 and `shell-tools` 1.2 (GHC-cross):** replaced static official pandoc/shellcheck with true GHC 9.12.2 cross-compiled aarch64-linux-android33 dynamic PIEs from termux/ghc-cross-tools + cabal-install 3.16.1.0. `doc-tools-1.2-arm64.zip` (65 MB, SHA-256 `eea261f4885c6269c8f65855948813020db5e1be16d368e7576e24afd7e1440c`): pandoc 3.15 + bundled libgmp/libffi/libiconv/liblua5.4/libz/android-* libs; `shell-tools-1.2-arm64.zip` (5.1 MB, SHA-256 `d68bd276e5f9732f876d1687377c2f8ca48169a6465a7c3ac9e5c1793513e442`): shellcheck 0.12.0 + bundled libs. Both verified on phone via MCP clean install. No new APK required (manifest-driven packs on release `.25`).
 
@@ -400,7 +408,7 @@ Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   qpdf/pdftotext/pdftoppm/pdfinfo on ImageMagick-generated PDF, qpdf check/linearize; pandoc
   markdown→HTML; shellcheck version/lint exit codes 0/1.
 
-## `0.9.11-local.24` (previous published, versionCode 24)
+## 0.9.11-local.24 (versionCode 24)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.24>
 (versionCode 24, versionName `0.9.11-local.24`); previous published release is
@@ -422,7 +430,7 @@ Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   `patches/go/0003-vet-oc-run-wrapper.patch`), and routes `go tool <name>` via oc-run. Manifest
   env supplies `GOROOT`, `GOTOOLCHAIN=local`, `CC/CXX/AR`, `CGO_ENABLED=1`, `PKG_CONFIG`.
 
-## `0.9.11-local.23` (previous published, versionCode 23)
+## 0.9.11-local.23 (versionCode 23)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.23>
 (versionCode 23, versionName `0.9.11-local.23`); previous published release is
@@ -452,9 +460,8 @@ Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   PATH commands so autoreconf children use the loader wrappers rather than unexecutable pack paths;
   host `/usr/bin/sed`, `/usr/bin/m4`, `/usr/bin/perl` references rewritten to `sed`/`m4`/`perl`.
 
-# Changelog — local fork
 
-## `0.9.11-local.22` (previous published, versionCode 22)
+## 0.9.11-local.22 (versionCode 22)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.22>
 (versionCode 22, versionName `0.9.11-local.22`); previous published release is
@@ -484,7 +491,7 @@ Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   because the in-process loader's `current_exe` is the loader stub); cargo-fmt gets
   `RUSTFMT=@BIN@/rustfmt`. Pack preloads `libc++_shared.so`, `libLLVM.so`, `librustc_driver`.
 
-## `0.9.11-local.21` (previous published, versionCode 21)
+## 0.9.11-local.21 (versionCode 21)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.21>
 (versionCode 21, versionName `0.9.11-local.21`); previous published release is
@@ -511,13 +518,13 @@ Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   `.pydeps/bin/pytest`, and `pytest`/`py.test` symlinks appeared in `local-opencode/bin`;
   `pytest --version` → 9.2.0, `pytest -q` → `1 passed`.
 
-## `0.9.11-local.20` (previous published, versionCode 20)
+## 0.9.11-local.20 (versionCode 20)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.20>
 (versionCode 20, versionName `0.9.11-local.20`); previous published release is
 `v0.9.11-local.19`. APK `OpenCode-Local-0.9.11-local.20-arm64.apk`: 113,638,466 bytes, SHA-256
 `a62603bd82b5c882eeab1ccbd86e0cabe59d1b4a561595b5cab279a665d85e88`, signed with the dedicated release key + v3 rotation lineage, installed in place over
-`.19` (data/sessions preserved). Root `README.md`/`README.ru.md`, `docs/local/*` and
+`.19` (data/sessions preserved). Root `README.md`/`README.ru.md`, `docs/*` and
 `THIRD_PARTY_NOTICES.md` updated to `.20`.
 
 
@@ -571,11 +578,11 @@ Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/ta
   stale old-`nativeLibraryDir` symlinks were cleaned after APK update (0 old refs, 143 current);
   compact one-card Compilers screen verified (installed/remove and not-installed/download rows).
 
-## `0.9.11-local.19` (previous published, versionCode 19)
+## 0.9.11-local.19 (versionCode 19)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.19>
 (versionCode 19, versionName `0.9.11-local.19`); previous published release is
-`v0.9.11-local.18`. Root `README.md`/`README.ru.md`, `docs/local/*` and
+`v0.9.11-local.18`. Root `README.md`/`README.ru.md`, `docs/*` and
 `THIRD_PARTY_NOTICES.md` updated to `.19`. APK
 `OpenCode-Local-0.9.11-local.19-arm64.apk`: **113,351,670 bytes**, SHA-256
 `dd3cc1fd57886427be3638aadcf6c554c26f83b937f4a8cbc7c9a50299498727`, signed with the dedicated
@@ -624,7 +631,7 @@ release key + v3 rotation lineage, installed in place over `.18` (data/sessions 
   Settings → Compilers loads the remote manifest, shows `Требуется: Clang/LLVM 23.1.8 + LLD` for
   Rust when Clang is absent, and both packs installed successfully from the release UI.
 
-## `0.9.11-local.18` (older published, versionCode 18)
+## 0.9.11-local.18 (versionCode 18)
 
 Released 2026‑12‑24 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.11-local.18>
 (versionCode 18, versionName `0.9.11-local.18`); previous published release is
@@ -706,7 +713,7 @@ unchanged.
   `v0.9.11-local.16` (128,688,189 bytes, SHA-256
   `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`).
 
-## `0.9.11-local.17` (previous published, versionCode 17; superseded by `.18`)
+## 0.9.11-local.17 (versionCode 17)
 
 - **Custom zstd loader — compressed server + CLI payloads loaded in-process** (new
   `scripts/build-zstd-loaders.sh`, `scripts/zstd_server_loader.c`, `scripts/zstd_cli_loader.c`):
@@ -767,13 +774,13 @@ unchanged.
   to `native-payloads.yml`; `close-outside-prs.yml` deleted; `ios/` + `ios-release.yml` removed.
   Lint fixes: added camera/telephony `<uses-feature required=false>` and
   `@SuppressLint("MissingPermission")` on location (existing runtime checks preserved).
-- **GPL/LGPL compliance**: new root `THIRD_PARTY_NOTICES.md` + `docs/local/licenses/` (GPL-2.0,
+- **GPL/LGPL compliance**: new root `THIRD_PARTY_NOTICES.md` + `docs/licenses/` (GPL-2.0,
   GPL-3.0, LGPL-2.1, Apache-2.0, MIT variants, BSD/0BSD, bzip2, curl, jq, PCRE2, zlib,
   Unlicense) with corresponding source URLs, build scripts/patches, written offer, TinyCC LGPL
   notice and Maven third-party note. README Provenance links to it.
 - **README trimmed to a human showcase**: root README is now only `README.md` (English) +
   `README.ru.md` (Russian); the other translations were removed. Detailed verification log now
-  lives in `docs/local/VERIFICATION.md` (existing content preserved; `.17` section appended).
+  lives in `docs/VERIFICATION.md` (existing content preserved; `.17` section appended).
 - **LTO remains from `.16`** (static musl tools except QuickJS).
 - **APK**: `OpenCode-Local-0.9.11-local.17-arm64.apk`, **113,310,633 bytes** (~108 MiB), SHA-256
   `4e6173090c7dcde642dabd3a6d0da44bffc1c40d82fa84044e2ff1b20db1a48b`; versionCode 17 /
@@ -785,7 +792,7 @@ unchanged.
   time: `v0.9.11-local.16` (128,688,189 bytes, SHA-256
   `20c0bf37802cd253b621ea2eee36175756430cc2470c183abde50877f4faf289`).
 
-## `0.9.11-local.16` (older published, versionCode 16)
+## 0.9.11-local.16 (versionCode 16)
 
 - **All remaining CLI/runtime binaries are now self-built from source** (in `.15` only
   `libopencode_server.so` was self-built; it remains self-built at 158,992,648 bytes):
@@ -841,7 +848,7 @@ unchanged.
   Previous at the time: `v0.9.11-local.15` (commit `f2381a4`, APK SHA-256
   `54a079a570f4def05ee5fb90b5ebebe91df6626ca21d50ced480e686528704ba`).
 
-## `0.9.11-local.15` (older published, versionCode 15)
+## 0.9.11-local.15 (versionCode 15)
 
 - App weight reduction via self-building the bundled OpenCode server from source:
   - cloned upstream OpenCode v2.6.7 + `bd-loser/opencode-bionic` config/patches, built with host
@@ -863,7 +870,7 @@ unchanged.
   chat works, MCP tool `android_runtimes_status` returns “SELF BUILD OK” and Python/Chaquopy is
   available.
 
-## `0.9.11-local.14` (versionCode 14)
+## 0.9.11-local.14 (versionCode 14)
 
 - Attached images are now stored as files too. The local OpenCode server is launched with
   `OPENCODE_FLAGS=media_blob` (LocalServerRuntime), so OpenCode's built-in `media_blob` feature
@@ -877,7 +884,7 @@ unchanged.
   (existing inline attachments in old messages remain inline; new sends use the blob/path flow).
 - APK `.14`: 159,988,940 bytes (~153 MB), versionCode 14; installed in place preserving data.
 
-## `0.9.11-local.13` (versionCode 13)
+## 0.9.11-local.13 (versionCode 13)
 
 - Fixed local git transport + tar compressor failures: Termux binaries embed
   `/data/data/com.termux/files/usr/bin/sh` as SHELL_PATH. `scripts/build-userland.py` now patches
@@ -901,7 +908,7 @@ unchanged.
   with Python 3.13, or use HS256/pure-Python alternatives.
 - APK `.13`: 159,988,888 bytes (~153 MB), versionCode 13; installed in place preserving data.
 
-## `0.9.11-local.12` (versionCode 12)
+## 0.9.11-local.12 (versionCode 12)
 
 - Fixed runtime pip source-build crash: `android_python_pip` now adds `--only-binary=:all:` for
   `install` by default (unless a binary policy flag is supplied), so pip never launches its broken
@@ -926,7 +933,7 @@ unchanged.
     zstd 1.6.0, diff 3.12, grep 3.12, git 2.98.0 init/add/commit/log, curl HTTP 200 on https,
     wget fetched example.com, gzip round-trip. APK 159,985,640 bytes (~153 MB).
 
-## `0.9.11-local.11` (versionCode 11)
+## 0.9.11-local.11 (versionCode 11)
 
 - Python runtime packaging tools:
   - Chaquopy now bundles `pip` 26.3.1 and `setuptools` 84.2.1 (`OpenCodePlugins.kt` pip block);
@@ -950,7 +957,7 @@ unchanged.
   --version`; `android_c_run` output `C=42`; shell `tcc -run` output `T=42`; `tcc -o` links but
   executing `./t` is blocked by Android W^X (expected; use `tcc -run`/`android_c_run`).
 
-## `0.9.11-local.10` (versionCode 10)
+## 0.9.11-local.10 (versionCode 10)
 
 - Added hybrid scripting runtimes for the agent (no Termux app/environment required):
   - **JNI**: embedded CPython 3.14 via Chaquopy (in-process), exposed as `android_python_run`
@@ -964,7 +971,7 @@ unchanged.
     x86/x86_64/armeabi-v7a libjingle libs from the APK.
   - `scripts/fetch-native.sh` downloads/verifies QuickJS-NG alongside opencode/rg/pcre2.
 
-## `0.9.11-local.9` (versionCode 9)
+## 0.9.11-local.9 (versionCode 9)
 
 - Added native Android agent tools via an in-app Kotlin MCP server (`AndroidMcpServer` +
   `AndroidTools`):
@@ -992,7 +999,7 @@ local debug keystore; from `.17` releases are signed with the dedicated release 
 lineage so `adb install -r` preserves data. Upstream base: `anomalyco/opencode-mobile` `dev`
 (2026‑12‑23), OpenCode server 2.6.7 bionic arm64.
 
-## `0.9.11-local.7` (versionCode 7)
+## 0.9.11-local.7 (versionCode 7)
 
 - Fixed slow/hanging PC sync on real configurations:
   - prune `bin/` (avoided 271 MB `~/.opencode/bin/opencode`), binary/media dirs (`visuals/` etc.)
@@ -1007,9 +1014,9 @@ lineage so `adb install -r` preserves data. Upstream base: `anomalyco/opencode-m
   `Синхронизировано: файлов 57, навыков 10, подключений 6`; local sessions/data preserved.
 - README translated to ru/es/de/fr/zh-CN/ja with language switcher, pushed to GitHub
   `ZuzeTt/opencode-local`; release `v0.9.11-local.7` has APK asset.
-- Added maintainer docs in `docs/local/` and fork rules in root `AGENTS.md` (this change).
+- Added maintainer docs in `docs/` and fork rules in root `AGENTS.md` (this change).
 
-## `0.9.11-local.6` (versionCode 6)
+## 0.9.11-local.6 (versionCode 6)
 
 - Added live sync progress to `PcSync`/`AppSyncSheet`: stages Connecting, ConfigFiles, Skills,
   Credentials, Applying with current/total; strings English+Russian.
@@ -1018,7 +1025,7 @@ lineage so `adb install -r` preserves data. Upstream base: `anomalyco/opencode-m
 - Found remaining hang at `Файлы конфигурации: 58 из 59`: was downloading 271 MB binary from
   `~/.opencode/bin/opencode` before size check; fixed in `.7`.
 
-## `0.9.11-local.5` (versionCode 5)
+## 0.9.11-local.5 (versionCode 5)
 
 - Performance pruning for sync (directories visuals/screenshots/images/...; binary extensions;
   1 MiB per-file cap; total bytes cap; project scan reduced to default + 4 recent concurrently).
@@ -1026,20 +1033,20 @@ lineage so `adb install -r` preserves data. Upstream base: `anomalyco/opencode-m
 - Installed in place; data preserved. Still felt slow on real PC due project location boot and
   large file handling.
 
-## `0.9.11-local.4` (versionCode 4)
+## 0.9.11-local.4 (versionCode 4)
 
 - Final non-debuggable release after cleanup testing; still initial sync implementation (copied
   all config files up to 64 MB / 3000 files sequentially, queried up to 50 PC projects).
 - Tested synthetic PC sync and cleaned fake test data; published first GitHub repo/release
   (`OpenCode-Local-0.9.11-local.4-arm64.apk`, sha `f3ddfff9…`), then superseded.
 
-## `0.9.11-local.3` (versionCode 3, temporary debuggable)
+## 0.9.11-local.3 (versionCode 3, temporary debuggable)
 
 - Temporarily `isDebuggable = true` release only to use `run-as` for inspecting/cleaning local
   test artifacts and reading local server password during tests. Never shipped as final.
 - Reverted before `.4`.
 
-## `0.9.11-local.2` (versionCode 2)
+## 0.9.11-local.2 (versionCode 2)
 
 - Added PC → phone background sync feature:
   - `PcSync` engine (configs, skills, `/api/credential` providers, local `/api/location/reload`);
@@ -1052,7 +1059,7 @@ lineage so `adb install -r` preserves data. Upstream base: `anomalyco/opencode-m
     return; manual «Синхронизировать» / «Забыть»; offline error status.
 - Verified local data preserved across `.2` update and existing session continued working.
 
-## `0.9.11-local` (versionCode 1)
+## 0.9.11-local (versionCode 1)
 
 - Initial standalone fork:
   - bundled OpenCode 2.6.7 bionic aarch64 server as `jniLibs/arm64-v8a/libopencode_server.so`

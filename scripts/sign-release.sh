@@ -9,7 +9,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KS_DIR="${OC_KEYSTORE_DIR:-$ROOT/keystore}"
 PROPS="$KS_DIR/release.properties"
-[ -f "$PROPS" ] || { echo "sign-release: missing $PROPS (see docs/local/BUILD_TEST.md)" >&2; exit 1; }
+[ -f "$PROPS" ] || { echo "sign-release: missing $PROPS (see docs/BUILDING.md)" >&2; exit 1; }
 prop() { sed -n "s/^$1=//p" "$PROPS" | head -1; }
 STORE_FILE="$KS_DIR/$(prop storeFile)"
 LINEAGE_FILE="$KS_DIR/$(prop lineageFile)"

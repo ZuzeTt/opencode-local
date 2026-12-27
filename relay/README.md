@@ -181,6 +181,10 @@ names as above (FCM included).
 
 ## Release
 
+> **Note:** GitHub Actions workflows were removed from this fork. The upstream automation
+> described below is kept for reference only; run the checks/build and deploy the Worker manually
+> if the relay is needed.
+
 The stage follows the branch. A push to `dev` that changes `relay/` deploys the
 dev relay (`notify.dev.opencode.ai`). `production` moves only by
 `git push origin dev:production` and deploys the live relay
