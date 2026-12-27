@@ -12,7 +12,7 @@
 │  AppFeature store ──Action.Task──► LocalServerRuntime.ensureStarted(context)                               │
 │       │                                   │ spawns child process                                            │
 │       │                                   ▼                                                                 │
-│       │                       libopencode_server.so (zstd loader stub, ~59 KB) → payload → memfd            │
+│       │                       libopencode_server.so (zstd loader stub, ~61 KB) → payload → temp file/memfd  │
 │       │                       → android_dlopen_ext → OpenCode 2.6.7 serve --hostname 127.0.0.1              │
 │       │                         --port 4096 (Bun/bionic arm64, app UID, private dirs)                       │
 │       │                                   ▲                                                                 │
@@ -33,7 +33,8 @@ The official app UI (sessions, transcript, SSE, models, connections, permissions
 kept. The fork replaces "connect to a PC" with "run a server on this phone and connect the UI to
 loopback" and adds an optional PC pull-sync path. Since `0.9.15-local.9`, the server and
 foreground service are also stopped after a short grace period when the app is backgrounded and
-nothing needs them.
+nothing needs them. Since `0.9.15-local.10`, the server is loaded from a file-backed mapping with
+idle page trimming and its models.dev catalog is decoded lazily per provider to cut idle PSS.
 
 ## Key source files
 
@@ -64,14 +65,20 @@ Android 17 W^X/SELinux blocks `execve` of binaries from app storage or `memfd` f
 while in-process execution of anonymous executable memory is allowed. Large bundled executables
 are therefore stored compressed and loaded in memory:
 
-- **Server loader:** `libopencode_server.so` is a ~59 KB stub linked with the zstd 1.6.0
+- **Server loader:** `libopencode_server.so` is a ~61 KB stub linked with the zstd 1.6.0
   decompressor. It reads the sibling `libopencode_server_payload.so`, validates the `OCZSTD1`
-  footer, creates a `memfd` (`memfd_create("ocserver")`), `ftruncate`s it to the raw size
-  (158,992,648 bytes), `mmap`s and decompresses the `zstd -22 --ultra` payload (container
-  46,504,634 bytes including dummy ELF prefix and footer), then loads it with
-  `android_dlopen_ext(..., ANDROID_DLEXT_USE_LIBRARY_FD)`. It locates the loaded base via
-  `dl_iterate_phdr`, finds `main` from the entry GOT (`ADRP`+`LDR`) and calls
-  `main(argc, argv, envp)` directly. No `execve` of the server payload.
+  footer and decompresses the `zstd -22 --ultra` payload (raw ELF 159,189,256 bytes; container
+  46,662,842 bytes including dummy ELF prefix and footer) into a temporary file in `TMPDIR`
+  (`mkstemp`, then the directory entry is unlinked and the fd is kept open). After `fsync` it loads
+  the image with `android_dlopen_ext(..., ANDROID_DLEXT_USE_LIBRARY_FD)` from that file fd; if
+  file creation or file-backed `dlopen` fails (for example due to SELinux or storage constraints),
+  it falls back to the in-memory `memfd` path (`memfd_create("ocserver")`). A detached trimmer
+  thread calls `madvise(MADV_DONTNEED)` on the loaded non-writable read-only/executable segments
+  after 8 s and every 5 s, so idle code pages fault back cheaply from page cache on demand and
+  process PSS stays lower. The loader locates the loaded base via `dl_iterate_phdr`, finds `main`
+  from the entry GOT (`ADRP`+`LDR`) and calls `main(argc, argv, envp)` directly. No `execve` of the
+  server payload. While the server runs, its unlinked file still occupies up to ~159 MB of app temp
+  storage; it is deleted when the process exits.
 - **CLI loader:** 20 static musl PIE tools (bash, coreutils, sed, grep, gzip, tar, xz/zstd,
   diffutils, findutils, gawk, bzip2, jq, make, pkgconf) are compressed into
   `libcli_payloads.so` (`OCZCLI1` container, currently 3,769,013 bytes). `libcli_loader.so` looks up
@@ -92,6 +99,27 @@ are therefore stored compressed and loaded in memory:
 
 Build details and failure modes are in [BUILDING.md](BUILDING.md) and
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+## Lazy models.dev catalog
+
+Since `0.9.15-local.10`, `scripts/build-opencode-android.sh` applies
+`scripts/patches/opencode/lazy-models-catalog.patch` to the OpenCode source before compiling the
+server. The bundled catalog is split into a lightweight provider index plus per-provider gzipped
+snapshots rather than one monolithic decoded catalog:
+
+- When model fetching is disabled (the Android app sets `OPENCODE_DISABLE_MODELS_FETCH=1`),
+  `ModelsDev` implements a lazy mode: provider metadata still comes from the compact index, but
+  model snapshots are decoded only for providers that the app needs (free/connected/configured
+  providers). `ModelsDevPlugin` registers integration metadata for all providers, while
+  `Provider.snapshot()` ensures the snapshots for connected providers on credential changes and
+  reloads the Provider state when new snapshots arrive.
+- The OpenAI/Codex subscription helpers (`OpenAISubscriptionModels.track`) read the OpenAI catalog
+  only if it was already loaded, avoiding that catalog on devices without an OpenAI connection.
+  Voice code reads only the provider it needs.
+- `ConfigProviderPlugin` removes models explicitly marked `disabled: true` by config from the
+  Provider/Model state instead of keeping them in memory as disabled entries.
+- Custom `OPENCODE_MODELS_PATH` files, network catalog fetching and the desktop build keep the
+  regular full-catalog path.
 
 ## Release signing
 
@@ -156,15 +184,19 @@ PATH=<nativeLibraryDir>:<filesDir>/local-opencode/bin:/system/bin:/system/xbin:/
 SHELL=/system/bin/sh TERM=dumb NO_COLOR=1 LANG=C.UTF-8
 ```
 
-Power-tuning variables set for the server:
+Power-tuning and mobile-discovery variables set for the server:
 
 ```
 BUN_GC_TIMER_INTERVAL=60000
 BUN_IDLE_GC_SECONDS=60,300,900
 BUN_JSC_useConcurrentJIT=0
 MIMALLOC_PURGE_DELAY=30000
+BUN_DISABLE_SOURCE_CODE_PREVIEW=1
 OPENCODE_DISABLE_MODELS_FETCH=1
 OPENCODE_DISABLE_AUTOUPDATE=1
+OPENCODE_DISABLE_FILEWATCHER=1
+OPENCODE_DISABLE_FFF=1
+OPENCODE_DISABLE_CLAUDE_CODE=1
 ```
 
 Notes:
@@ -176,6 +208,12 @@ Notes:
   remove it.
 - `OPENCODE_FLAGS=media_blob` stores attached media as deduplicated blobs and names their saved
   read-only paths in the model request.
+- File watching is broken on Android app storage, so `OPENCODE_DISABLE_FILEWATCHER=1` avoids failed
+  watcher threads; `OPENCODE_DISABLE_FFF=1` makes file search use the bundled ripgrep path, and
+  `OPENCODE_DISABLE_CLAUDE_CODE=1` skips desktop `.claude`/`CLAUDE.md` discovery.
+- The file-backed server loader creates an unlinked ~159 MB temporary file under `TMPDIR` while
+  running and trims mapped non-writable pages every 5 s; if file-backed loading fails it falls back
+  to memfd.
 - Server logs: `<filesDir>/local-opencode/logs/server.log` (truncated per fresh start).
 - Runtime data lives in `files/local-opencode/home/`: `.config/opencode/` (config, skills, agents,
   commands), `.local/share/opencode/opencode-stable.db` and logs, `.cache/opencode/`.

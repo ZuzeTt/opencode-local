@@ -5,17 +5,17 @@ or GitHub Actions: all builds, signing and publishing are done locally.
 
 ## Version scheme
 
-- `versionName` = `<upstream-base>-local.<N>`, for example `0.9.15-local.9`. The local counter
+- `versionName` = `<upstream-base>-local.<N>`, for example `0.9.15-local.10`. The local counter
   resets when the upstream base version changes.
 - `versionCode` is globally monotonic across all releases, even across the name reset
-  (`0.9.11-local.25` = 25, `0.9.15-local.1` = 26, `0.9.15-local.9` = 34). Increment it for every
+  (`0.9.11-local.25` = 25, `0.9.15-local.1` = 26, `0.9.15-local.10` = 35). Increment it for every
   release.
 
 Pass both through the environment when building:
 
 ```sh
 cd android
-OC_VERSION_NAME=0.9.15-local.9 OC_VERSION_CODE=34 \
+OC_VERSION_NAME=0.9.15-local.10 OC_VERSION_CODE=35 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ```
 

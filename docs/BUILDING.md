@@ -26,9 +26,13 @@ Native payloads and APKs are gitignored. A fresh clone has no `jniLibs` and must
 
 1. **OpenCode server** — `scripts/build-opencode-android.sh` builds the headless server
    (OpenCode 2.6.7 with [bd-loser/opencode-bionic](https://github.com/bd-loser/opencode-bionic)
-   patches) for bionic arm64. The build caches Bun, sources and `node_modules`; the first run takes
-   several minutes. `OPENCODE_PREBUILT=1 scripts/fetch-native.sh` uses the old prebuilt
-   `bd-loser` binary as a fallback and verifies its SHA-256.
+   patches) for bionic arm64. It applies
+   [`scripts/patches/opencode/lazy-models-catalog.patch`](../scripts/patches/opencode/lazy-models-catalog.patch)
+   to split the compiled models.dev catalog per provider, load only active/configured providers,
+   drop models disabled by config and avoid loading the OpenAI subscription catalog unless needed.
+   The build caches Bun, sources and `node_modules`; the first run takes several minutes.
+   `OPENCODE_PREBUILT=1 scripts/fetch-native.sh` uses the old prebuilt `bd-loser` binary as a
+   fallback and verifies its SHA-256 (it does not include the lazy catalog patch).
 2. **Self-built userland** — `scripts/build-selfbuilt-userland.sh` builds static musl PIE CLI tools
    with Zig, bionic dynamic network tools and libraries with NDK r28c (curl, wget, git, OpenSSL,
    libcurl), Rust ripgrep (`librg.so`), QuickJS-NG 0.18.0, and TinyCC 0.9.28 plus its runtime zip.
@@ -36,7 +40,10 @@ Native payloads and APKs are gitignored. A fresh clone has no `jniLibs` and must
    patches live in `scripts/patches/`.
 3. **Zstd loaders** — `scripts/build-zstd-loaders.sh` produces the `libopencode_server.so` stub,
    `libopencode_server_payload.so`, `libcli_loader.so`, `libcli_payloads.so` and updates the
-   userland map. Host `zstd` is required.
+   userland map. Host `zstd` is required. The server stub first tries a file-backed
+   `android_dlopen_ext` load from an unlinked temporary file in `TMPDIR` and trims idle
+   executable/read-only file pages every 5 s; it falls back to the memfd loader if the temporary
+   file or file-backed load is unavailable.
 4. **Toolchain loader** — `scripts/build-tool-loader.sh` builds the tiny generic
    `libtool_loader.so` used by downloadable compiler packs.
 5. **Standalone Python CLI** — `scripts/build-python-cli.sh` builds `libpython_cli.so` and copies
@@ -57,7 +64,7 @@ scripts/fetch-native.sh
 
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.9 OC_VERSION_CODE=34 \
+OC_VERSION_NAME=0.9.15-local.10 OC_VERSION_CODE=35 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ```
 
@@ -74,7 +81,7 @@ For a quick Kotlin compile check:
 
 ## Versions
 
-Version names follow `<upstream-version>-local.<N>`, for example `0.9.15-local.9`. The local
+Version names follow `<upstream-version>-local.<N>`, for example `0.9.15-local.10`. The local
 counter resets when the upstream base version changes. Android `versionCode` is globally
 monotonic across all releases regardless of the name reset:
 
@@ -83,6 +90,7 @@ monotonic across all releases regardless of the name reset:
 | `0.9.11-local.25` | 25 |
 | `0.9.15-local.1` | 26 |
 | `0.9.15-local.9` | 34 |
+| `0.9.15-local.10` | 35 |
 
 Always increment `versionCode` for a new release; Android rejects an update with a lower or equal
 code. The upstream base and release history are in [CHANGELOG.md](CHANGELOG.md).

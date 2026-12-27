@@ -167,8 +167,15 @@ object LocalServerRuntime {
             put("BUN_IDLE_GC_SECONDS", "60,300,900")
             put("BUN_JSC_useConcurrentJIT", "0")
             put("MIMALLOC_PURGE_DELAY", "30000")
+            // JSC otherwise keeps a full copy of the minified server source for stack-trace previews.
+            put("BUN_DISABLE_SOURCE_CODE_PREVIEW", "1")
             put("OPENCODE_DISABLE_MODELS_FETCH", "1")
             put("OPENCODE_DISABLE_AUTOUPDATE", "1")
+            // Android cannot watch directories or run the fff scanner/Claude folder integrations used by
+            // desktop. Disabling them avoids failed watcher threads/errors and lets file search use rg.
+            put("OPENCODE_DISABLE_FILEWATCHER", "1")
+            put("OPENCODE_DISABLE_FFF", "1")
+            put("OPENCODE_DISABLE_CLAUDE_CODE", "1")
             // Store attached images/media as deduplicated blobs and name their saved read-only
             // paths in the model request ("The attached file ... is also saved at ..."), so the
             // agent can open attached images as files with its file tools (media_blob flag).

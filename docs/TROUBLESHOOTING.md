@@ -77,12 +77,14 @@ but everything else works. Because watchers are unavailable, PC sync writes conf
 
 - Native payloads live in `android/app/src/main/jniLibs/arm64-v8a/` and are gitignored. On a fresh
   clone run `scripts/fetch-native.sh` (needs host `zstd`), or use a published release APK.
-- `libopencode_server.so` is the ~59 KB zstd loader stub; its sibling
-  `libopencode_server_payload.so` is the compressed server (~46.5 MB). Both must be packaged with
+- `libopencode_server.so` is the ~61 KB zstd loader stub; its sibling
+  `libopencode_server_payload.so` is the compressed server (~46.7 MB). Both must be packaged with
   `packaging.jniLibs.useLegacyPackaging = true`, `extractNativeLibs="true"`, and included in
   `keepDebugSymbols` so AGP does not strip or rename them.
-- The payload is loaded in memory (`memfd` + `android_dlopen_ext`); it is not executed from app
-  storage. Do not replace it with a raw `.so` executed via `execve`.
+- The payload is decompressed to an unlinked temporary file in `TMPDIR` and loaded with
+  `android_dlopen_ext` from the open file fd (memfd is the fallback); it is never executed via
+  `execve`. While running, that unlinked file needs up to ~159 MB free app temp storage. Do not
+  replace the loader with a raw `.so` executed via `execve`.
 - `librg.so` is the self-built ripgrep 16.0.0 without PCRE2 (only `libdl`/`libc` dependencies);
   `OPENCODE_RIPGREP_PATH` points to it and `LD_LIBRARY_PATH` includes `nativeLibraryDir`.
 - Network CLI tools need the bundled `libul_libssl.so`, `libul_libcrypto.so` and `libul_libcurl.so`
@@ -102,9 +104,12 @@ but everything else works. Because watchers are unavailable, PC sync writes conf
   `userland-map.txt` or truncated container. Re-run `scripts/build-zstd-loaders.sh` /
   `scripts/fetch-native.sh`; debug with `OC_PAYLOAD=<name>` and
   `OC_PAYLOAD_CONTAINER=<path>`.
+- **`file-backed server load failed ... falling back to memfd`:** the temp file could not be
+  created/written or SELinux refused file-backed `dlopen`; the loader automatically falls back to
+  memfd (works, but uses more PSS). Check free space in `TMPDIR` and the SELinux log.
 - **`dlopen memfd failed` / `loaded image base not found` / `server main not found`:** the server
-  loader could not load or parse the decompressed payload. Rebuild and check `adb logcat` plus
-  `files/local-opencode/logs/server.log`.
+  loader could not load or parse the decompressed payload. Rebuild the loader/payload and check
+  `adb logcat` plus `files/local-opencode/logs/server.log`.
 
 ## Self-built userland and W^X issues
 

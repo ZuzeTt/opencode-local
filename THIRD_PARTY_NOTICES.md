@@ -1,7 +1,7 @@
 # Third-Party Notices and GPL/LGPL Compliance
 
 This document covers the third-party software bundled in **OpenCode Local** (`ai.opencode.mobilecode.local`),
-release **0.9.15-local.9** (Android arm64-v8a APK). It lists the exact component versions, licenses,
+release **0.9.15-local.10** (Android arm64-v8a APK). It lists the exact component versions, licenses,
 upstream source archives, the scripts and patches used to build them in this repository, and how to
 obtain the complete corresponding source for GPL/LGPL-covered binaries.
 
@@ -72,7 +72,11 @@ Modifications applied in this repository:
   to bash, coreutils, sed, gawk, findutils, tar, diffutils, grep and gzip.
 - `scripts/build-opencode-android.sh` applies the `bd-loser/opencode-bionic` configuration delta
   and patches, then patches `packages/cli/script/build.ts` to use the bionic Bun runtime and stub
-  the native TUI library.
+  the native TUI library. It also applies
+  [`scripts/patches/opencode/lazy-models-catalog.patch`](scripts/patches/opencode/lazy-models-catalog.patch)
+  to split the compiled model catalog per provider and load only needed providers (project code,
+  MIT); the same script's file-backed/memfd server loader is project code in
+  `scripts/zstd_server_loader.c`.
 
 **Written offer for GPL/LGPL corresponding source.** For every GPL- or LGPL-covered binary
 identified below (including bash, coreutils, sed, gawk, findutils, tar, diffutils, grep, gzip,
@@ -85,7 +89,7 @@ repository is public at **https://github.com/ZuzeTt/opencode-local** (fork of
 `https://github.com/anomalyco/opencode-mobile`). We will also provide the complete corresponding
 source on written request — open an issue at
 **https://github.com/ZuzeTt/opencode-local/issues** — valid for at least three years from the
-release of `0.9.15-local.9`, for no more than the cost of distributing the source. No additional
+release of `0.9.15-local.10`, for no more than the cost of distributing the source. No additional
 license restrictions are placed on the GPL/LGPL code.
 
 **LGPL-2.1 / TinyCC notice.** TinyCC is free software: you can redistribute it and/or modify it

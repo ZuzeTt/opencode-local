@@ -16,6 +16,54 @@ and in GitHub Releases.
 - Network/tool tests use the phone's local server and MCP bridge; temporary test credentials, adb
   forwards and test files are cleaned up after testing.
 
+## `0.9.15-local.10` — lower foreground server memory (versionCode 35)
+
+**Artifact:** `OpenCode-Local-0.9.15-local.10-arm64.apk`, 114,740,639 bytes, SHA-256
+`24e5768e0699d9076ab759db442c7a23e323b7ed179758d291389124e9a8a848`, signed with the release key +
+v3 rotation lineage. Installed in place over `.9` with `adb install -r`; versionCode 35 /
+versionName `0.9.15-local.10`, `firstInstallTime` (2026‑12‑23 21:32:13) and data/sessions preserved.
+
+**Changes verified:**
+
+- **Lazy models.dev catalog:** compiled provider index + per-provider gzip snapshots
+  (`scripts/patches/opencode/lazy-models-catalog.patch`, applied by build script).
+  - Fresh standalone server with `OPENCODE_DISABLE_MODELS_FETCH=1`: `/api/integration` lists 341
+    provider integrations from the lightweight index; `/api/provider` initially exposes only
+    `opencode` (10 free models). Connecting a credential at runtime
+    (`POST /api/integration/groq/connect/key`) returned 204; within 2 s `groq` appeared in
+    `/api/provider` and `/api/model` grew from 10 to 17 models (`opencode` 10 + `groq` 7) without
+    restarting the server.
+  - Phone config: `/api/model` still returns 138 models (`console-alibaba` 49, `alibaba` 47,
+    `opencode-go` 32, `opencode` 10), and `/api/provider` still lists all enabled providers.
+  - Disabled models (`providers.opencode.models[*].disabled=true`, 108 entries in the synced
+    config) are removed from Provider/Model state rather than retained disabled.
+- **Mobile flags:** `OPENCODE_DISABLE_FILEWATCHER=1`, `OPENCODE_DISABLE_FFF=1`,
+  `OPENCODE_DISABLE_CLAUDE_CODE=1`, `BUN_DISABLE_SOURCE_CODE_PREVIEW=1` added to the local server
+  environment; failed watcher errors/threads no longer appear and file search uses ripgrep.
+- **File-backed loader + idle trim:** on the phone release build, `dumpsys meminfo <server>`
+  showed `Other mmap` (~20–37 MB clean/dirty) and no `Memfd` entry, confirming file-backed loading
+  under `untrusted_app` (memfd fallback stays available). Loader stub 61,016 bytes; raw server
+  159,189,256 bytes, payload container 46,662,842 bytes.
+- **Phone measurements (release build, same data/config):**
+
+  | Point | Server PSS | Other mmap | Unknown | App PSS |
+  | --- | --- | --- | --- | --- |
+  | t+10 s (pre-idle GC) | 235.6 MB | 23.5 MB | 211.2 MB | ~65.6 MB |
+  | t+60 s | 215.7 MB | 33.5 MB | 181.4 MB | ~61.3 MB |
+  | t+120 s | 200.7 MB | 22.5 MB | 177.4 MB | ~63.8 MB |
+  | t+170 s | 207.8 MB | 27.4 MB | 179.5 MB | ~61.2 MB |
+
+  Later checks ranged ~200–215 MB server PSS; `.9` was ~284 MB after GC (memfd ~60–70 MB +
+  decoded heap). Foreground idle CPU: server ~1.1–1.6%, app ~0–1% periodic.
+- **Background/reopen:** HOME + 48 s → server process and foreground service stopped; app alone
+  ~63.5 MB PSS at ~0.08% CPU. Reopening the app restarted `libopencode_server.so` on port 4096 in
+  ~1.1 s, restored the foreground notification and loaded a session/new-session UI over existing
+  data.
+- **Functional/UI checks:** existing session view and new-session workspace list rendered in
+  screenshots; app launched with local server on port 4096; no FATAL/ANR entries in logcat.
+  Test artifacts/standalone servers/forwards cleaned; `.10` left installed; official package
+  untouched.
+
 ## `0.9.15-local.9` — power optimization (versionCode 34)
 
 **Artifact:** `OpenCode-Local-0.9.15-local.9-arm64.apk`, 114,580,895 bytes, SHA-256

@@ -5,6 +5,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <link.h>
+#include <pthread.h>
+#include <time.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,7 +27,7 @@ struct Footer {
 static uintptr_t load_base;
 static int find_phdr(struct dl_phdr_info *info, size_t sz, void *data) {
   (void)sz; (void)data;
-  if (info->dlpi_name && strstr(info->dlpi_name, "memfd:ocserver")) {
+  if (info->dlpi_name && (strstr(info->dlpi_name, "ocserver") || strstr(info->dlpi_name, "/proc/self/fd/"))) {
     load_base = info->dlpi_addr;
     return 1;
   }
@@ -70,6 +72,46 @@ static int path_dir(const char *path, char *dir, size_t cap) {
   memcpy(dir, path, n); dir[n] = 0; return 0;
 }
 
+static int trim_exec_segments(struct dl_phdr_info *info, size_t sz, void *data) {
+  (void)sz; (void)data;
+  if (!info->dlpi_name ||
+      !(strstr(info->dlpi_name, "ocserver") || strstr(info->dlpi_name, "/proc/self/fd/")))
+    return 0;
+  for (int i = 0; i < info->dlpi_phnum; i++) {
+    const Elf64_Phdr *p = &info->dlpi_phdr[i];
+    if (p->p_type != PT_LOAD || (p->p_flags & PF_W) || p->p_filesz == 0) continue;
+    uintptr_t start = (info->dlpi_addr + p->p_vaddr) & ~(uintptr_t)0xfff;
+    uintptr_t end = (info->dlpi_addr + p->p_vaddr + p->p_filesz + 0xfff) & ~(uintptr_t)0xfff;
+    if (end > start) madvise((void *)start, end - start, MADV_DONTNEED);
+  }
+  return 0;
+}
+
+static void *idle_trim_thread(void *arg) {
+  (void)arg;
+  struct timespec wait = { .tv_sec = 8, .tv_nsec = 0 };
+  for (;;) {
+    nanosleep(&wait, NULL);
+    dl_iterate_phdr(trim_exec_segments, NULL);
+    wait.tv_sec = 5;
+  }
+  return NULL;
+}
+
+static int run_server_image(void *handle, int argc, char **argv, char **envp) {
+  load_base = 0;
+  dl_iterate_phdr(find_phdr, NULL);
+  if (!load_base) { fprintf(stderr, "loaded image base not found\n"); return 127; }
+  uintptr_t mainp = find_main(load_base);
+  if (!mainp) { fprintf(stderr, "server main not found\n"); return 127; }
+  // Drop clean executable page mappings; they fault back cheaply from the page cache on demand.
+  dl_iterate_phdr(trim_exec_segments, NULL);
+  pthread_t trimmer;
+  if (pthread_create(&trimmer, NULL, idle_trim_thread, NULL) == 0) pthread_detach(trimmer);
+  typedef int (*main_fn)(int, char **, char **);
+  return ((main_fn)mainp)(argc, argv, envp);
+}
+
 int main(int argc, char **argv, char **envp) {
   char exe[4096], dir[4096], payload[4096];
   ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
@@ -89,6 +131,45 @@ int main(int argc, char **argv, char **envp) {
   memcpy(&f, map + st.st_size - sizeof f, sizeof f);
   if (memcmp(f.magic, "OCZSTD1", 8) != 0) { fprintf(stderr, "bad payload magic\n"); return 127; }
   if (f.offset + f.comp_size > (uint64_t)st.st_size - sizeof f) { fprintf(stderr, "bad payload bounds\n"); return 127; }
+  // Preferred: decompress into a regular file in TMPDIR, fsync it, unlink the directory entry
+  // and load it through the open fd. File-backed executable pages are clean and reclaimable by
+  // the kernel (unlike dirty memfd pages), which keeps the mapped server's PSS much lower.
+  const char *tmp = getenv("TMPDIR");
+  if (!tmp || !*tmp) tmp = "/tmp";
+  char tmp_path[4096];
+  int tmp_ok = snprintf(tmp_path, sizeof tmp_path, "%s/ocserver-XXXXXX", tmp) > 0 &&
+               (size_t)snprintf(NULL, 0, "%s/ocserver-XXXXXX", tmp) < sizeof tmp_path;
+  int tfd = tmp_ok ? mkstemp(tmp_path) : -1;
+  if (tfd >= 0) unlink(tmp_path);
+  if (tfd >= 0) {
+    void *fdst = MAP_FAILED;
+    size_t zr_file = 0;
+    if (ftruncate(tfd, (off_t)f.raw_size) == 0) {
+      fdst = mmap(NULL, (size_t)f.raw_size, PROT_READ | PROT_WRITE, MAP_SHARED, tfd, 0);
+      if (fdst != MAP_FAILED) {
+        zr_file = ZSTD_decompress(fdst, (size_t)f.raw_size, map + f.offset, (size_t)f.comp_size);
+        munmap(fdst, (size_t)f.raw_size);
+      }
+    }
+    if (zr_file == (size_t)f.raw_size && fsync(tfd) == 0) {
+      lseek(tfd, 0, SEEK_SET);
+      android_dlextinfo fext;
+      memset(&fext, 0, sizeof fext);
+      fext.flags = ANDROID_DLEXT_USE_LIBRARY_FD;
+      fext.library_fd = tfd;
+      void *fh = android_dlopen_ext("libopencode_server.so", RTLD_NOW | RTLD_GLOBAL, &fext);
+      if (fh) {
+        close(tfd);
+        munmap(map, (size_t)st.st_size);
+        return run_server_image(fh, argc, argv, envp);
+      }
+      fprintf(stderr, "file-backed server load failed (%s); falling back to memfd\n", dlerror());
+    } else {
+      fprintf(stderr, "temporary server file unavailable (errno=%d); falling back to memfd\n", errno);
+    }
+    close(tfd);
+  }
+
   int mfd = memfd_create("ocserver", MFD_CLOEXEC);
   if (mfd < 0) { perror("memfd_create"); return 127; }
   if (ftruncate(mfd, (off_t)f.raw_size)) { perror("ftruncate"); return 127; }
@@ -108,11 +189,5 @@ int main(int argc, char **argv, char **envp) {
   ext.library_fd = mfd;
   void *h = android_dlopen_ext("libopencode_server.so", RTLD_NOW | RTLD_GLOBAL, &ext);
   if (!h) { fprintf(stderr, "dlopen memfd failed: %s\n", dlerror()); return 127; }
-  dl_iterate_phdr(find_phdr, NULL);
-  if (!load_base) { fprintf(stderr, "loaded image base not found\n"); return 127; }
-  uintptr_t mainp = find_main(load_base);
-  if (!mainp) { fprintf(stderr, "server main not found\n"); return 127; }
-  typedef int (*main_fn)(int, char **, char **);
-  int rc = ((main_fn)mainp)(argc, argv, envp);
-  return rc;
+  return run_server_image(h, argc, argv, envp);
 }

@@ -1,0 +1,487 @@
+diff --git a/packages/core/script/models-snapshot.ts b/packages/core/script/models-snapshot.ts
+index c779fc74..92315e4d 100644
+--- a/packages/core/script/models-snapshot.ts
++++ b/packages/core/script/models-snapshot.ts
+@@ -68,7 +68,17 @@ async function validateModelsSnapshot(text: string) {
+ async function compile(text: string) {
+   const { snapshots, dateCosts } = await Effect.runPromise(ModelsDev.decodeSnapshotForCompile(text))
+   const compiled: ModelsDev.CompiledSnapshot = {
+-    base: gzipSync(JSON.stringify(snapshots), { level: 9 }).toString("base64"),
++    index: snapshots.map((snapshot) => ({
++      id: snapshot.info.id,
++      name: snapshot.info.name,
++      environment: snapshot.environment,
++    })),
++    providers: Object.fromEntries(
++      snapshots.map((snapshot) => [
++        snapshot.info.id,
++        gzipSync(JSON.stringify(snapshot), { level: 9 }).toString("base64"),
++      ]),
++    ),
+     dateCosts,
+   }
+   return { compiled, providers: snapshots.length }
+diff --git a/packages/core/src/config/plugin/provider.ts b/packages/core/src/config/plugin/provider.ts
+index 59f88e15..ef282dd4 100644
+--- a/packages/core/src/config/plugin/provider.ts
++++ b/packages/core/src/config/plugin/provider.ts
+@@ -69,6 +69,10 @@ export const Plugin = define({
+           })
+         const definitions = new Map<string, { readonly inherit: boolean; readonly base?: Model.Info }>()
+         for (const [id, config] of Object.entries(item.models ?? {})) {
++          if (config.disabled === true) {
++            providers.models.remove(providerID, id)
++            continue
++          }
+           const base = source?.models.get(config.modelID ?? id) ?? source?.models.get(id)
+           const inherit = changed || !current?.models.has(id)
+           // Bind the source at this point in the provider fold. Later source edits/removal
+@@ -92,7 +96,7 @@ export const Plugin = define({
+       }
+       for (const [item, definition] of next) {
+         for (const [id, config] of Object.entries(item.models ?? {})) {
+-          if (config.limit === undefined) continue
++          if (config.disabled === true || config.limit === undefined) continue
+           providers.models.update(definition.providerID, id, (model) => {
+             model.limit = { ...model.limit, ...config.limit }
+           })
+@@ -114,6 +118,10 @@ export const Plugin = define({
+       for (const [item, definition] of sources.models) {
+         const providerID = definition.providerID
+         for (const [id, config] of Object.entries(item.models ?? {})) {
++          if (config.disabled === true) {
++            models.remove(providerID, id)
++            continue
++          }
+           const source = definition.models.get(id)
+           const existing = models.get(providerID, id)
+           const hadVariants = (existing?.variants.length ?? 0) > 0
+diff --git a/packages/core/src/models-dev.ts b/packages/core/src/models-dev.ts
+index c8bfa942..f35a4434 100644
+--- a/packages/core/src/models-dev.ts
++++ b/packages/core/src/models-dev.ts
+@@ -763,9 +763,18 @@ const DateCostSchema = Schema.Struct({
+ })
+ export type DateCost = typeof DateCostSchema.Type
+ 
++export type ProviderSummary = {
++  readonly id: string
++  readonly name: string
++  readonly environment: readonly string[]
++}
++
++// Compiled catalogs keep the provider index separate from per-provider gzipped snapshots so a
++// server with model fetching disabled can load only the providers it actually needs.
+ export type CompiledSnapshot = {
+-  /** Base64-encoded gzipped JSON of normalized snapshots. */
+-  readonly base: string
++  readonly index: readonly ProviderSummary[]
++  /** Provider id -> base64-encoded gzipped JSON of that provider's normalized Snapshot. */
++  readonly providers: Readonly<Record<string, string>>
+   readonly dateCosts: readonly DateCost[]
+ }
+ 
+@@ -893,6 +902,16 @@ export interface Interface {
+    * keeps what models.dev says a model is on offer at.
+    */
+   readonly get: (speeds?: boolean, promotions?: boolean) => Effect.Effect<readonly Snapshot[]>
++  readonly index: Effect.Effect<readonly ProviderSummary[]>
++  readonly getProvider: (
++    providerID: string,
++    speeds?: boolean,
++    promotions?: boolean,
++  ) => Effect.Effect<Snapshot | undefined>
++  readonly isLazy: boolean
++  readonly ensure: (providerIDs: readonly string[]) => Effect.Effect<boolean>
++  readonly has: (providerID: string) => boolean
++  readonly cached: () => readonly Snapshot[]
+   readonly refresh: (force?: boolean) => Effect.Effect<void>
+ }
+ 
+@@ -1026,9 +1045,19 @@ function applyDateCosts(snapshots: readonly Snapshot[], overrides: readonly Date
+ }
+ 
+ export const decodeCompiledSnapshot = (compiled: CompiledSnapshot, today = utcDay()) =>
+-  Effect.promise(async () =>
+-    applyDateCosts((await gunzipJson(compiled.base)) as readonly Snapshot[], compiled.dateCosts, today),
+-  )
++  Effect.promise(async () => {
++    const snapshots = await Promise.all(
++      Object.values(compiled.providers).map(async (base) => (await gunzipJson(base)) as Snapshot),
++    )
++    return applyDateCosts(snapshots, compiled.dateCosts, today)
++  })
++
++export const decodeCompiledProvider = (compiled: CompiledSnapshot, providerID: string, today = utcDay()) =>
++  Effect.promise(async () => {
++    const base = compiled.providers[providerID]
++    if (!base) return undefined
++    return applyDateCosts([(await gunzipJson(base)) as Snapshot], compiled.dateCosts, today)[0]
++  })
+ 
+ // Bundled snapshot of the catalog at `catalogPath`, committed at
+ // packages/core/src/models-dev/snapshot.txt and refreshed via
+@@ -1049,6 +1078,10 @@ const bundledSnapshot = Effect.suspend(() => {
+   return load.pipe(Effect.tap((snapshot) => Effect.sync(() => (bundledCache.value = snapshot))))
+ })
+ 
++// Per-provider decode cache for compiled catalogs. Keyed by UTC day because date-scoped promotions
++// and prices can change at midnight.
++const compiledProviderCache = new Map<string, Snapshot>()
++
+ // Versioned so an entry cached for another catalog query or format is never read: v1 was the v1 API, v2 had no
+ // realtime models, v3 no embedding or transcription models, v4 stored raw JSON bodies, v5 had no speeds, v6 no promotions,
+ // v7 only stored subscription model IDs, v8 omitted declared effort defaults, v9 omitted API-specific efforts.
+@@ -1083,6 +1116,11 @@ export const layer = (options?: Options) =>
+       const source = options?.url || defaultSource
+       const fetch = options?.fetch ?? true
+       const background = fetch && !process.argv.includes("--get-yargs-completions")
++      // The shipped catalog is compiled per provider. When no file override or network refresh is
++      // used (the Android app disables model fetching), never decode the whole catalog at boot:
++      // provider metadata comes from `index`, and model lists are decoded on first use.
++      const lazy =
++        typeof bundled === "string" || options?.file || fetch || options?.snapshot === false ? undefined : bundled
+       const scope = yield* Effect.scope
+       const useKV = !options?.file
+       const userAgent = App.useragent(app)
+@@ -1202,7 +1240,56 @@ export const layer = (options?: Options) =>
+         memory.meta = ok ? undefined : entry
+       })
+ 
++      const ensure = (providerIDs: readonly string[]) =>
++        Effect.gen(function* () {
++          if (!lazy) return false
++          const day = utcDay()
++          const missing = Array.from(new Set(providerIDs)).filter((id) => !compiledProviderCache.has(`${day}:${id}`))
++          if (missing.length === 0) return false
++          let changed = false
++          yield* Effect.forEach(
++            missing,
++            (id) =>
++              decodeCompiledProvider(lazy, id, day).pipe(
++                Effect.tap((snapshot) =>
++                  Effect.sync(() => {
++                    if (!snapshot) return
++                    compiledProviderCache.set(`${day}:${id}`, snapshot)
++                    changed = true
++                  }),
++                ),
++                Effect.asVoid,
++              ),
++            { concurrency: 4, discard: true },
++          )
++          return changed
++        })
++
++      const hasProvider = (providerID: string) =>
++        !lazy || compiledProviderCache.has(`${utcDay()}:${providerID}`)
++
++      const cachedSnapshots = (): readonly Snapshot[] => {
++        const prefix = `${utcDay()}:`
++        const snapshots: Snapshot[] = []
++        for (const [key, snapshot] of compiledProviderCache) {
++          if (key.startsWith(prefix)) snapshots.push(snapshot)
++        }
++        return snapshots
++      }
++
++      const lazyProvider = (providerID: string, speeds = false, promotions = false) =>
++        Effect.gen(function* () {
++          if (!lazy) {
++            const data = yield* get(speeds, promotions)
++            return data.find((item) => item.info.id === providerID)
++          }
++          yield* ensure([providerID])
++          const snapshot = compiledProviderCache.get(`${utcDay()}:${providerID}`)
++          return snapshot ? view([snapshot], speeds, promotions)[0] : undefined
++        })
++
+       const populate = Effect.fn("ModelsDev.populate")(function* () {
++        if (lazy) return yield* decodeCompiledSnapshot(lazy, utcDay())
+         const fromFile = options?.file
+           ? yield* fs.readJson(options.file).pipe(
+               Effect.flatMap(Schema.decodeUnknownEffect(Catalog)),
+@@ -1236,6 +1323,17 @@ export const layer = (options?: Options) =>
+       const [cached, invalidate] = yield* Effect.cachedInvalidateWithTTL(populate(), Duration.infinity)
+       const get = (speeds = false, promotions = false) =>
+         cached.pipe(Effect.map((snapshots) => view(snapshots, speeds, promotions)))
++      const index = lazy
++        ? Effect.succeed(lazy.index)
++        : get().pipe(
++            Effect.map((data) =>
++              data.map((item) => ({
++                id: item.info.id,
++                name: item.info.name,
++                environment: item.environment,
++              })),
++            ),
++          )
+ 
+       const refresh: Interface["refresh"] = Effect.fn("ModelsDev.refresh")(function* (force = false) {
+         yield* lock
+@@ -1291,7 +1389,16 @@ export const layer = (options?: Options) =>
+ 
+       if (background) yield* Effect.forkScoped(refresh().pipe(Effect.repeat(Schedule.spaced(ttl)), Effect.ignore))
+ 
+-      return Service.of({ get, refresh })
++      return Service.of({
++        get,
++        index,
++        getProvider: lazyProvider,
++        isLazy: Boolean(lazy),
++        ensure,
++        has: hasProvider,
++        cached: cachedSnapshots,
++        refresh,
++      })
+     }),
+   )
+ 
+diff --git a/packages/core/src/plugin/models-dev.ts b/packages/core/src/plugin/models-dev.ts
+index 7d5ca657..0a6867a7 100644
+--- a/packages/core/src/plugin/models-dev.ts
++++ b/packages/core/src/plugin/models-dev.ts
+@@ -3,9 +3,11 @@ import { Integration } from "@opencode/schema/integration"
+ import { Provider } from "@opencode/schema/provider"
+ import { Effect, Stream } from "effect"
+ import { Bus } from "../bus.js"
++import { Config } from "../config.js"
+ import { Flag } from "../flag.js"
+ import { Model } from "../model.js"
+ import { ModelsDev } from "../models-dev.js"
++import { ProviderCatalog } from "../provider-catalog.js"
+ 
+ // These catalog entries require inference profiles on Bedrock Runtime.
+ // Opus/Sonnet 4.6 and Opus 5.5 support in-region calls in eu-west-2 and must remain available.
+@@ -31,64 +33,100 @@ const BEDROCK_PROFILE_ONLY_IDS = [
+   "writer.palmyra-x5-v1:0",
+ ]
+ 
++const ALWAYS_ACTIVE = [Provider.ID.opencode] as const
++
+ export const ModelsDevPlugin = define({
+   id: "opencode.models.dev",
+   effect: Effect.fn(function* (ctx) {
+     const modelsDev = yield* ModelsDev.Service
+     const bus = yield* Bus.Service
+     const flags = yield* Flag.Service
+-    const get = Effect.suspend(() =>
+-      modelsDev.get(flags.current().model_speeds.enabled, flags.current().model_promotions.enabled),
+-    )
+-    // Filtering and definition indexes are shared across Locations. Only Model materialization
+-    // makes mutable copies, after provider configuration and access have been resolved.
+-    const loaded = { data: snapshots(yield* get) }
++    const index = yield* modelsDev.index
++    yield* Effect.acquireRelease(ProviderCatalog.register(modelsDev.ensure), (release) => Effect.sync(release))
++
++    // Provider metadata and integration methods are small and registered for everyone, so the
++    // Connections screen keeps listing all providers. In lazy (compiled, offline) mode only the
++    // model snapshots of providers that are actually usable are decoded and added to Provider:
++    // see this plugin's initial selection and Provider.snapshot() on each credential change.
+     yield* ctx.integration.transform((integrations) => {
+-      for (const provider of loaded.data) {
++      for (const provider of index) {
+         if (provider.environment.length === 0) continue
+-        const integrationID = provider.info.id
+-        integrations.update(integrationID, (integration) => (integration.name = provider.info.name))
+-        integrations.method.update({
+-          integrationID,
+-          method: { type: "key" },
+-        })
++        integrations.update(provider.id, (integration) => (integration.name = provider.name))
++        integrations.method.update({ integrationID: provider.id, method: { type: "key" } })
+         integrations.method.update({
+-          integrationID,
+-          method: {
+-            type: "env",
+-            // Every listed variable is treated as a key; plugins override providers that also list setup values.
+-            names: [...provider.environment],
+-          },
++          integrationID: provider.id,
++          method: { type: "env", names: [...provider.environment] },
+         })
+       }
+     })
++
++    if (modelsDev.isLazy) {
++      const ids = new Set<string>(ALWAYS_ACTIVE)
++      const integrations = yield* ctx.integration.list()
++      for (const item of integrations.data) {
++        if ((item.connections?.length ?? 0) > 0) ids.add(item.id)
++      }
++      const config = yield* Config.Service
++      const entries = yield* config.entries()
++      for (const entry of entries) {
++        if (entry.type !== "document") continue
++        for (const id of Object.keys(entry.info.providers ?? {})) ids.add(id)
++        const model = entry.info.model
++        if (typeof model === "string") {
++          const slash = model.indexOf("/")
++          if (slash > 0) ids.add(model.slice(0, slash))
++        } else if (model && typeof model === "object" && "providerID" in model && typeof model.providerID === "string") {
++          ids.add(model.providerID)
++        }
++      }
++      yield* modelsDev.ensure(Array.from(ids))
++    }
++
++    let loaded: { data: readonly ModelsDev.Snapshot[] } = { data: [] }
++    const readAll = Effect.fnUntraced(function* () {
++      const speeds = flags.current().model_speeds.enabled
++      const promotions = flags.current().model_promotions.enabled
++      loaded = { data: snapshots(yield* modelsDev.get(speeds, promotions)) }
++    })
++    if (!modelsDev.isLazy) yield* readAll()
++
+     yield* ctx.provider.transform((providers) => {
+-      for (const provider of loaded.data) {
++      const speeds = flags.current().model_speeds.enabled
++      const promotions = flags.current().model_promotions.enabled
++      const data = modelsDev.isLazy
++        ? snapshots(ModelsDev.view(modelsDev.cached(), speeds, promotions))
++        : loaded.data
++      for (const provider of data) {
+         providers.add({
+           info: { ...provider.info, integrationID: Integration.ID.make(provider.info.id) },
+           models: provider.models,
+         })
+       }
+     })
+-    const apply = (data: readonly ModelsDev.Snapshot[]) => {
+-      const latest = snapshots(data)
+-      if (latest === loaded.data) return Effect.void
+-      loaded.data = latest
+-      return ctx.integration.reload().pipe(Effect.andThen(ctx.provider.reload()))
++
++    if (!modelsDev.isLazy) {
++      const apply = Effect.fnUntraced(function* () {
++        yield* readAll()
++        yield* ctx.provider.reload()
++      })
++      const logError = (cause: unknown) =>
++        Effect.logWarning("failed to refresh models.dev providers", { cause }).pipe(Effect.asVoid)
++      yield* bus.subscribe(ModelsDev.Event.Refreshed).pipe(
++        Stream.runForEach(() => apply().pipe(Effect.catchAllCause(logError))),
++        Effect.forkScoped({ startImmediately: true }),
++      )
++      yield* flags.changes().pipe(
++        Stream.filter((keys) => keys.has("model_speeds") || keys.has("model_promotions")),
++        Stream.runForEach(() => apply().pipe(Effect.catchAllCause(logError))),
++        Effect.forkScoped({ startImmediately: true }),
++      )
++    } else {
++      yield* flags.changes().pipe(
++        Stream.filter((keys) => keys.has("model_speeds") || keys.has("model_promotions")),
++        Stream.runForEach(() => ctx.provider.reload()),
++        Effect.forkScoped({ startImmediately: true }),
++      )
+     }
+-    yield* bus.subscribe(ModelsDev.Event.Refreshed).pipe(
+-      Stream.runForEach(() => get.pipe(Effect.flatMap(apply))),
+-      Effect.forkScoped({ startImmediately: true }),
+-    )
+-    yield* flags.changes().pipe(
+-      Stream.filter((keys) => keys.has("model_speeds") || keys.has("model_promotions")),
+-      Stream.runForEach(() => get.pipe(Effect.flatMap(apply))),
+-      Effect.forkScoped({ startImmediately: true }),
+-    )
+-    // A refresh that landed between the initial read and the subscription above published
+-    // Refreshed to nobody here. On a cold cache that read served the bundled snapshot, so
+-    // re-read now instead of waiting for the next TTL refresh.
+-    yield* get.pipe(Effect.flatMap(apply))
+   }),
+ })
+ 
+diff --git a/packages/core/src/plugin/provider/openai-subscription-models.ts b/packages/core/src/plugin/provider/openai-subscription-models.ts
+index f6a7db9c..59298274 100644
+--- a/packages/core/src/plugin/provider/openai-subscription-models.ts
++++ b/packages/core/src/plugin/provider/openai-subscription-models.ts
+@@ -32,9 +32,13 @@ export const track = Effect.fnUntraced(function* (
+   const bus = yield* Bus.Service
+   const flags = yield* Flag.Service
+   // Same catalog view as the models.dev plugin, so both read one cached copy.
+-  const read = Effect.suspend(() => modelsDev.get(flags.current().model_speeds.enabled)).pipe(
+-    Effect.map((data) => {
+-      const models = data.find((provider) => provider.info.id === Provider.ID.openai)?.subscriptions?.[list]
++  const read = Effect.suspend(() =>
++    modelsDev.has(Provider.ID.openai)
++      ? modelsDev.getProvider(Provider.ID.openai, flags.current().model_speeds.enabled)
++      : Effect.succeed(undefined),
++  ).pipe(
++    Effect.map((provider) => {
++      const models = provider?.subscriptions?.[list]
+       // An empty list is treated as missing, so a bad catalog edit can't hide every model.
+       return models?.length ? new Map(models.map((model) => [model.id, model.modalities])) : undefined
+     }),
+diff --git a/packages/core/src/provider-catalog.ts b/packages/core/src/provider-catalog.ts
+new file mode 100644
+index 00000000..bcea0ffc
+--- /dev/null
++++ b/packages/core/src/provider-catalog.ts
+@@ -0,0 +1,21 @@
++export * as ProviderCatalog from "./provider-catalog.js"
++
++import { Effect } from "effect"
++
++type Ensure = (providerIDs: readonly string[]) => Effect.Effect<boolean>
++
++const loaders = new Set<Ensure>()
++
++/** Registers the active models.dev service as the on-demand provider catalog loader. */
++export function register(ensure: Ensure): Effect.Effect<() => void> {
++  return Effect.sync(() => {
++    loaders.add(ensure)
++    return () => loaders.delete(ensure)
++  })
++}
++
++/** Decodes any missing catalog snapshots before Provider rebuilds its state. */
++export const ensure = (providerIDs: readonly string[]): Effect.Effect<boolean> => {
++  const loader = loaders.values().next().value
++  return loader ? loader(providerIDs) : Effect.succeed(false)
++}
+diff --git a/packages/core/src/provider.ts b/packages/core/src/provider.ts
+index 35cde9ef..3a3326dd 100644
+--- a/packages/core/src/provider.ts
++++ b/packages/core/src/provider.ts
+@@ -11,6 +11,7 @@ import { importModule, resolveModule } from "@opencode/util/runtime-import"
+ import { Bus } from "./bus.js"
+ import { Integration } from "./integration.js"
+ import { State } from "./state.js"
++import { ProviderCatalog } from "./provider-catalog.js"
+ import { providerAccess } from "./integration/access.js"
+ import { IntegrationConnection } from "./integration/connection.js"
+ import { Credential } from "@opencode/schema/credential"
+@@ -316,6 +317,12 @@ const layer = Layer.effect(
+     yield* Effect.addFinalizer(() => State.shutdown(state.reload()))
+     let cached: { records: Snapshot["records"]; value: Snapshot } | undefined
+     const snapshot = Effect.fn("Provider.snapshot")(function* () {
++      const currentIntegrations = yield* integrations.list()
++      const catalogIDs = new Set<string>([Provider.ID.opencode])
++      for (const item of currentIntegrations) {
++        if (item.connections.length > 0) catalogIDs.add(item.id)
++      }
++      if (yield* ProviderCatalog.ensure(Array.from(catalogIDs))) yield* state.reload()
+       while (true) {
+         const revision = integrations.revision()
+         const records = state.get()
+diff --git a/packages/core/src/voice.ts b/packages/core/src/voice.ts
+index c484e58d..612e9eae 100644
+--- a/packages/core/src/voice.ts
++++ b/packages/core/src/voice.ts
+@@ -88,14 +88,13 @@ export const layer = Layer.effect(
+     // realtime models: Console's explicitly configured realtime models stay available (with Console OAuth or key) and
+     // Console's hosted models.dev voices remain listed under `opencode/<id>` alongside OpenAI's.
+     const offered = Effect.fnUntraced(function* () {
+-      const catalog = yield* modelsDev.get()
+       const realtime = yield* modelService.available(["realtime"])
+       const offeredModels = new Set<Model.Info>()
+       const builtIns = yield* Effect.forEach(Realtime.engines, (engine) =>
+         Effect.gen(function* () {
+           const found = yield* source(engine)
+           const provider = found?.provider ?? engine.provider
+-          const voices = (catalog.find((item) => item.info.id === provider)?.voices ?? []).filter(
++          const voices = ((yield* modelsDev.getProvider(provider))?.voices ?? []).filter(
+             (voice) => voice.api === engine.api,
+           )
+           const matched = realtime.filter(

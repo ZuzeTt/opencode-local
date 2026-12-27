@@ -6,6 +6,62 @@ records the state at the time of release, so older entries may mention former fi
 workflows or "latest published" in their prose. Current release information is in the
 [README](../README.md); on-device checks are summarized in [VERIFICATION.md](VERIFICATION.md).
 
+## 0.9.15-local.10 (versionCode 35) — lower foreground server memory
+
+Released 2026‑12‑27 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.10>
+(versionCode 35, versionName `0.9.15-local.10`); previous published release is
+`v0.9.15-local.9`. APK `OpenCode-Local-0.9.15-local.10-arm64.apk`: 114,740,639 bytes, SHA-256
+`24e5768e0699d9076ab759db442c7a23e323b7ed179758d291389124e9a8a848`, signed with the release key +
+v3 rotation lineage.
+
+- **Lazy per-provider models.dev catalog:** `scripts/build-opencode-android.sh` now applies
+  `scripts/patches/opencode/lazy-models-catalog.patch` to the OpenCode source. The compiled catalog
+  is split into a compact provider index and per-provider gzipped snapshots instead of one
+  monolithic decoded catalog; with model fetching disabled (Android), `ModelsDevPlugin` still
+  exposes all integration names/key/env metadata, but only decodes model snapshots for providers
+  that are built-in active, connected by credential, or named in config. `Provider.snapshot()`
+  ensures newly connected providers through a `ProviderCatalog` hook and reloads Provider state
+  when new snapshots arrive; configurations with `disabled: true` models drop those models from
+  Provider/Model state instead of retaining disabled entries; OpenAI subscription helpers load the
+  OpenAI catalog only when it is already active; voice reads only the provider it needs. Custom
+  `OPENCODE_MODELS_PATH` files, network fetching and desktop builds keep the full-catalog path.
+- **Mobile discovery/GC environment:** `LocalServerRuntime` adds
+  `OPENCODE_DISABLE_FILEWATCHER=1`, `OPENCODE_DISABLE_FFF=1` (file search falls back to ripgrep),
+  `OPENCODE_DISABLE_CLAUDE_CODE=1` and `BUN_DISABLE_SOURCE_CODE_PREVIEW=1`, alongside the `.9`
+  Bun GC/JIT/mimalloc/offline flags. This avoids failed watcher threads/errors and desktop-only
+  discovery paths on Android.
+- **File-backed server loader with idle page trimming:** `scripts/zstd_server_loader.c` now
+  decompresses the raw server (159,189,256 bytes; container 46,662,842 bytes) into an unlinked
+  temporary file under `TMPDIR`, `fsync`s it and loads it with `android_dlopen_ext` from the file
+  fd; if creation/loading fails it falls back to the in-memory `memfd` path. A detached thread
+  applies `madvise(MADV_DONTNEED)` to loaded non-writable read-only/executable mappings after 8 s
+  and every 5 s, so unused code pages fault back from page cache on demand. The loader stub is
+  ~61 KB. Cost: while the server runs, an unlinked ~159 MB temp file occupies app temp storage;
+  it is removed when the process exits.
+- **Phone measurements (release build, same data/config):**
+  - `.9` foreground idle server PSS was ~284 MB after GC (mostly memfd code pages + decoded JS
+    heap); app PSS ~63–75 MB.
+  - `.10` foreground idle server PSS: 235.6 MB at t+10 (pre-GC; Other mmap 23.5 MB, Unknown
+    211.2 MB), 215.7 MB at t+60 (Other mmap 33.5, Unknown 181.4), 200.7 MB at t+120 (Other mmap
+    22.5, Unknown 177.4), 207.8 MB at t+170 (Other mmap 27.4, Unknown 179.5); later checks ranged
+    ~200–215 MB. `Memfd` disappeared from the process map; file-backed Other mmap settled at
+    ~20–37 MB instead of ~60–70 MB memfd. App PSS stayed ~61–66 MB.
+  - Idle foreground CPU: server ~1.1–1.6% (includes the 5 s trim thread), app ~0–1% periodic.
+  - Background idle shutdown verified: after HOME + 48 s the server process and foreground service
+    were gone; app alone was ~63.5 MB PSS at ~0.08% CPU. Reopening the app restarted the server
+    on port 4096 in ~1.1 s, restored the foreground notification and loaded the UI/data.
+- **Compatibility/functional checks:** on the phone the local server still exposes all 341
+  integrations; `/api/model` returns the same 138 models across `console-alibaba` (49), `alibaba`
+  (47), `opencode-go` (32) and `opencode` (10). Standalone fresh-home test verified connecting a
+  credential at runtime (`/api/integration/groq/connect/key`) triggers lazy catalog loading and
+  makes the provider and its 7 models available without a restart. The loader also verified
+  file-backed loading under the app's `untrusted_app` domain (no Memfd in dumpsys) and automatic
+  fallback design; normal UI session view/new session and existing session history render.
+- **Release install/verification:** `OpenCode-Local-0.9.15-local.10-arm64.apk` installed in place
+  over `.9` with `adb install -r`; versionCode 35 / versionName `0.9.15-local.10`, `firstInstallTime`
+  preserved (2026‑12‑23 21:32:13), sessions/settings/credentials preserved; debug package and test
+  artifacts cleaned up. No toolchain pack changes.
+
 ## 0.9.15-local.9 (versionCode 34) — power optimization
 
 Released 2026‑12‑26 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9>

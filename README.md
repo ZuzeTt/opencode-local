@@ -15,12 +15,12 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
 
 | | |
 | --- | --- |
-| Version | **`0.9.15-local.9`** (versionCode 34) |
-| APK | [`OpenCode-Local-0.9.15-local.9-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.9/OpenCode-Local-0.9.15-local.9-arm64.apk) — 114,580,895 bytes (~109 MiB) |
-| SHA-256 | `7804d16662bf9328f7fb2f76f29204cf123fc47242ad93f377aeafcf75136a21` |
+| Version | **`0.9.15-local.10`** (versionCode 35) |
+| APK | [`OpenCode-Local-0.9.15-local.10-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.10/OpenCode-Local-0.9.15-local.10-arm64.apk) — 114,740,639 bytes (~109 MiB) |
+| SHA-256 | `24e5768e0699d9076ab759db442c7a23e323b7ed179758d291389124e9a8a848` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` |
-| Release notes | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9> |
+| Release notes | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.10> |
 | Based on | Upstream `android/v0.9.15`; bundled OpenCode server 2.6.7 |
 | Signing | Dedicated release key with v3 rotation lineage (updates preserve app data) |
 
@@ -29,15 +29,22 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
 - **OpenCode server on the phone** — self-built `libopencode_server.so` (OpenCode 2.6.7,
   Bun/bionic arm64) bound to `127.0.0.1`, with a private HOME/XDG tree, workspace, per-install
   random Basic-auth password and a foreground service. The server payload is stored zstd-compressed
-  and loaded in memory through a small stub, without executing code from app storage.
+  and loaded through a small stub via `android_dlopen_ext` (file-backed mapping with an in-memory
+  memfd fallback); code is never started with `execve`.
+- **Lower memory footprint (`.10`)** — the models.dev catalog is compiled and decoded per provider,
+  so only active/configured providers are loaded and models disabled by config are dropped from the
+  Provider/Model state. Desktop-only discovery (file watcher, FFF scanner, Claude Code discovery,
+  source previews) is disabled on Android. The server loader maps the decompressed image from an
+  unlinked temporary file and periodically releases unused executable pages.
+  On the test phone, idle foreground server PSS dropped from ~284 MB to ~200–215 MB (file mappings
+  ~20–37 MB instead of ~60 MB memfd) while the app stayed at ~61–66 MB PSS; see
+  [CHANGELOG.md](docs/CHANGELOG.md).
 - **Low-power lifecycle** — idle server tuning (spaced Bun GC timer, no background concurrent JIT,
   longer mimalloc purge delay, no remote model-catalog or server self-update checks). After the app
   has been in the background for a 30 s grace period with no active session, pip job, toolchain
   install or PC sync, the local server and foreground service are stopped automatically. Reopening
-  the app restarts them on the same saved port.
-  On the test phone this reduced idle CPU from ~1.8–2.6% to ~0.9–1.1% and background memory from
-  ~390–450 MB to a single app process of ~59 MB PSS at ~0.07% CPU (measurements in
-  [CHANGELOG.md](docs/CHANGELOG.md)).
+  the app restarts them on the same saved port. On the test phone background mode leaves only the
+  app (~63 MB PSS at ~0.08% CPU); foreground idle server CPU is ~1.1–1.6%.
 - **Android agent bridge** — an in-process MCP server on loopback exposes **35 `android_*` tools**
   for device info, clipboard, notifications, media, apps, settings, contacts, SMS, calendar,
   location and accessibility/UI control. Dangerous actions (`sms_send`, `ui_tap`, `ui_swipe`,
@@ -88,15 +95,15 @@ translated to dynamic linking with a warning because bionic does not provide a s
 
 Requirements: Android 13 or newer on an arm64 device.
 
-1. Download `OpenCode-Local-0.9.15-local.9-arm64.apk` from the
-   [release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.9).
+1. Download `OpenCode-Local-0.9.15-local.10-arm64.apk` from the
+   [release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.10).
 2. Install it over the previous version, preferably from **Settings → Updates** inside the app
    (available since `0.9.15-local.1`). If you are still on `0.9.11-local.25`, install `.1` or newer
    manually once, then use the built-in updater.
 3. From a computer:
 
    ```sh
-   adb install -r OpenCode-Local-0.9.15-local.9-arm64.apk
+   adb install -r OpenCode-Local-0.9.15-local.10-arm64.apk
    ```
 
 **Do not uninstall the app if you want to keep sessions, keys and synced configuration.**
@@ -117,7 +124,7 @@ Prerequisites: Linux host, JDK 21, Android SDK platform 37.1 and build-tools 37.
 scripts/fetch-native.sh          # build native payloads from source (gitignored)
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.9 OC_VERSION_CODE=34 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.10 OC_VERSION_CODE=35 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # sign with keystore/release.p12 + rotation.lin
 ```
 
@@ -144,12 +151,13 @@ with `android/scripts/check.sh` and the commands above.
 - Uninstalling removes sessions and keys; keep a backup of the release keystore for future updates.
 - While a session, pip job, toolchain install or PC sync is active in the background, the local
   server stays running; otherwise it stops after the 30 s grace period.
-- The foreground server remains the largest memory cost (~284 MB PSS after GC on the test phone).
+- The foreground server remains the largest memory cost (~200–215 MB PSS after idle GC on the test phone).
 - PC sync copies textual configs up to 1 MiB and default-location skills only; binaries, media and
   project-local skills of other PC projects are skipped.
 - `gcc`/`g++` are Clang driver aliases, not GNU GCC; `-static` links dynamically with a warning.
 - Some Python packages do not support Android (for example, `psutil` currently stops on its own
   `platform android is not supported` check).
+- While the local server is running, the file-backed loader keeps a ~160 MB unlinked temporary file in app temp storage (freed when the server stops; falls back to memfd when unavailable).
 - Node.js/npm are not bundled. Server plugins or MCP commands that require them need a native
   replacement or a separate pack.
 - Remote model-catalog refresh and server self-update are disabled to save power; models are

@@ -127,6 +127,15 @@ PY
   touch "$TREE/.selfbuild-prepared"
 fi
 
+# 4b. Apply OpenCode Local's mobile memory patches (idempotent on prepared trees).
+# The lazy models.dev catalog patch keeps the compiled catalog split per provider and only
+# decodes snapshots for providers that are active/connected, avoiding ~50–65 MB of idle heap.
+PATCH_DIR="$ROOT/scripts/patches/opencode"
+if [ -f "$PATCH_DIR/lazy-models-catalog.patch" ] && ! grep -q "ProviderCatalog" "$TREE/packages/core/src/provider.ts"; then
+  echo "[opencode] applying lazy models catalog patch…"
+  (cd "$TREE" && patch -p1 --forward < "$PATCH_DIR/lazy-models-catalog.patch")
+fi
+
 # 5. Build headless bionic arm64 server.
 echo "[opencode] building (headless, no embedded ripgrep, no TUI native)…"
 (
