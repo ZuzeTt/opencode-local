@@ -30,6 +30,9 @@ import java.net.URL
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipInputStream
 
 /**
@@ -59,6 +62,8 @@ data class ToolchainPack(
     val requires: List<String> = emptyList(),
     val commands: List<ToolCommand>,
     val raw: JsonObject,
+    /** Archive format: "zip" (legacy) or "tar.zst". */
+    val format: String = "zip",
 )
 
 data class ToolchainPackStatus(
@@ -104,8 +109,11 @@ data class ToolchainVerifyReport(
 }
 
 object ToolchainManager {
-    const val MANIFEST_URL = "https://raw.githubusercontent.com/ZuzeTt/opencode-local-toolchains/main/manifest.json"
+    const val MANIFEST_URL = "https://raw.githubusercontent.com/ZuzeTt/opencode-local-toolchains/main/manifest-v2.json"
     private const val USER_AGENT = "OpenCode-Local-Android"
+    private const val MIN_PARALLEL_BYTES = 1L * 1024 * 1024
+    private const val MIN_CHUNK_BYTES = 512L * 1024
+    private const val MAX_PARALLEL_CHUNKS = 8
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val lock = Any()
@@ -413,7 +421,11 @@ object ToolchainManager {
         staging.deleteRecursively()
         staging.mkdirs()
         try {
-            unzip(zipFile, staging)
+            when (pack.format.lowercase(Locale.US)) {
+                "zip" -> unzip(zipFile, staging)
+                "tar.zst", "tarzst", "zst" -> TarZst.extract(zipFile.absolutePath, staging.absolutePath)
+                else -> throw IllegalStateException("Unsupported archive format for ${pack.id}: ${pack.format}")
+            }
         } catch (error: Exception) {
             staging.deleteRecursively()
             throw error
@@ -646,9 +658,11 @@ object ToolchainManager {
     private fun cleanupDownloads(context: Context, packId: String) {
         runCatching {
             downloadsDir(context).listFiles()?.forEach { file ->
-                if (file.isFile && file.name.startsWith("$packId-") &&
-                    (file.name.endsWith(".zip") || file.name.endsWith(".part"))) {
-                    file.delete()
+                when {
+                    file.isDirectory && file.name.startsWith("$packId-") && file.name.endsWith(".part.chunks") ->
+                        file.deleteRecursively()
+                    file.isFile && file.name.startsWith("$packId-") &&
+                        (file.name.endsWith(".zip") || file.name.endsWith(".part")) -> file.delete()
                 }
             }
         }
@@ -795,6 +809,7 @@ object ToolchainManager {
             requires = list("requires"),
             commands = commands,
             raw = obj,
+            format = str("format").ifEmpty { "zip" },
         )
     }
 
@@ -814,7 +829,12 @@ object ToolchainManager {
         }
     }
 
-    private fun openFollowing(url: String, rangeStart: Long?, accept: String? = null): HttpURLConnection {
+    private fun openFollowing(
+        url: String,
+        rangeStart: Long?,
+        accept: String? = null,
+        rangeEnd: Long? = null,
+    ): HttpURLConnection {
         var current = URL(url)
         repeat(6) {
             val connection = (current.openConnection() as HttpURLConnection).apply {
@@ -825,7 +845,12 @@ object ToolchainManager {
                 setRequestProperty("User-Agent", USER_AGENT)
                 setRequestProperty("Cache-Control", "no-cache")
                 if (accept != null) setRequestProperty("Accept", accept)
-                if (rangeStart != null && rangeStart > 0) setRequestProperty("Range", "bytes=$rangeStart-")
+                if (rangeStart != null) {
+                    when {
+                        rangeEnd != null -> setRequestProperty("Range", "bytes=$rangeStart-$rangeEnd")
+                        rangeStart > 0 -> setRequestProperty("Range", "bytes=$rangeStart-")
+                    }
+                }
                 connect()
             }
             val code = connection.responseCode
@@ -840,8 +865,139 @@ object ToolchainManager {
         throw IllegalStateException("Too many redirects")
     }
 
+    private fun probeSize(url: String): Long? {
+        val connection = openFollowing(url, 0L, rangeEnd = 0L)
+        return try {
+            when (connection.responseCode) {
+                206 -> {
+                    val range = connection.getHeaderField("Content-Range").orEmpty()
+                    Regex("/(\\d+)$").find(range)?.groupValues?.get(1)?.toLongOrNull()
+                }
+                200 -> connection.contentLengthLong.takeIf { it > 0 }
+                else -> null
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /**
+     * Downloads [url] to [target]. Large files are fetched with several parallel HTTP Range
+     * connections (GitHub's release CDN throttles a single connection heavily); each chunk is
+     * resumable and the final file is assembled only after every chunk verified its length.
+     * Small or already partially downloaded legacy `.part` files use single-stream resume.
+     */
     private fun download(url: String, target: File, onProgress: (Float) -> Unit) {
         target.parentFile?.mkdirs()
+        val legacyPartial = target.isFile && target.length() > 0
+        val total = if (legacyPartial) null else probeSize(url)
+        if (total != null && total >= MIN_PARALLEL_BYTES) {
+            try {
+                downloadParallel(url, target, total, onProgress)
+                return
+            } catch (error: Exception) {
+                // Fall back to one stream only when parallel ranges are not supported at all.
+                if (error.message?.contains("HTTP 200") != true) throw error
+            }
+        }
+        downloadSequential(url, target, onProgress)
+    }
+
+    private fun downloadParallel(url: String, target: File, total: Long, onProgress: (Float) -> Unit) {
+        val chunkCount = minOf(MAX_PARALLEL_CHUNKS, maxOf(2, ((total + MIN_CHUNK_BYTES - 1) / MIN_CHUNK_BYTES).toInt()))
+        val chunkSize = (total + chunkCount - 1) / chunkCount
+        val chunkDir = File(target.parentFile, target.name + ".chunks")
+        chunkDir.mkdirs()
+        // Drop chunks from a different layout (for example if the manifest size changed).
+        chunkDir.listFiles()?.forEach { file ->
+            val index = file.name.toIntOrNull()
+            if (index == null || index >= chunkCount) file.deleteRecursively()
+        }
+        val aggregate = AtomicLong(0L)
+        val progressLock = Any()
+        var lastNotify = 0L
+        fun record(added: Long) {
+            val done = aggregate.addAndGet(added)
+            val now = System.currentTimeMillis()
+            var emit = false
+            synchronized(progressLock) {
+                if (now - lastNotify >= 120 || done >= total) {
+                    lastNotify = now
+                    emit = true
+                }
+            }
+            if (emit) onProgress((done.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f))
+        }
+        val existingByChunk = LongArray(chunkCount) { index ->
+            val file = File(chunkDir, index.toString())
+            val expected = minOf(chunkSize, total - index.toLong() * chunkSize)
+            if (file.isFile) {
+                val len = file.length()
+                if (len > expected) { file.delete(); 0L } else len
+            } else 0L
+        }
+        aggregate.addAndGet(existingByChunk.sum())
+        onProgress((aggregate.get().toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f))
+
+        val executor = Executors.newFixedThreadPool(chunkCount)
+        try {
+            val tasks = (0 until chunkCount).map { index ->
+                Callable<Void> {
+                    val start = index.toLong() * chunkSize
+                    val expected = minOf(chunkSize, total - start)
+                    val have = existingByChunk[index]
+                    if (have >= expected) return@Callable null
+                    val file = File(chunkDir, index.toString())
+                    val connection = openFollowing(url, start + have, null, start + expected - 1)
+                    try {
+                        val code = connection.responseCode
+                        if (code != 206) throw IllegalStateException("HTTP $code for range download")
+                        var left = expected - have
+                        BufferedInputStream(connection.inputStream).use { input ->
+                            FileOutputStream(file, true).use { output ->
+                                val buffer = ByteArray(128 * 1024)
+                                while (left > 0) {
+                                    val read = input.read(buffer, 0, minOf(buffer.size.toLong(), left).toInt())
+                                    if (read < 0) break
+                                    output.write(buffer, 0, read)
+                                    left -= read
+                                    record(read.toLong())
+                                }
+                            }
+                        }
+                        if (left != 0L) throw IllegalStateException("Connection closed early while downloading chunk $index")
+                    } finally {
+                        connection.disconnect()
+                    }
+                    if (file.length() != expected) throw IllegalStateException("Chunk $index has wrong size: ${file.length()} != $expected")
+                    null
+                }
+            }
+            val futures = executor.invokeAll(tasks)
+            for (future in futures) future.get()
+        } finally {
+            executor.shutdownNow()
+        }
+        FileOutputStream(target, false).use { output ->
+            val buffer = ByteArray(256 * 1024)
+            for (index in 0 until chunkCount) {
+                FileInputStream(File(chunkDir, index.toString())).use { input ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+        }
+        chunkDir.deleteRecursively()
+        if (target.length() != total) throw IllegalStateException("Downloaded size ${target.length()} does not match expected $total")
+        onProgress(1f)
+    }
+
+    private fun downloadSequential(url: String, target: File, onProgress: (Float) -> Unit) {
         var existing = if (target.isFile) target.length() else 0L
         val connection = openFollowing(url, existing.takeIf { it > 0 })
         try {

@@ -47,6 +47,8 @@ bash "$ROOT/scripts/build-selfbuilt-userland.sh"
 
 echo "[3/7] Building zstd loaders and compressed payloads…"
 bash "$ROOT/scripts/build-zstd-loaders.sh"
+echo "[3b/7] Building tar.zst extractor library…"
+bash "$ROOT/scripts/build-tarzst.sh"
 
 echo "[4/7] Building generic downloadable-toolchain loader…"
 bash "$ROOT/scripts/build-tool-loader.sh"

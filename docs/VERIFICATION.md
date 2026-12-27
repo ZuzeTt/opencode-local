@@ -16,6 +16,33 @@ and in GitHub Releases.
 - Network/tool tests use the phone's local server and MCP bridge; temporary test credentials, adb
   forwards and test files are cleaned up after testing.
 
+## `0.9.15-local.14` — compact `tar.zst` toolchain packs (versionCode 39)
+
+**Artifact:** `OpenCode-Local-0.9.15-local.14-arm64.apk`, 114875879 bytes, SHA-256
+`62580b3a566e741292e7dbb9c993e0b74f19dfa695d60b7efd94a89b03a27ea3`, signed with the release key + v3 rotation lineage. Installed in place over `.13`
+with `adb install -r`; versionCode 39 / versionName `0.9.15-local.14`, `firstInstallTime`
+(2026‑12‑23 21:32:13) and app data/sessions preserved. Debug package removed afterwards; official
+`ai.opencode.mobilecode` untouched.
+
+**Changes verified:**
+
+- **Native extractor (`libtarzst.so`, 88 KB):** host tests extracted a GNU/PAX tar.zst containing
+  a 250-char-long path, executable script, regular files, symlink and hardlink; permissions and
+  links matched. Crafted archives with `../evil.txt` and symlink target `../../evil.txt` were
+  rejected before writing (`unsafe tar path...`, `unsafe symlink target...`).
+- **Pack assets:** `manifest-v2.json` lists 11 packs with `format: "tar.zst"`; GitHub release
+  `packs-v2` asset sizes/digests match `manifest-v2.json` (legacy zip assets remain in `packs-v1`). Total size 444,108,874 → 283,816,502 bytes
+  (36.09% smaller); legacy zip assets remain in the same release.
+- **On-device tar.zst install with parallel Range downloads (debug package, MCP bridge):**
+  `toolchains_list` loaded 11 packs from `manifest-v2.json` (assets in `packs-v2`); installed
+  `shell-tools` 1.2 (20,482,725 B extracted, 4.0 s), `clang` 23.1.8-6 (201,911,780 B extracted,
+  30.0 s), `nodejs` 1.0 (107,377,563 B extracted, 30.1 s), compared with 9.3 s, 153.6 s and 108.5 s
+  before parallel downloads; `toolchains_verify` checked the 3 installed packs in 676 ms, all ok;
+  `node --version` → `v24.24.0`, `npm --version` → `12.2.3`, `npx --version` → `12.2.3`.
+- **Release build/install:** `android/scripts/check.sh` passed; APK built with
+  `scripts/release-local.sh`, signed, badging checked (versionCode 39 / versionName
+  `0.9.15-local.14`) and installed with `adb install -r` over `.13`.
+
 ## `0.9.15-local.13` — Node.js pack, update/verify, backup/restore, cleanup and diagnostics (versionCode 38)
 
 **Artifact:** `OpenCode-Local-0.9.15-local.13-arm64.apk`, 114826655 bytes, SHA-256

@@ -15,12 +15,12 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
 
 | | |
 | --- | --- |
-| Version | **`0.9.15-local.13`** (versionCode 38) |
-| APK | [`OpenCode-Local-0.9.15-local.13-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.13/OpenCode-Local-0.9.15-local.13-arm64.apk) — 114,826,655 bytes (~110 MiB) |
-| SHA-256 | `c59048dd01b3c6a062b90edc8bae09d8f00241cf3f82fba36f7921ef6e73887b` |
+| Version | **`0.9.15-local.14`** (versionCode 39) |
+| APK | [`OpenCode-Local-0.9.15-local.14-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.14/OpenCode-Local-0.9.15-local.14-arm64.apk) — 114,875,879 bytes (~110 MiB) |
+| SHA-256 | `62580b3a566e741292e7dbb9c993e0b74f19dfa695d60b7efd94a89b03a27ea3` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` |
-| Release notes | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.13> |
+| Release notes | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.14> |
 | Based on | Upstream `android/v0.9.15`; bundled OpenCode server 2.6.7 |
 | Signing | Dedicated release key with v3 rotation lineage (updates preserve app data) |
 
@@ -49,6 +49,13 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
   forces pure `#000000` backgrounds, near-black cards/code bands/bubbles and a black session drawer in
   dark mode for any selected theme (including dynamic System colours), while keeping the theme's
   accent and syntax colours. Off by default; has no effect in light mode.
+- **Compact `tar.zst` toolchain packs (`.14`)** — packs are now deterministic `tar.zst`
+  archives (`manifest-v2.json`) instead of zip: all 11 packs shrink from **444.1 MB to 283.8 MB
+  (36.1% smaller)**, and extraction uses a small native `libtarzst.so` (zstd decoder + streaming
+  path-safe tar extractor) instead of Java unzip. Large downloads use up to 8 parallel HTTP Range
+  connections with per-chunk resume, working around GitHub CDN single-connection throttling
+  (`clang` 41.4 MiB: ~30 s vs ~154 s before). Existing zip packs stay available under the legacy
+  `manifest.json` for older app versions.
 - **Toolchain management, backup/restore, cleanup and diagnostics (`.13`)** — Compilers screen
   gains **Update all**, **Verify all packs** (metadata, binaries, PATH links and a version smoke test
   for every installed pack) and daily **Auto cleanup**; Settings → Phone tools adds **Backup and
@@ -86,17 +93,17 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
 
 | Pack | Version | Contents | Download |
 | --- | --- | --- | --- |
-| `clang` | `23.1.8-6` | Clang/LLVM 23.1.8 + LLD, binutils, NDK r30 API 37 sysroot | 62.1 MiB |
+| `clang` | `23.1.8-6` | Clang/LLVM 23.1.8 + LLD, binutils, NDK r30 API 37 sysroot | 41.4 MiB |
 | `gcc` | `1.1` | GCC-compatible driver aliases (`gcc`, `g++`) backed by Clang | <1 KiB |
-| `rust` | `1.100.1-3` | Rust 1.100.1 (`rustc`, `cargo`, std) | 82.5 MiB |
-| `rust-tools` | `1.100.1-3` | `rustfmt`, `clippy`, `rustdoc`, `rust-analyzer` | 23.9 MiB |
-| `build-tools` | `1.4` | CMake 4.5.2, Ninja 1.13.2, Meson 1.13.0, m4, Perl, Autotools | 23.0 MiB |
-| `go-tools` | `1.3` | Go 1.27.5, `gofmt`, `gh` 2.108.0, `shfmt` 3.15.0, delve 1.28.0 | 80.4 MiB |
-| `debug-tools` | `1.2` | LLDB 23.1.8, `lldb-server`, GNU GDB 18.1 | 11.8 MiB |
-| `media-tools` | `1.1` | FFmpeg/ffprobe 9.1, Tesseract 5.5.6, ImageMagick 7.1.2-38 | 32.8 MiB |
-| `doc-tools` | `1.2` | qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 | 65.0 MiB |
-| `shell-tools` | `1.2` | ShellCheck 0.12.0 | 5.1 MiB |
-| `nodejs` | `1.0` | Node.js 24.24.0 LTS, npm 12.2.3, npx, corepack; bundled runtime libs | 37.0 MiB |
+| `rust` | `1.100.1-3` | Rust 1.100.1 (`rustc`, `cargo`, std) | 57.9 MiB |
+| `rust-tools` | `1.100.1-3` | `rustfmt`, `clippy`, `rustdoc`, `rust-analyzer` | 16.4 MiB |
+| `build-tools` | `1.4` | CMake 4.5.2, Ninja 1.13.2, Meson 1.13.0, m4, Perl, Autotools | 14.2 MiB |
+| `go-tools` | `1.3` | Go 1.27.5, `gofmt`, `gh` 2.108.0, `shfmt` 3.15.0, delve 1.28.0 | 44.8 MiB |
+| `debug-tools` | `1.2` | LLDB 23.1.8, `lldb-server`, GNU GDB 18.1 | 8.6 MiB |
+| `media-tools` | `1.1` | FFmpeg/ffprobe 9.1, Tesseract 5.5.6, ImageMagick 7.1.2-38 | 20.2 MiB |
+| `doc-tools` | `1.2` | qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 | 37.1 MiB |
+| `shell-tools` | `1.2` | ShellCheck 0.12.0 | 3.6 MiB |
+| `nodejs` | `1.0` | Node.js 24.24.0 LTS, npm 12.2.3, npx, corepack; bundled runtime libs | 26.4 MiB |
 
 `gcc`/`g++` are GCC-compatible Clang driver commands, not GNU GCC. `-static` requests are
 translated to dynamic linking with a warning because bionic does not provide a static libc.
@@ -118,15 +125,15 @@ translated to dynamic linking with a warning because bionic does not provide a s
 
 Requirements: Android 13 or newer on an arm64 device.
 
-1. Download `OpenCode-Local-0.9.15-local.13-arm64.apk` from the
-   [release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.13).
+1. Download `OpenCode-Local-0.9.15-local.14-arm64.apk` from the
+   [release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.14).
 2. Install it over the previous version, preferably from **Settings → Updates** inside the app
    (available since `0.9.15-local.1`). If you are still on `0.9.11-local.25`, install `.1` or newer
    manually once, then use the built-in updater.
 3. From a computer:
 
    ```sh
-   adb install -r OpenCode-Local-0.9.15-local.13-arm64.apk
+   adb install -r OpenCode-Local-0.9.15-local.14-arm64.apk
    ```
 
 **Do not uninstall the app if you want to keep sessions, keys and synced configuration.**
@@ -147,12 +154,12 @@ Prerequisites: Linux host, JDK 21, Android SDK platform 37.1 and build-tools 37.
 scripts/fetch-native.sh          # build native payloads from source (gitignored)
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.13 OC_VERSION_CODE=38 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.14 OC_VERSION_CODE=39 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # sign with keystore/release.p12 + rotation.lin
 ```
 
 For a complete local release (checks → build → sign → verify → tag → GitHub Release), use
-`scripts/release-local.sh 0.9.15-local.13 38` (see [docs/BUILDING.md](docs/BUILDING.md#publishing-a-release)).
+`scripts/release-local.sh 0.9.15-local.14 39` (see [docs/BUILDING.md](docs/BUILDING.md#publishing-a-release)).
 
 Native payloads and APKs are not committed to git; outputs land under
 `android/app/build/outputs/apk/`. Release signing material lives in the gitignored `keystore/`

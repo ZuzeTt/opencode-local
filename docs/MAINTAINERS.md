@@ -5,13 +5,13 @@ material lives in the other documents linked from the [documentation index](READ
 
 ## Project status
 
-- **Release line:** `0.9.15-local.13` (versionCode 38), based on upstream `android/v0.9.15`.
+- **Release line:** `0.9.15-local.14` (versionCode 39), based on upstream `android/v0.9.15`.
 - **Repository:** <https://github.com/ZuzeTt/opencode-local>, default branch `main`.
 - **Packages:** release `ai.opencode.mobilecode.local`, debug `ai.opencode.mobilecode.local.debug`
   (test-only; remove after testing). The official `ai.opencode.mobilecode` app is a separate app
   and must not be modified.
 - **Toolchain packs:** separate repository
-  <https://github.com/ZuzeTt/opencode-local-toolchains>, release `packs-v1`, manifest on `main`.
+  <https://github.com/ZuzeTt/opencode-local-toolchains>, releases `packs-v1` (legacy zip) and `packs-v2` (`.tar.zst`), manifests `manifest.json` / `manifest-v2.json` on `main`.
 - **CI:** no GitHub Actions workflows by decision. Run `android/scripts/check.sh` locally before
   committing; build native payloads and release APKs locally.
 
@@ -90,7 +90,7 @@ same APK with `--apk`). Do not publish a release unless it is intended.
   `THIRD_PARTY_NOTICES.md`; keep the `keepDebugSymbols` list in `android/app/build.gradle.kts` in
   sync.
 - New toolchain packs: build/package them in the toolchains repository, upload the zip to
-  `packs-v1`, update `manifest.json` (version, size, SHA-256, commands, `requires`) and test
+  `packs-v1` (zip) and `packs-v2` (tar.zst), update `manifest.json` / `manifest-v2.json` (version, size, SHA-256, format, commands, `requires`) and test
   install/update/remove through both the Settings UI and the MCP tools.
 - New sync sources or fields: keep secrets out of logs and UI, add unit tests in `PcSyncTests`, and
   update [PC_SYNC.md](PC_SYNC.md).

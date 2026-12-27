@@ -250,7 +250,7 @@ How packs run:
   `go run`/`go test` through `oc-run`, `os.Executable()` honors `OC_PROGRAM_PATH`, and the pack also
   ships `gofmt`, `gh`, `shfmt` and delve.
 
-To update a pack, upload the new zip to release `packs-v1` in the toolchains repository and bump
+To update a pack, upload the new zip to release `packs-v1` and the `.tar.zst` to `packs-v2` in the toolchains repository and bump
 `version`, `size`, `sha256`, commands and `requires` in its `manifest.json`; the app's manifest HTTP
 cache is disabled so new packs appear immediately. Pack build scripts and packaging live in that
 repository.
@@ -270,6 +270,21 @@ Settings → Phone tools → **Diagnostics** opens live charts (10-minute ring b
 by `DiagnosticsMonitor` from `/proc` and ActivityManager: app/server PSS or RSS fallback and CPU
 percent per core) and buttons to save a text report or export a ZIP archive containing the report,
 `samples.csv` and redacted log tails.
+
+## `tar.zst` pack archives
+
+Since `0.9.15-local.14`, `ToolchainManager` reads `manifest-v2.json` from the toolchains repository
+and prefers `format: "tar.zst"` packs; `format: "zip"` entries remain supported. All 11 packs are
+also published as `.tar.zst` in release `packs-v2` and shrink from 444.1 MB (zip) to 283.8 MB (36.1%
+smaller). Extraction is done by `libtarzst.so` (built by `scripts/build-tarzst.sh` from zstd 1.6.0's
+generated decoder amalgamation and `scripts/tarzst_extract.c`), loaded via `System.loadLibrary`:
+streaming `ZSTD_decompressStream` feeds a tar parser handling GNU/PAX long names, regular files,
+directories, symlinks and hardlinks; all writes use `openat`/`mkdirat`/`symlinkat`/`linkat` with
+`O_NOFOLLOW`, paths containing `..` or absolute paths are rejected and symlink targets must stay
+inside the staging directory. Downloads of archives ≥1 MiB use up to 8 parallel HTTP Range
+connections with per-chunk resume (`.part.chunks/`), working around GitHub CDN per-connection
+throttling; fallback is sequential Range resume. The legacy `manifest.json` keeps zip URLs in
+`packs-v1` for older app versions, while `.tar.zst` assets live in `packs-v2`.
 
 ## Node.js toolchain
 

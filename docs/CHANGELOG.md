@@ -6,6 +6,48 @@ records the state at the time of release, so older entries may mention former fi
 workflows or "latest published" in their prose. Current release information is in the
 [README](../README.md); on-device checks are summarized in [VERIFICATION.md](VERIFICATION.md).
 
+## 0.9.15-local.14 (versionCode 39) — compact `tar.zst` toolchain packs
+
+Released 2026‑12‑27 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.14>
+(versionCode 39, versionName `0.9.15-local.14`); previous published release is
+`v0.9.15-local.13`. APK `OpenCode-Local-0.9.15-local.14-arm64.apk`: 114875879 bytes, SHA-256
+`62580b3a566e741292e7dbb9c993e0b74f19dfa695d60b7efd94a89b03a27ea3`, signed with the release key + v3 rotation lineage.
+
+- **`tar.zst` toolchain format:** new native JNI library `libtarzst.so` (88 KB, built by
+  `scripts/build-tarzst.sh` from zstd 1.6.0 decoder-only amalgamation and `scripts/tarzst_extract.c`)
+  performs streaming zstd decompression and path-safe tar extraction in staging. It supports GNU/PAX
+  long names, regular files, directories, symlinks and hardlinks; writes use
+  `openat`/`mkdirat`/`symlinkat`/`linkat` with `O_NOFOLLOW`, reject absolute/`..` paths and confine
+  symlink targets to the destination. `ToolchainManager` parses a per-pack `format` (`zip` default,
+  `tar.zst` supported), verifies SHA-256 before extraction, and keeps validation/smoke-test/rollback
+  unchanged. The app now reads `manifest-v2.json`.
+- **Rebuilt all 11 packs as deterministic `tar.zst`** (`scripts/package-tarzst.sh`, GNU tar with
+  fixed mtime/owner sorted names + `zstd -22 --ultra`): total download size drops from **444,108,874
+  bytes (423.5 MiB) to 283,816,502 bytes (270.7 MiB) — 160,292,372 bytes saved (36.1%)**. Per pack:
+  clang 62.1→41.4 MiB, rust 82.5→57.9, go-tools 80.4→44.8, doc-tools 65.0→37.1, nodejs 37.0→26.4,
+  build-tools 23.0→14.2, rust-tools 23.9→16.4, media-tools 32.8→20.2, debug-tools 11.8→8.6,
+  shell-tools 5.1→3.6. Legacy zip assets and `manifest.json` stay published for `.12/.13`.
+- **Faster pack downloads:** GitHub's release CDN throttles a single connection (~0.4 MB/s here),
+  so `ToolchainManager.download` now probes the asset size and fetches large archives (≥1 MiB) with
+  up to 8 parallel HTTP Range connections (512 KiB minimum chunks); each chunk resumes from its
+  saved length and the final file is assembled only after every chunk has the expected size.
+  Interrupted parallel downloads keep their `.chunks` directory and resume; small archives and
+  existing legacy `.part` files use sequential Range resume; unsupported Range servers fall back
+  automatically. On the debug phone: `shell-tools` 9.3→4.0 s, `clang` 153.6→30.0 s, `nodejs`
+  108.5→30.1 s.
+- **Verification:** host tests of the C extractor covered GNU long paths, PAX metadata, executable
+  permissions, symlinks, hardlinks, and rejection of `../` paths and escaping symlink targets.
+  On the debug package (Realme RMX3852 / Android 17) with `manifest-v2.json` from `packs-v2`:
+  `toolchains_list` loaded 11 packs (tar.zst sizes); `shell-tools` 1.2 (3.6 MiB), `clang` 23.1.8-6
+  (41.4 MiB) and `nodejs` 1.0 (26.4 MiB) installed successfully from tar.zst into 20.5 MB, 192.6 MB
+  and 102.4 MiB in 4.0 s, 30.0 s and 30.1 s with parallel downloads; `toolchains_verify` checked
+  all three in 676 ms (all ok); `node --version` → `v24.24.0`, `npm --version` → `12.2.3`,
+  `npx --version` → `12.2.3` after extracting Node from tar.zst.
+- **Release install/verification:** `OpenCode-Local-0.9.15-local.14-arm64.apk` installed in place
+  over `.13` with `adb install -r`; versionCode 39 / versionName `0.9.15-local.14`,
+  `firstInstallTime` and app data/sessions preserved; debug package removed afterwards; official
+  `ai.opencode.mobilecode` untouched.
+
 ## 0.9.15-local.13 (versionCode 38) — Node.js pack, toolchain update/verify, backup/restore, cleanup and diagnostics
 
 Released 2026‑12‑27 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.13>

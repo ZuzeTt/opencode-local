@@ -15,12 +15,12 @@ OpenCode Local — автономный Android-форк официальног�
 
 | | |
 | --- | --- |
-| Версия | **`0.9.15-local.13`** (versionCode 38) |
-| APK | [`OpenCode-Local-0.9.15-local.13-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.13/OpenCode-Local-0.9.15-local.13-arm64.apk) — 114 826 655 байт (~110 МиБ) |
-| SHA-256 | `c59048dd01b3c6a062b90edc8bae09d8f00241cf3f82fba36f7921ef6e73887b` |
+| Версия | **`0.9.15-local.14`** (versionCode 39) |
+| APK | [`OpenCode-Local-0.9.15-local.14-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.14/OpenCode-Local-0.9.15-local.14-arm64.apk) — 114 875 879 байт (~110 МиБ) |
+| SHA-256 | `62580b3a566e741292e7dbb9c993e0b74f19dfa695d60b7efd94a89b03a27ea3` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` |
-| Описание релиза | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.13> |
+| Описание релиза | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.14> |
 | Основа | Upstream `android/v0.9.15`; встроенный сервер OpenCode 2.6.7 |
 | Подпись | Отдельный релизный ключ с v3-цепочкой ротации (обновления сохраняют данные) |
 
@@ -51,6 +51,13 @@ OpenCode Local — автономный Android-форк официальног�
   чёрными (`#000000` / почти чёрными) в тёмном режиме для любой выбранной темы (включая динамические
   цвета System), сохраняя акцентные и синтаксические цвета темы. По умолчанию выключено; в светлом
   режиме не действует.
+- **Компактные паки `tar.zst` (`.14`)** — паки переведены на детерминированные архивы
+  `tar.zst` (`manifest-v2.json`) вместо zip: все 11 паков занимают **283.8 МБ вместо 444.1 МБ
+  (на 36.1% меньше)**, а распаковка идёт через маленькую нативную `libtarzst.so` (zstd-декодер +
+  потоковый tar-экстрактор с проверкой путей), а не через Java unzip. Крупные загрузки идут
+  через до 8 параллельных HTTP Range-соединений с докачкой каждого чанка, обходя ограничение
+  пропускной способности одного соединения на GitHub CDN (`clang` 41.4 МиБ: ~30 с вместо ~154 с).
+  Zip-паки остаются доступны в старом `manifest.json` для прежних версий приложения.
 - **Тулчейны, бэкапы, автоочистка и диагностика (`.13`)** — на экране «Компиляторы» появились
   **«Обновить все»**, **«Проверить все паки»** (метаданные, бинарники, ссылки в PATH и быстрый
   smoke-тест версии для каждого установленного пака) и ежедневная **автоочистка**; в «Настройки →
@@ -93,17 +100,17 @@ OpenCode Local — автономный Android-форк официальног�
 
 | Пак | Версия | Содержимое | Загрузка |
 | --- | --- | --- | --- |
-| `clang` | `23.1.8-6` | Clang/LLVM 23.1.8 + LLD, binutils, sysroot NDK r30 API 37 | 62.1 МиБ |
+| `clang` | `23.1.8-6` | Clang/LLVM 23.1.8 + LLD, binutils, sysroot NDK r30 API 37 | 41.4 МиБ |
 | `gcc` | `1.1` | GCC-совместимые алиасы драйвера (`gcc`, `g++`) на базе Clang | <1 КиБ |
-| `rust` | `1.100.1-3` | Rust 1.100.1 (`rustc`, `cargo`, std) | 82.5 МиБ |
-| `rust-tools` | `1.100.1-3` | `rustfmt`, `clippy`, `rustdoc`, `rust-analyzer` | 23.9 МиБ |
-| `build-tools` | `1.4` | CMake 4.5.2, Ninja 1.13.2, Meson 1.13.0, m4, Perl, Autotools | 23.0 МиБ |
-| `go-tools` | `1.3` | Go 1.27.5, `gofmt`, `gh` 2.108.0, `shfmt` 3.15.0, delve 1.28.0 | 80.4 МиБ |
-| `debug-tools` | `1.2` | LLDB 23.1.8, `lldb-server`, GNU GDB 18.1 | 11.8 МиБ |
-| `media-tools` | `1.1` | FFmpeg/ffprobe 9.1, Tesseract 5.5.6, ImageMagick 7.1.2-38 | 32.8 МиБ |
-| `doc-tools` | `1.2` | qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 | 65.0 МиБ |
-| `shell-tools` | `1.2` | ShellCheck 0.12.0 | 5.1 МиБ |
-| `nodejs` | `1.0` | Node.js 24.24.0 LTS, npm 12.2.3, npx, corepack; встроенные runtime-библиотеки | 37.0 МиБ |
+| `rust` | `1.100.1-3` | Rust 1.100.1 (`rustc`, `cargo`, std) | 57.9 МиБ |
+| `rust-tools` | `1.100.1-3` | `rustfmt`, `clippy`, `rustdoc`, `rust-analyzer` | 16.4 МиБ |
+| `build-tools` | `1.4` | CMake 4.5.2, Ninja 1.13.2, Meson 1.13.0, m4, Perl, Autotools | 14.2 МиБ |
+| `go-tools` | `1.3` | Go 1.27.5, `gofmt`, `gh` 2.108.0, `shfmt` 3.15.0, delve 1.28.0 | 44.8 МиБ |
+| `debug-tools` | `1.2` | LLDB 23.1.8, `lldb-server`, GNU GDB 18.1 | 8.6 МиБ |
+| `media-tools` | `1.1` | FFmpeg/ffprobe 9.1, Tesseract 5.5.6, ImageMagick 7.1.2-38 | 20.2 МиБ |
+| `doc-tools` | `1.2` | qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 | 37.1 МиБ |
+| `shell-tools` | `1.2` | ShellCheck 0.12.0 | 3.6 МиБ |
+| `nodejs` | `1.0` | Node.js 24.24.0 LTS, npm 12.2.3, npx, corepack; встроенные runtime-библиотеки | 26.4 МиБ |
 
 `gcc`/`g++` — это GCC-совместимые команды драйвера Clang, а не GNU GCC. Запросы `-static`
 преобразуются в динамическую линковку с предупреждением, потому что в bionic нет статического libc.
@@ -127,15 +134,15 @@ OpenCode Local — автономный Android-форк официальног�
 
 Требования: Android 13 или новее на устройстве с arm64.
 
-1. Скачайте `OpenCode-Local-0.9.15-local.13-arm64.apk` со
-   [страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.13).
+1. Скачайте `OpenCode-Local-0.9.15-local.14-arm64.apk` со
+   [страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.14).
 2. Установите поверх предыдущей версии — лучше через **«Настройки → Обновления»** в приложении
    (доступно с `0.9.15-local.1`). Если у вас `0.9.11-local.25`, один раз установите `.1` или новее
    вручную, затем пользуйтесь встроенным обновлением.
 3. С компьютера:
 
    ```sh
-   adb install -r OpenCode-Local-0.9.15-local.13-arm64.apk
+   adb install -r OpenCode-Local-0.9.15-local.14-arm64.apk
    ```
 
 **Не удаляйте приложение, если хотите сохранить сессии, ключи и синхронизированную конфигурацию.**
@@ -157,12 +164,12 @@ OpenCode Local — автономный Android-форк официальног�
 scripts/fetch-native.sh          # сборка нативных payload'ов из исходников (gitignored)
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.13 OC_VERSION_CODE=38 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.14 OC_VERSION_CODE=39 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись ключом keystore/release.p12 + rotation.lin
 ```
 
 Полный локальный релиз (проверки → сборка → подпись → проверка → тег → GitHub Release) выполняет
-`scripts/release-local.sh 0.9.15-local.13 38` (см. [docs/BUILDING.md](docs/BUILDING.md#publishing-a-release)).
+`scripts/release-local.sh 0.9.15-local.14 39` (см. [docs/BUILDING.md](docs/BUILDING.md#publishing-a-release)).
 
 Нативные payload'ы и APK не коммитятся в git; результаты появляются в
 `android/app/build/outputs/apk/`. Материалы подписи лежат в gitignored-каталоге `keystore/` — их

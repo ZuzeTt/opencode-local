@@ -22,9 +22,9 @@ Start with the [project README](../README.md) if you only want to install or use
 
 ## Current state
 
-- **Latest release:** `0.9.15-local.13` (versionCode 38), based on upstream `android/v0.9.15`.
-- **APK:** `OpenCode-Local-0.9.15-local.13-arm64.apk`, 114826655, SHA-256
-  `c59048dd01b3c6a062b90edc8bae09d8f00241cf3f82fba36f7921ef6e73887b`.
+- **Latest release:** `0.9.15-local.14` (versionCode 39), based on upstream `android/v0.9.15`.
+- **APK:** `OpenCode-Local-0.9.15-local.14-arm64.apk`, 114875879, SHA-256
+  `62580b3a566e741292e7dbb9c993e0b74f19dfa695d60b7efd94a89b03a27ea3`.
 - **Server:** OpenCode 2.6.7, self-built for Android arm64; zstd-compressed payload loaded via the
   file-backed loader with idle executable-page trimming (memfd fallback), lazy per-provider model
   catalog, ~200–215 MB idle PSS on the test phone.
