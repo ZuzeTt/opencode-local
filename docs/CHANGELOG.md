@@ -6,6 +6,37 @@ records the state at the time of release, so older entries may mention former fi
 workflows or "latest published" in their prose. Current release information is in the
 [README](../README.md); on-device checks are summarized in [VERIFICATION.md](VERIFICATION.md).
 
+## 0.9.15-local.12 (versionCode 37) — experimental AMOLED pure-black option
+
+Released 2026‑12‑27 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.12>
+(versionCode 37, versionName `0.9.15-local.12`); previous published release is
+`v0.9.15-local.11`. APK `OpenCode-Local-0.9.15-local.12-arm64.apk`: 114765215 bytes, SHA-256
+`e19c8d1672aae2a198085aa7e05a9ed4dda336cb57e05b07d4f39724462ee0fa`, signed with the release key + v3 rotation lineage.
+
+- **Experimental AMOLED black toggle:** Settings → Appearance now has **AMOLED pure black
+  (experimental)** (`ThemeSharedKeys.appearanceAmoledBlack`, persisted as
+  `appearance-amoled-black`, off by default; reducer action `AmoledBlackChanged`). When dark mode is
+  active it overrides `OpenCodeColors` for any selected theme, including dynamic System wallpaper
+  colours: `canvas`/`groupedCanvas` become `#000000`, cards `#060606`, code bands `#030303`, user
+  bubbles `#0C0C0C`, inline-code and neutral control fills `#121212`, and the resolved `ThemeVariant`
+  surfaces plus Material `background`/`surface` roles follow the same black palette (so components
+  reading `variant.surfaceStrong` directly, such as composer controls, also darken). Text fields mix
+  the floating surface and user bubble (~`#090909`) and secondary buttons use `#121212`; the session
+  drawer canvas and chrome are black. Accent, link, selection, syntax and diff colours stay from
+  the selected theme. In light mode the option has no effect. `ThemeSharedKeys`/`rememberAppAppearance`/
+  `OpenCodeTheme`/`DynamicSystemTheme.colors` carry the flag, and
+  `ThemePaletteTests.amoledBlackOverridesOnlyDarkSurfaces` asserts the dark overrides and
+  light-mode no-op.
+- **Phone verification (debug package, Realme RMX3852 / Android 17):** with the toggle off, the
+  Appearance screen background sampled RGB `(22, 22, 22)`; after enabling, it sampled `(0, 0, 0)`
+  with cards `#060606` `(6, 6, 6)`. On the main screen the background and session drawer sampled
+  `(0, 0, 0)`, the composer card `(14, 14, 14)` and the send/neutral button `(18, 18, 18)`
+  (`#121212`); the switch state persisted across an APK reinstall + relaunch, and light mode kept
+  the theme unchanged. Debug package removed after testing.
+- **Release install/verification:** `OpenCode-Local-0.9.15-local.12-arm64.apk` installed in place
+  over `.11` with `adb install -r`; versionCode 37 / versionName `0.9.15-local.12`,
+  `firstInstallTime` and app data/sessions preserved; official `ai.opencode.mobilecode` untouched.
+
 ## 0.9.15-local.11 (versionCode 36) — toolchain compatibility, storage, diagnostics and release tooling
 
 Released 2026‑12‑27 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.11>

@@ -263,7 +263,11 @@ fun SessionDrawerContainer(
     val modal = sidebarShown == null
     val scrimColor = if (modal) MaterialTheme.colorScheme.scrim.copy(alpha = MODAL_SCRIM_ALPHA) else DrawerScrim.color(isDark, colors.highContrast)
     val closeDrawerDescription = stringResource(R.string.drawer_close_description)
-    val chromeBackground = if (isDark) Color(0.04f, 0.04f, 0.04f, 1f) else colors.userBubble
+    val chromeBackground = when {
+        colors.amoledBlack -> Color.Black
+        isDark -> Color(0.04f, 0.04f, 0.04f, 1f)
+        else -> colors.userBubble
+    }
     val borderColor = CatchUpMetrics.borderColor(isDark, colors.border)
     val borderWidthPx = if (isDark) with(density) { 1.dp.toPx() } else 1f
     // Where the card's or drawer's input focus goes when the container takes it away.

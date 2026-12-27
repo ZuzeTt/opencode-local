@@ -91,6 +91,8 @@ class OpenCodeColors(
     /** Needs attention without having failed: a rejected sign-in, a weak connection, a paste that didn't work. */
     val warning: Color,
     private val bodyTextResolver: (Double) -> Color,
+    /** Experimental pure-black dark surfaces for OLED/AMOLED displays. */
+    val amoledBlack: Boolean = false,
 ) {
     /** Prose at [tone] (`0..1`) between canvas and text, mixed in OKLab. */
     fun bodyText(tone: Double): Color = when {
@@ -100,36 +102,63 @@ class OpenCodeColors(
     }
 
     companion object {
-        /** Resolves every semantic colour for [theme], [isDark] and [highContrast]. */
-        fun resolve(theme: AppTheme, isDark: Boolean, highContrast: Boolean = false, strongBorders: Boolean = highContrast): OpenCodeColors {
-            val v = ThemePalette.definition(theme).variant(isDark)
+        /** Resolves every semantic colour for [theme], [isDark], [highContrast] and optional AMOLED black surfaces. */
+        fun resolve(
+            theme: AppTheme,
+            isDark: Boolean,
+            highContrast: Boolean = false,
+            strongBorders: Boolean = highContrast,
+            amoledBlack: Boolean = false,
+        ): OpenCodeColors {
+            val baseVariant = ThemePalette.definition(theme).variant(isDark)
             val system = theme == AppTheme.System
-            val label = v.text
-            val text = if (!system && highContrast) v.textStrong else v.text
+            val label = baseVariant.text
+            val text = if (!system && highContrast) baseVariant.textStrong else baseVariant.text
+            val black = amoledBlack && isDark
+            val v = if (black) baseVariant.withAmoledSurfaces() else baseVariant
             val bodyResolver: (Double) -> Color = { tone ->
                 when {
                     system -> if (highContrast || tone >= 0.999) label.color else label.withAlpha(tone).color
                     highContrast || tone >= 0.999 -> (if (highContrast) v.textStrong else v.text).color
                     abs(tone - 0.92) < 0.0005 -> v.bodyText.color
-                    else -> v.canvas.mixedInOklab(v.text, tone).color
+                    else -> (if (black) ThemeRGBA(0.0, 0.0, 0.0) else v.canvas).mixedInOklab(v.text, tone).color
                 }
             }
+            val canvas = if (black) Color.Black else v.canvas.color
+            val groupedCanvas = if (black) Color.Black else (if (isDark) v.canvas else v.canvasWeak).color
+            val groupedCard = when {
+                black -> AmoledPalette.card
+                !isDark -> v.canvas
+                !system && highContrast -> v.surfaceStrong
+                else -> v.userBubble
+            }.color
+            val codeBand = when {
+                black -> AmoledPalette.codeBand
+                system -> label.withAlpha(if (isDark) 0.035 else 0.025)
+                else -> v.codeBand
+            }.color
+            val userBubble = when {
+                black -> AmoledPalette.bubble
+                !system && highContrast -> v.surfaceStrong
+                else -> v.userBubble
+            }.color
+            val inlineCodeFill = when {
+                black -> AmoledPalette.control
+                system -> SystemColors.tertiarySystemFill(isDark)
+                else -> v.surfaceStrong
+            }.color
             return OpenCodeColors(
                 theme = theme,
                 isDark = isDark,
                 highContrast = highContrast,
                 strongBorders = strongBorders || highContrast,
                 variant = v,
-                canvas = v.canvas.color,
-                groupedCanvas = (if (isDark) v.canvas else v.canvasWeak).color,
-                groupedCard = when {
-                    !isDark -> v.canvas
-                    !system && highContrast -> v.surfaceStrong
-                    else -> v.userBubble
-                }.color,
-                codeBand = if (system) label.withAlpha(if (isDark) 0.035 else 0.025).color else v.codeBand.color,
-                userBubble = (if (!system && highContrast) v.surfaceStrong else v.userBubble).color,
-                inlineCodeFill = if (system) SystemColors.tertiarySystemFill(isDark).color else v.surfaceStrong.color,
+                canvas = canvas,
+                groupedCanvas = groupedCanvas,
+                groupedCard = groupedCard,
+                codeBand = codeBand,
+                userBubble = userBubble,
+                inlineCodeFill = inlineCodeFill,
                 text = text.color,
                 strongText = (if (system) label else v.textStrong).color,
                 secondaryText = (if (!system && highContrast) v.text else v.textWeak).color,
@@ -170,6 +199,7 @@ class OpenCodeColors(
                 danger = (if (system) SystemColors.red(isDark) else v.diffRemovedText).color,
                 warning = SystemColors.orange(isDark).color,
                 bodyTextResolver = bodyResolver,
+                amoledBlack = black,
             )
         }
     }
@@ -198,13 +228,34 @@ internal object SystemColors {
     fun tertiarySystemFill(isDark: Boolean) = ThemeRGBA(0.4627, 0.4627, 0.502, if (isDark) 0.24 else 0.12)
 }
 
+/** Surfaces used by the experimental AMOLED pure-black option (dark mode only). */
+internal object AmoledPalette {
+    val canvas = ThemeRGBA(0.0, 0.0, 0.0)
+    val codeBand = ThemeRGBA(3.0 / 255, 3.0 / 255, 3.0 / 255)
+    val card = ThemeRGBA(6.0 / 255, 6.0 / 255, 6.0 / 255)
+    val bubble = ThemeRGBA(12.0 / 255, 12.0 / 255, 12.0 / 255)
+    val control = ThemeRGBA(18.0 / 255, 18.0 / 255, 18.0 / 255)
+}
+
+internal fun ThemeVariant.withAmoledSurfaces(): ThemeVariant = copy(
+    canvas = AmoledPalette.canvas,
+    canvasWeak = AmoledPalette.canvas,
+    codeBand = AmoledPalette.codeBand,
+    userBubble = AmoledPalette.bubble,
+    surfaceStrong = AmoledPalette.control,
+)
+
 /**
  * Maps the semantic colours onto Material 3 roles. Translucent colours are composited over the
  * canvas, because Material derives its own alpha states from these roles.
  */
 fun OpenCodeColors.toColorScheme(): ColorScheme {
     val v = variant
-    val canvas = v.canvas
+    val black = amoledBlack && isDark
+    fun Color.asRgba() = ThemeRGBA(red.toDouble(), green.toDouble(), blue.toDouble(), alpha.toDouble())
+    val canvas = if (black) canvas.asRgba() else v.canvas
+    val bubble = if (black) userBubble.asRgba() else v.userBubble
+    val strongSurface = if (black) inlineCodeFill.asRgba() else v.surfaceStrong
     val system = theme == AppTheme.System
     val accent = v.accent
     val strong = if (system) v.text else v.textStrong
@@ -213,12 +264,16 @@ fun OpenCodeColors.toColorScheme(): ColorScheme {
     val outline = v.borderStrong.composited(canvas)
     val outlineVariant = (if ((!system && highContrast) || strongBorders) v.borderStrong else v.border).composited(canvas)
     val error = if (system) SystemColors.red(isDark) else v.diffRemovedText
-    val container = v.canvasWeak.mixedInOklab(v.userBubble, 0.5)
+    val container = if (black) groupedCard.asRgba() else v.canvasWeak.mixedInOklab(v.userBubble, 0.5)
     // Desktop floating surfaces (sheets, menus, popovers): white in light, a step up in dark.
-    val floatingSurface = if (isDark) v.darkFloatingFill() else canvas
+    val floatingSurface = when {
+        !isDark -> canvas
+        black -> groupedCard.asRgba()
+        else -> v.darkFloatingFill()
+    }
     val primaryContainer = canvas.mixedInOklab(accent, 0.22)
     val errorContainer = (if (system) SystemColors.red(isDark).withAlpha(0.14) else v.glassDiffRemovedFill).composited(canvas)
-    val surfaceBright = if (isDark) v.surfaceStrong else canvas
+    val surfaceBright = if (isDark) strongSurface else canvas
     val surfaceDim = if (isDark) canvas else v.canvasWeak
     // System tints are designed for white labels, so the luminance pick applies only to theme
     // palettes.
@@ -232,7 +287,7 @@ fun OpenCodeColors.toColorScheme(): ColorScheme {
         inversePrimary = accent.mixedInOklab(canvas.highContrastForeground, 0.35).color,
         secondary = secondary.color,
         onSecondary = canvas.color,
-        secondaryContainer = v.surfaceStrong.color,
+        secondaryContainer = strongSurface.color,
         onSecondaryContainer = textRgba.color,
         tertiary = v.link.color,
         onTertiary = (if (system) white else v.link.highContrastForeground).color,
@@ -242,7 +297,7 @@ fun OpenCodeColors.toColorScheme(): ColorScheme {
         onBackground = textRgba.color,
         surface = canvas.color,
         onSurface = textRgba.color,
-        surfaceVariant = v.userBubble.color,
+        surfaceVariant = bubble.color,
         onSurfaceVariant = secondary.color,
         // Flat surfaces (desktop): no tonal-elevation tint; depth comes from hairlines.
         surfaceTint = Color.Transparent,
@@ -257,9 +312,9 @@ fun OpenCodeColors.toColorScheme(): ColorScheme {
         surfaceBright = surfaceBright.color,
         surfaceDim = surfaceDim.color,
         surfaceContainer = (if (system) container else floatingSurface).color,
-        surfaceContainerHigh = v.userBubble.color,
-        surfaceContainerHighest = v.surfaceStrong.color,
-        surfaceContainerLow = (if (system) v.canvasWeak else floatingSurface).color,
+        surfaceContainerHigh = bubble.color,
+        surfaceContainerHighest = strongSurface.color,
+        surfaceContainerLow = (if (system) (if (black) groupedCard.asRgba() else v.canvasWeak) else floatingSurface).color,
         surfaceContainerLowest = canvas.color,
         scrim = Color.Black,
     )

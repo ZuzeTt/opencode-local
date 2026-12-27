@@ -56,6 +56,7 @@ import androidx.core.view.accessibility.AccessibilityNodeProviderCompat
 fun OpenCodeTheme(
     theme: AppTheme = AppTheme.System,
     appearance: AppearanceColorScheme = AppearanceColorScheme.System,
+    amoledBlack: Boolean = false,
     highContrast: Boolean = rememberHighContrast(),
     strongBorders: Boolean = highContrast || rememberHighContrastText(),
     reduceMotion: Boolean = rememberReduceMotion(),
@@ -68,14 +69,16 @@ fun OpenCodeTheme(
     val dynamicScheme: ColorScheme? = remember(theme, isDark, context, configuration) {
         if (theme == AppTheme.System) DynamicSystemTheme.colorScheme(context, isDark) else null
     }
-    val colors = remember(theme, isDark, highContrast, strongBorders, dynamicScheme) {
+    val colors = remember(theme, isDark, highContrast, strongBorders, dynamicScheme, amoledBlack) {
         if (dynamicScheme != null) {
-            DynamicSystemTheme.colors(dynamicScheme, isDark, highContrast, strongBorders)
+            DynamicSystemTheme.colors(dynamicScheme, isDark, highContrast, strongBorders, amoledBlack)
         } else {
-            OpenCodeColors.resolve(theme, isDark, highContrast, strongBorders)
+            OpenCodeColors.resolve(theme, isDark, highContrast, strongBorders, amoledBlack)
         }
     }
-    val colorScheme = remember(colors, dynamicScheme) { dynamicScheme ?: colors.toColorScheme() }
+    val colorScheme = remember(colors, dynamicScheme, isDark) {
+        if (dynamicScheme != null && !(colors.amoledBlack && isDark)) dynamicScheme else colors.toColorScheme()
+    }
     val motionScheme = remember(reduceMotion) { OpenCodeMotionScheme(reduceMotion) }
     val platformClipboard = LocalClipboard.current
     val clipboard = remember(platformClipboard) { serviceSafeClipboard(platformClipboard) }
@@ -149,7 +152,12 @@ private inline fun <T> nullIfServiceDead(read: () -> T?): T? =
 fun OpenCodeAppTheme(content: @Composable () -> Unit) {
     val appearance = rememberAppAppearance()
     SystemBarAppearance(isDark = appearance.colorScheme.resolveIsDark(isSystemInDarkTheme()))
-    OpenCodeTheme(theme = appearance.theme, appearance = appearance.colorScheme, content = content)
+    OpenCodeTheme(
+        theme = appearance.theme,
+        appearance = appearance.colorScheme,
+        amoledBlack = appearance.amoledBlack,
+        content = content,
+    )
 }
 
 /**
@@ -179,16 +187,22 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 /** The persisted Settings → Appearance choice. */
 @Immutable
-data class AppAppearance(val theme: AppTheme, val colorScheme: AppearanceColorScheme)
+data class AppAppearance(
+    val theme: AppTheme,
+    val colorScheme: AppearanceColorScheme,
+    val amoledBlack: Boolean = false,
+)
 
 /** Observes [ThemeSharedKeys] (read-only; mutate from the Settings reducer). */
 @Composable
 fun rememberAppAppearance(): AppAppearance {
     val themeShared = remember { shared(ThemeSharedKeys.appTheme) }
     val schemeShared = remember { shared(ThemeSharedKeys.appearanceColorScheme) }
+    val amoledShared = remember { shared(ThemeSharedKeys.appearanceAmoledBlack) }
     val theme: State<AppTheme> = themeShared.flow.collectAsState()
     val scheme: State<AppearanceColorScheme> = schemeShared.flow.collectAsState()
-    return AppAppearance(theme.value, scheme.value)
+    val amoled: State<Boolean> = amoledShared.flow.collectAsState()
+    return AppAppearance(theme.value, scheme.value, amoled.value)
 }
 
 /**

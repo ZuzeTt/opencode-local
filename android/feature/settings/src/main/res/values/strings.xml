@@ -4,6 +4,8 @@
     <string name="settings_appearance_title">Appearance</string>
     <string name="settings_appearance_mode_header">Mode</string>
     <string name="settings_appearance_theme">Theme</string>
+    <string name="settings_appearance_amoled_title">AMOLED pure black (experimental)</string>
+    <string name="settings_appearance_amoled_footer">Forces pure black backgrounds, cards and surfaces in dark mode regardless of the selected theme, keeping the theme\'s accent colours. Useful for OLED/AMOLED screens; has no effect in light mode.</string>
 
     <!-- Appearance › Themes -->
     <string name="settings_themes_title">Themes</string>

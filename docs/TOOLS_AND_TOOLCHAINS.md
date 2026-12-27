@@ -239,6 +239,18 @@ To update a pack, upload the new zip to release `packs-v1` in the toolchains rep
 cache is disabled so new packs appear immediately. Pack build scripts and packaging live in that
 repository.
 
+## Appearance and AMOLED option
+
+Settings → Appearance has the System/Light/Dark mode override, the 48-theme picker (including the
+curated `AMOLED` palette) and, since `0.9.15-local.12`, an experimental **AMOLED pure black** toggle
+(`ThemeSharedKeys.appearanceAmoledBlack`, off by default). When dark mode is active it overrides the
+resolved `OpenCodeColors`, its `variant` surfaces and Material colour scheme for any theme:
+`canvas`/`groupedCanvas` are `#000000`, cards `#060606`, code bands `#030303`, user bubbles
+`#0C0C0C`, inline-code and neutral control fills `#121212`, and the session drawer is black. Text
+fields (a mix of floating surface and user bubble) and composer buttons therefore sit close to
+black instead of the regular theme's grey cards. Accents, syntax and diff colours stay from the
+selected theme. Light mode ignores the toggle. The change is covered by `ThemePaletteTests`.
+
 ## Not implemented (deliberately)
 
 - Screen capture / MediaProjection recording (needs a consent activity and FGS type).

@@ -12,4 +12,7 @@ object ThemeSharedKeys {
 
     /** System / Light / Dark override; [AppearanceColorScheme.System] by default. */
     val appearanceColorScheme = SharedKey.appStorage("appearance-color-scheme", AppearanceColorScheme.System)
+
+    /** Experimental pure-black dark surfaces for OLED/AMOLED displays. Off by default. */
+    val appearanceAmoledBlack = SharedKey.appStorage("appearance-amoled-black", false)
 }

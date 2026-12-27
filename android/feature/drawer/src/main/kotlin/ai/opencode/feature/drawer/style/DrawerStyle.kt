@@ -590,4 +590,8 @@ internal const val XXXL_FONT_SCALE = 23f / 17f
  * canvas. The System theme keeps the plain canvas (its dynamic colours have no such step).
  */
 val OpenCodeColors.drawerCanvas: Color
-    get() = if (theme == AppTheme.System) canvas else variant.canvasWeak.color
+    get() = when {
+        amoledBlack -> Color.Black
+        theme == AppTheme.System -> canvas
+        else -> variant.canvasWeak.color
+    }

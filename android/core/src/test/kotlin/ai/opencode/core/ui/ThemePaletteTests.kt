@@ -1,6 +1,7 @@
 package ai.opencode.core.ui
 
 import ai.opencode.core.testing.TestIsolationRule
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -145,5 +146,25 @@ class ThemePaletteTests {
         assertEquals(ThemePalette.tokyonight.dark.surfaceStrong.color, tokyoHighContrast.second)
         assertEquals(ThemePalette.tokyonight.light.canvasWeak.color, tokyoLight.first)
         assertEquals(ThemePalette.tokyonight.light.canvas.color, tokyoLight.second)
+    }
+
+    @Test
+    fun amoledBlackOverridesOnlyDarkSurfaces() {
+        val dark = OpenCodeColors.resolve(AppTheme.OpenCode, isDark = true, amoledBlack = true)
+        assertTrue(dark.amoledBlack)
+        assertEquals(Color.Black, dark.canvas)
+        assertEquals(Color.Black, dark.groupedCanvas)
+        assertEquals(Color(0xFF060606), dark.groupedCard)
+        assertEquals(Color(0xFF030303), dark.codeBand)
+        assertEquals(Color(0xFF0C0C0C), dark.userBubble)
+        assertEquals(Color(0xFF121212), dark.inlineCodeFill)
+        assertEquals(Color(0xFF121212), dark.variant.surfaceStrong.color)
+        assertEquals(Color.Black, dark.toColorScheme().background)
+        assertEquals(Color.Black, dark.toColorScheme().surface)
+
+        // Light mode ignores the experimental override and keeps the selected theme.
+        val light = OpenCodeColors.resolve(AppTheme.OpenCode, isDark = false, amoledBlack = true)
+        assertTrue(!light.amoledBlack)
+        assertEquals(ThemePalette.definition(AppTheme.OpenCode).light.canvas.color, light.canvas)
     }
 }

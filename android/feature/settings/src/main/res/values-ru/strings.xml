@@ -4,6 +4,8 @@
     <string name="settings_appearance_title">Внешний вид</string>
     <string name="settings_appearance_mode_header">Режим</string>
     <string name="settings_appearance_theme">Тема</string>
+    <string name="settings_appearance_amoled_title">AMOLED-чёрный (экспериментально)</string>
+    <string name="settings_appearance_amoled_footer">Делает фон, карточки и поверхности чисто чёрными в тёмном режиме независимо от выбранной темы, сохраняя её акцентные цвета. Полезно для OLED/AMOLED-экранов; в светлом режиме не действует.</string>
 
     <!-- Appearance › Themes -->
     <string name="settings_themes_title">Темы</string>

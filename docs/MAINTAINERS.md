@@ -5,7 +5,7 @@ material lives in the other documents linked from the [documentation index](READ
 
 ## Project status
 
-- **Release line:** `0.9.15-local.11` (versionCode 36), based on upstream `android/v0.9.15`.
+- **Release line:** `0.9.15-local.12` (versionCode 37), based on upstream `android/v0.9.15`.
 - **Repository:** <https://github.com/ZuzeTt/opencode-local>, default branch `main`.
 - **Packages:** release `ai.opencode.mobilecode.local`, debug `ai.opencode.mobilecode.local.debug`
   (test-only; remove after testing). The official `ai.opencode.mobilecode` app is a separate app

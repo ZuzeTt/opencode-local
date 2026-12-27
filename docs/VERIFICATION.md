@@ -16,6 +16,30 @@ and in GitHub Releases.
 - Network/tool tests use the phone's local server and MCP bridge; temporary test credentials, adb
   forwards and test files are cleaned up after testing.
 
+## `0.9.15-local.12` — experimental AMOLED pure-black option (versionCode 37)
+
+**Artifact:** `OpenCode-Local-0.9.15-local.12-arm64.apk`, 114765215 bytes, SHA-256
+`e19c8d1672aae2a198085aa7e05a9ed4dda336cb57e05b07d4f39724462ee0fa`, signed with the release key + v3 rotation lineage. Installed in place over `.11`
+with `adb install -r`; versionCode 37 / versionName `0.9.15-local.12`, `firstInstallTime`
+(2026‑12‑23 21:32:13) and app data/sessions preserved. Debug package removed afterwards; official
+`ai.opencode.mobilecode` untouched.
+
+**Changes verified (debug package, Realme RMX3852 / Android 17):**
+
+- Navigation via UI automation: hamburger → Settings → Appearance shows the new **AMOLED pure black
+  (experimental)** toggle row with footer text, default off.
+- Pixel sampling before enabling (dark mode, OpenCode theme): Appearance screen background RGB
+  `(22, 22, 22)`. After enabling: background `(0, 0, 0)`, cards `#060606` `(6, 6, 6)`, switch shown
+  on while keeping the blue accent. After going back, the main screen background sampled `(0, 0, 0)`,
+  the composer card `(14, 14, 14)` and the send/neutral control `(18, 18, 18)` (`#121212`); the
+  opened session drawer canvas/chrome sampled `(0, 0, 0)` after the drawer overrides.
+- Persistence: after reinstalling the debug APK and relaunching, the main screen was still pure
+  black (saved `appearance-amoled-black` value in DataStore); toggle remains user-controlled.
+- Light mode is unaffected by design (`amoledBlack = amoledBlack && isDark`); unit test
+  `ThemePaletteTests.amoledBlackOverridesOnlyDarkSurfaces` passes via `:core:testDebugUnitTest`.
+- Release build/install: APK built with `scripts/release-local.sh`, signed, badging checked
+  (versionCode 37 / versionName `0.9.15-local.12`), installed with `adb install -r` over `.11`.
+
 ## `0.9.15-local.11` — toolchain compatibility, storage, diagnostics and release tooling (versionCode 36)
 
 **Artifact:** `OpenCode-Local-0.9.15-local.11-arm64.apk`, 114761119 bytes, SHA-256

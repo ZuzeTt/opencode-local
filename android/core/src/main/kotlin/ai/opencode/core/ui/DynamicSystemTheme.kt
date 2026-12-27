@@ -71,8 +71,17 @@ object DynamicSystemTheme {
     }
 
     /** The app's semantic colours for the System theme, read from the wallpaper's [scheme]. */
-    fun colors(scheme: ColorScheme, isDark: Boolean, highContrast: Boolean, strongBorders: Boolean = highContrast): OpenCodeColors {
+    fun colors(
+        scheme: ColorScheme,
+        isDark: Boolean,
+        highContrast: Boolean,
+        strongBorders: Boolean = highContrast,
+        amoledBlack: Boolean = false,
+    ): OpenCodeColors {
         val fixed = ThemePalette.system.variant(isDark)
+        val black = amoledBlack && isDark
+        val baseVariant = variant(scheme, fixed)
+        val displayVariant = if (black) baseVariant.withAmoledSurfaces() else baseVariant
         val onSurface = scheme.onSurface
         val bodyResolver: (Double) -> Color = { tone ->
             if (highContrast || tone >= 0.999) {
@@ -87,13 +96,13 @@ object DynamicSystemTheme {
             isDark = isDark,
             highContrast = highContrast,
             strongBorders = strongBorders || highContrast,
-            variant = variant(scheme, fixed),
-            canvas = scheme.surface,
-            groupedCanvas = scheme.surfaceContainer,
-            groupedCard = scheme.surfaceBright,
-            codeBand = scheme.surfaceContainerLow,
-            userBubble = scheme.surfaceContainerHigh,
-            inlineCodeFill = scheme.surfaceContainerHighest,
+            variant = displayVariant,
+            canvas = if (black) Color.Black else scheme.surface,
+            groupedCanvas = if (black) Color.Black else scheme.surfaceContainer,
+            groupedCard = if (black) AmoledPalette.card.color else scheme.surfaceBright,
+            codeBand = if (black) AmoledPalette.codeBand.color else scheme.surfaceContainerLow,
+            userBubble = if (black) AmoledPalette.bubble.color else scheme.surfaceContainerHigh,
+            inlineCodeFill = if (black) AmoledPalette.control.color else scheme.surfaceContainerHighest,
             text = onSurface,
             strongText = onSurface,
             secondaryText = scheme.onSurfaceVariant,
@@ -122,6 +131,7 @@ object DynamicSystemTheme {
             danger = scheme.error,
             warning = SystemColors.orange(isDark).color,
             bodyTextResolver = bodyResolver,
+            amoledBlack = black,
         )
     }
 

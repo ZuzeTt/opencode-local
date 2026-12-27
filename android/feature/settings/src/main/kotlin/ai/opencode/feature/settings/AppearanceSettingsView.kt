@@ -112,11 +112,13 @@ import kotlin.math.min
 fun AppearanceSettingsView(store: SettingsStore) {
     val appTheme by remember { shared(ThemeSharedKeys.appTheme).flow }.collectAsState()
     val scheme by remember { shared(ThemeSharedKeys.appearanceColorScheme).flow }.collectAsState()
+    val amoledBlack by remember { shared(ThemeSharedKeys.appearanceAmoledBlack).flow }.collectAsState()
     val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
     val send = { action: HomeSettingsFeature.Action -> store.send(SettingsFeature.Action.Settings(action)) }
     // Back from the Theme picker puts TalkBack back on the Theme row.
     val returnFocus = rememberSettingsReturnFocus(store, page = SettingsPage.Appearance)
     val modeHeader = stringResource(R.string.settings_appearance_mode_header)
+    val amoledFooter = stringResource(R.string.settings_appearance_amoled_footer)
 
     SettingsPageScaffold(title = stringResource(R.string.settings_appearance_title), store = store) {
         settingsSection(key = "mode", header = modeHeader) {
@@ -164,6 +166,14 @@ fun AppearanceSettingsView(store: SettingsStore) {
                     }
                 }
             }
+        }
+        settingsSection(key = "amoled", footer = footerText(amoledFooter)) {
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_appearance_amoled_title),
+                checked = amoledBlack,
+                onCheckedChange = { send(HomeSettingsFeature.Action.AmoledBlackChanged(it)) },
+                symbol = "moon.zzz",
+            )
         }
     }
 }
