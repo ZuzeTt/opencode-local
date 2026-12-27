@@ -1,5 +1,6 @@
 package ai.opencode.feature.settings
 
+import android.widget.Toast
 import ai.opencode.core.ui.OpenCodeErrorText
 import ai.opencode.core.ui.OpenCodeTheme
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -34,6 +36,10 @@ fun ToolchainsSettingsView(store: SettingsStore) {
     LaunchedEffect(Unit) { ToolchainManager.loadManifest(context) }
     val lifecycleOwner = LocalLifecycleOwner.current
     var notificationsAllowed by remember { mutableStateOf(ToolchainNotifier.canPostNotifications(context)) }
+    var storageRefresh by remember { mutableStateOf(0) }
+    val storage = remember(storageRefresh, state.packs) {
+        runCatching { ToolchainManager.storageInfo(context) }.getOrNull()
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -61,6 +67,10 @@ fun ToolchainsSettingsView(store: SettingsStore) {
         stringResource(R.string.settings_toolchains_failed, it)
     }
     val notificationsDisabledText = stringResource(R.string.settings_toolchains_notifications_disabled)
+    val storageFreeTitle = stringResource(R.string.settings_toolchains_storage_free)
+    val storageUsedTitle = stringResource(R.string.settings_toolchains_storage_used)
+    val clearCachesText = stringResource(R.string.settings_toolchains_clear_caches)
+    val resources = LocalResources.current
 
     SettingsPageScaffold(title = stringResource(R.string.settings_toolchains_title), store = store) {
         when {
@@ -87,6 +97,42 @@ fun ToolchainsSettingsView(store: SettingsStore) {
                 SettingsButtonRow(
                     stringResource(R.string.settings_updates_open_notification_settings),
                     onClick = { AppUpdater.openNotificationSettings(context) },
+                )
+            }
+        }
+        storage?.let { info ->
+            settingsSection(key = "toolchains-storage") {
+                SettingsValueRow(
+                    storageFreeTitle,
+                    stringResource(
+                        R.string.settings_toolchains_storage_free_value,
+                        ToolchainManager.formatSize(info.freeBytes),
+                        ToolchainManager.formatSize(info.totalBytes),
+                    ),
+                )
+                SettingsDivider(inset = true)
+                SettingsValueRow(
+                    storageUsedTitle,
+                    stringResource(
+                        R.string.settings_toolchains_storage_used_value,
+                        ToolchainManager.formatSize(info.packsBytes),
+                        ToolchainManager.formatSize(info.cacheBytes + info.downloadsBytes),
+                    ),
+                )
+                SettingsDivider(inset = true)
+                SettingsButtonRow(
+                    clearCachesText,
+                    onClick = {
+                        scope.launch {
+                            val freed = ToolchainManager.clearCaches(context)
+                            storageRefresh++
+                            Toast.makeText(
+                                context,
+                                resources.getString(R.string.settings_toolchains_caches_cleared, ToolchainManager.formatSize(freed)),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
                 )
             }
         }

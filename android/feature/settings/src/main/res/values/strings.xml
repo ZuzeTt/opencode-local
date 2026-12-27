@@ -389,4 +389,15 @@
     <string name="settings_toolchains_notification_failed_title">Could not install %1$s</string>
     <string name="settings_toolchains_notifications_disabled">Notifications are disabled, so toolchain download progress and completion alerts won’t be shown. Downloads still continue in the background.</string>
     <string name="settings_toolchains_update">Update</string>
+    <string name="settings_toolchains_storage_free">Free space</string>
+    <string name="settings_toolchains_storage_free_value">%1$s of %2$s</string>
+    <string name="settings_toolchains_storage_used">Toolchains · caches</string>
+    <string name="settings_toolchains_storage_used_value">%1$s · %2$s</string>
+    <string name="settings_toolchains_clear_caches">Clear pip, Cargo, Go and download caches</string>
+    <string name="settings_toolchains_caches_cleared">Freed %1$s</string>
+    <string name="settings_diagnostics_title">Generate diagnostics report</string>
+    <string name="settings_diagnostics_saved">Diagnostics report saved: %1$s</string>
+    <string name="settings_diagnostics_failed">Could not create diagnostics report: %1$s</string>
+    <string name="settings_updates_auto_check">Check for updates on startup</string>
+    <string name="settings_updates_auto_check_footer">Off by default, so the app only contacts GitHub Releases when you tap Check for updates. Turn this on to check once at startup (at most every 6 hours); the manual check always works.</string>
 </resources>

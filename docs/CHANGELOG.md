@@ -6,6 +6,65 @@ records the state at the time of release, so older entries may mention former fi
 workflows or "latest published" in their prose. Current release information is in the
 [README](../README.md); on-device checks are summarized in [VERIFICATION.md](VERIFICATION.md).
 
+## 0.9.15-local.11 (versionCode 36) — toolchain compatibility, storage, diagnostics and release tooling
+
+Released 2026‑12‑27 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.11>
+(versionCode 36, versionName `0.9.15-local.11`); previous published release is
+`v0.9.15-local.10`. APK `OpenCode-Local-0.9.15-local.11-arm64.apk`: 114761119 bytes, SHA-256
+`d98d7b89f4e36bbeb3782d81e1bf9ead873e2c7beec0ed42fff483d47e1095cd`, signed with the release key + v3 rotation lineage.
+
+- **`psutil` sdist auto-patch:** `opencode_python.py` and the generated `oc_android_site.py`
+  (`PythonCliRuntime`) now patch known source builds that reject Python's Android platform string.
+  When Python starts in an unpacked sdist (`pyproject.toml`/`setup.py` present), the hook rewrites
+  `psutil/_common.py`'s `LINUX = sys.platform.startswith("linux")` to accept `"android"` as well,
+  so `psutil` uses its Linux implementation and build path instead of failing with "platform android
+  is not supported". Verified on the debug package: `python_pip install psutil
+  --no-binary=:all:` built `psutil-7.2.2-cp36-abi3-android_24_arm64_v8a.whl` (117,147 bytes) in
+  ~11.6 s with the Clang pack, installed it into `workspace/.pydeps`, and `python_run` imported
+  `psutil` 7.2.2 with `cpu_count()` = 8, working `virtual_memory()` and `Process()`.
+  `--only-binary=:all:` still fails fast with the existing "no compatible Android wheel" hint.
+- **Safer toolchain installs:** `ToolchainManager` checks free space before downloading (roughly
+  `2 × archive size + 32 MiB`), validates that every declared command binary and preload exists
+  after unpacking, writes metadata and refreshes wrapper links, then runs a fast smoke test
+  (`clang --version`, `rustc --version`, `go version`, `ffmpeg -version`, etc., 30 s timeout) through
+  the installed wrapper. On validation or smoke-test failure the new/staged directory is removed,
+  the previous directory and metadata are restored and links refreshed. Tested on the debug package
+  with `clang` 23.1.8-6 (201,911,780 bytes installed) and `shell-tools` 1.2; resumable `.part`
+  downloads and SHA-256 verification are unchanged.
+- **Storage and cache management:** new `ToolchainStorageInfo` plus `ToolchainManager.storageInfo`
+  and `clearCaches`. Settings → Phone tools → Compilers shows a storage card (free/total space,
+  installed pack size vs. download/pip/uv/Cargo/Go cache size) with a one-tap cache cleanup. Two new
+  MCP tools expose the same: `storage_status` and `storage_cleanup`. Cleanup removes download
+  archives, stale staging/old pack directories and pip/uv/Cargo/Go download caches, but keeps
+  installed packs and `workspace/.pydeps`. Verified on debug: `storage_status` reported `clang`
+  at 201,911,780 bytes and 3,118,963 bytes of pip cache; `storage_cleanup` freed 3,118,963 bytes
+  and left the installed pack intact.
+- **Diagnostics report:** new `DiagnosticsReport` (Settings → Phone tools → **Generate diagnostics
+  report**, or MCP `diagnostics_report`) writes a local plain-text report with app/device data,
+  memory/PSS, server processes, storage breakdown, toolchain state and server/OpenCode log tails
+  with API keys, bearer tokens and passwords redacted. Files are saved under
+  `Android/data/ai.opencode.mobilecode.local/files/diagnostics/`. Verified on debug: 7,027-byte
+  report with the expected sections and summary.
+- **Update checks are opt-in:** new `SharedKeys.updateCheckOnStartup` (default **false**), a
+  toggle and footer in Settings → Updates, and `OpenCodeApplication.startUp()` now calls
+  `AppUpdater.checkOnStartup` only when enabled. The app makes no startup update request by
+  default; the manual **Check for updates** button still works and opening the Updates screen no
+  longer starts a check automatically (it only refreshes notification permission state).
+- **One-command local release script:** `scripts/release-local.sh <version> <versionCode>` runs
+  `android/scripts/check.sh`, the release Gradle build, `scripts/sign-release.sh`, APK badging/
+  size/SHA-256 checks, tags the commit, pushes `main` and the tag to `fork`, creates the GitHub
+  release with `gh`, and prints the resulting release JSON. Options: `--notes-file`, `--apk`
+  (publish an already built/signed APK), `--skip-checks`, `--no-push`, `--draft`, `--remote`,
+  `--repo`.
+- **Lint fixes for the check gate:** explicit `@SuppressLint("MissingPermission")` on notification
+  helpers that are guarded by `canPostNotifications`, and Compose `getString` calls now go through
+  `LocalResources`; `android/scripts/check.sh` passes (translations, assembleDebug, lintDebug and
+  the fork unit tests).
+- **Release install/verification:** `OpenCode-Local-0.9.15-local.11-arm64.apk` installed in place
+  over `.10` with `adb install -r`; versionCode 36 / versionName `0.9.15-local.11`,
+  `firstInstallTime` and app data/sessions preserved; debug package removed after testing and the
+  official `ai.opencode.mobilecode` untouched.
+
 ## 0.9.15-local.10 (versionCode 35) — lower foreground server memory
 
 Released 2026‑12‑27 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.10>

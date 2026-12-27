@@ -36,6 +36,8 @@ import ai.opencode.devtools.DevToolsClient
 import ai.opencode.feature.settings.AppUpdater
 import ai.opencode.feature.settings.AppVersion
 import ai.opencode.feature.settings.ToolchainManager
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import ai.opencode.feature.system.liveactivity.DictationLiveActivityClient
 import ai.opencode.feature.system.liveactivity.SessionLiveActivityClient
 import ai.opencode.feature.system.liveactivity.VoiceLiveActivityClient
@@ -138,8 +140,11 @@ class OpenCodeApplication : Application(), Configuration.Provider {
         AudioSessionHaptics.isDictating = { SceneWindows.all.any { it.isResolved && it.store.state.home?.dictationActivity != null } }
         // Version, distribution, model, system.
         val device = dependency(DevToolsClient).device()
-        // Throttled GitHub Releases check; posts an available-update notification when allowed.
-        runCatching { AppUpdater.checkOnStartup(this) }
+        // Optional throttled GitHub Releases check; off by default so the app makes no background
+        // update requests unless the user enables it (manual checks in Settings always work).
+        if (shared(SharedKeys.updateCheckOnStartup).value) {
+            runCatching { AppUpdater.checkOnStartup(this) }
+        }
         AppLog.app.notice { "Launch: ${AppVersion.current.label}, ${device.distribution}, ${device.model}, ${device.system}" }
         // A call, a recording or a followed run never outlives its process: end any ongoing
         // notification a killed process left behind.

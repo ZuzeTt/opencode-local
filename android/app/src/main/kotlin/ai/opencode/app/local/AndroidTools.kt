@@ -46,6 +46,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import ai.opencode.feature.settings.DiagnosticsReport
 import ai.opencode.feature.settings.ToolchainManager
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -392,6 +393,24 @@ object AndroidTools {
                 put("id", stringProp("Pack id from toolchains_list"))
             },
         ) { context, args -> toolchainsRemove(context, args.reqStr("id")) },
+
+        ToolDefinition(
+            "storage_status",
+            "Show free/total app storage, toolchain packs/downloads/pip-Cargo-Go cache sizes, and installed toolchain pack sizes.",
+            schema(),
+        ) { context, _ -> storageStatus(context) },
+
+        ToolDefinition(
+            "storage_cleanup",
+            "Delete toolchain download archives, stale staging directories and pip/uv/Cargo/Go download caches. Installed packs and Python packages in workspace/.pydeps are kept. Returns bytes freed and updated storage info.",
+            schema(),
+        ) { context, _ -> storageCleanup(context) },
+
+        ToolDefinition(
+            "diagnostics_report",
+            "Create a local plain-text diagnostics report (app/device info, memory/PSS, storage, installed toolchains, server log tail with secrets redacted) under Android/data/ai.opencode.mobilecode.local/files/diagnostics/ and return its path and summary.",
+            schema(),
+        ) { context, _ -> diagnosticsReport(context) },
     )
 
     private fun toolchainsList(context: Context, refresh: Boolean): String {
@@ -477,6 +496,55 @@ object AndroidTools {
                 put("installed", it.installed)
                 it.error?.let { error -> put("error", error) }
             } ?: put("message", "Pack removed (not in current manifest cache).")
+        }.toString()
+    }
+
+    private fun storageStatus(context: Context): String {
+        val storage = ToolchainManager.storageInfo(context)
+        val state = ToolchainManager.state.value
+        return buildJsonObject {
+            put("ok", true)
+            put("free_bytes", storage.freeBytes)
+            put("total_bytes", storage.totalBytes)
+            put("packs_bytes", storage.packsBytes)
+            put("downloads_bytes", storage.downloadsBytes)
+            put("cache_bytes", storage.cacheBytes)
+            put("installed_packs", JsonArray(state.packs.filter { it.installed }.map { status ->
+                buildJsonObject {
+                    put("id", status.pack.id)
+                    put("version", status.installedVersion ?: status.pack.version)
+                    put("installed_bytes", status.installedBytes)
+                }
+            }))
+            put("busy_packs", JsonArray(state.packs.filter { it.busy }.map { JsonPrimitive(it.pack.id) }))
+        }.toString()
+    }
+
+    private fun storageCleanup(context: Context): String {
+        val app = context.applicationContext
+        val before = ToolchainManager.storageInfo(app)
+        val freed = runBlocking { ToolchainManager.clearCaches(app) }
+        val after = ToolchainManager.storageInfo(app)
+        return buildJsonObject {
+            put("ok", true)
+            put("freed_bytes", freed)
+            put("free_bytes_before", before.freeBytes)
+            put("free_bytes_after", after.freeBytes)
+            put("packs_bytes", after.packsBytes)
+            put("downloads_bytes", after.downloadsBytes)
+            put("cache_bytes", after.cacheBytes)
+        }.toString()
+    }
+
+    private fun diagnosticsReport(context: Context): String {
+        val result = runCatching { DiagnosticsReport.generate(context.applicationContext) }.getOrElse { error ->
+            throw ToolException("Could not create diagnostics report: ${error.message ?: error.javaClass.simpleName}")
+        }
+        return buildJsonObject {
+            put("ok", true)
+            put("path", result.path)
+            put("bytes", result.bytes)
+            put("summary", result.summary)
         }.toString()
     }
 

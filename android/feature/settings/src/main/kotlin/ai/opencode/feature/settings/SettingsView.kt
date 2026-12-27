@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -76,6 +77,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import android.app.NotificationManager
 import android.content.Context
+import android.widget.Toast
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -354,6 +356,20 @@ private fun SettingsRootPage(store: SettingsStore) {
                     SettingsTint.Teal,
                     modifier = returnFocus.on(SettingsPage.Toolchains),
                 ) { push(SettingsPage.Toolchains) }
+                SettingsDivider(inset = true)
+                val resources = LocalResources.current
+                SettingsRow(
+                    stringResource(R.string.settings_diagnostics_title),
+                    "doc.text.fill",
+                    SettingsTint.Teal,
+                ) {
+                    val result = runCatching { DiagnosticsReport.generate(context) }
+                    val message = result.fold(
+                        onSuccess = { resources.getString(R.string.settings_diagnostics_saved, it.path) },
+                        onFailure = { resources.getString(R.string.settings_diagnostics_failed, it.message ?: "error") },
+                    )
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
             }
             settingsSection(
                 key = "experimental",

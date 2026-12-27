@@ -14,7 +14,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,6 +34,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 fun UpdatesSettingsView(store: SettingsStore) {
     val context = LocalContext.current
     val state by AppUpdater.state.collectAsState()
+    val autoCheck by remember { shared(SharedKeys.updateCheckOnStartup).flow }.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -41,7 +45,6 @@ fun UpdatesSettingsView(store: SettingsStore) {
     }
     LaunchedEffect(Unit) {
         AppUpdater.refreshPermissions(context)
-        AppUpdater.startCheck(context)
     }
 
     val current = AppVersion.current
@@ -64,11 +67,14 @@ fun UpdatesSettingsView(store: SettingsStore) {
     val notificationHeader = stringResource(R.string.settings_updates_notification_header)
     val notificationFooter = stringResource(R.string.settings_updates_notification_footer)
     val notificationButton = stringResource(R.string.settings_updates_open_notification_settings)
+    val autoCheckTitle = stringResource(R.string.settings_updates_auto_check)
+    val autoCheckFooter = stringResource(R.string.settings_updates_auto_check_footer)
 
     SettingsPageScaffold(title = stringResource(R.string.settings_updates_title), store = store) {
         settingsSection(
             key = "updates-app",
             header = appHeader,
+            footer = footerText(autoCheckFooter),
         ) {
             SettingsValueRow(
                 stringResource(R.string.settings_updates_current_version),
@@ -121,6 +127,13 @@ fun UpdatesSettingsView(store: SettingsStore) {
                     }
                 }
             }
+
+            SettingsDivider(inset = true)
+            SettingsToggleRow(
+                title = autoCheckTitle,
+                checked = autoCheck,
+                onCheckedChange = { shared(SharedKeys.updateCheckOnStartup).set(it) },
+            )
 
             SettingsDivider(inset = true)
             SettingsButtonRow(

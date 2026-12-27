@@ -1,6 +1,7 @@
 package ai.opencode.feature.settings
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -16,6 +17,7 @@ import androidx.core.content.ContextCompat
  * Background notifications for toolchain pack downloads/installs. Each pack uses its own tag so
  * concurrent downloads (including dependencies) show independent progress notifications.
  */
+@SuppressLint("MissingPermission")
 object ToolchainNotifier {
     private const val CHANNEL_ID = "toolchain_downloads"
     private const val NOTIFICATION_ID = 4400

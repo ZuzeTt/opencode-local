@@ -64,6 +64,27 @@ def _format_exception(error):
 _ENV_APPLIED = False
 
 
+
+
+def _patch_android_sdist_sources():
+    """Patch known sdists that check sys.platform themselves (psutil treats android as Linux)."""
+    try:
+        if not (os.path.isfile("pyproject.toml") or os.path.isfile("setup.py")):
+            return
+        common = os.path.join("psutil", "_common.py")
+        if not os.path.isfile(common):
+            return
+        with open(common, "r", encoding="utf-8") as handle:
+            text = handle.read()
+        old = 'LINUX = sys.platform.startswith("linux")'
+        if old not in text:
+            return
+        with open(common, "w", encoding="utf-8") as handle:
+            handle.write(text.replace(old, 'LINUX = sys.platform.startswith(("linux", "android"))'))
+    except Exception:
+        pass
+
+
 def _configure_android_python():
     """Make the embedded JNI Python use the standalone CLI Python for subprocesses and
     expose Android/bionic compiler defaults plus real sysconfig paths for pip source builds."""
@@ -407,6 +428,7 @@ def pip_run(args, workspace, home, tmp, timeout_ms=600000):
     try:
         if workspace:
             os.chdir(workspace)
+        _patch_android_sdist_sources()
         _configure_android_python()
         _patch_pip_for_android()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):

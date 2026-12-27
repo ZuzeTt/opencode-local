@@ -1,6 +1,7 @@
 package ai.opencode.feature.settings
 
 import android.content.Context
+import android.os.StatFs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,14 @@ data class ToolchainState(
     val error: String? = null,
 )
 
+data class ToolchainStorageInfo(
+    val freeBytes: Long,
+    val totalBytes: Long,
+    val packsBytes: Long,
+    val downloadsBytes: Long,
+    val cacheBytes: Long,
+)
+
 object ToolchainManager {
     const val MANIFEST_URL = "https://raw.githubusercontent.com/ZuzeTt/opencode-local-toolchains/main/manifest.json"
     private const val USER_AGENT = "OpenCode-Local-Android"
@@ -113,6 +122,55 @@ object ToolchainManager {
             ?.sorted()
             ?.joinToString(":")
             .orEmpty()
+
+    private fun cacheDirs(context: Context): List<File> {
+        val home = File(context.filesDir, "local-opencode/home")
+        return listOf(
+            File(home, ".cache/pip"),
+            File(home, ".cache/uv"),
+            File(home, ".cargo/registry/cache"),
+            File(home, ".cargo/git/checkouts"),
+            File(home, "go/pkg/mod/cache/download"),
+        )
+    }
+
+    private fun sizeOf(dir: File): Long = if (dir.isDirectory) dirSize(dir) else 0L
+
+    fun storageInfo(context: Context): ToolchainStorageInfo {
+        val stat = runCatching { StatFs(context.filesDir.path) }.getOrNull()
+        val packs = sizeOf(packsDir(context))
+        val total = stat?.totalBytes ?: 0L
+        val free = stat?.availableBytes ?: 0L
+        return ToolchainStorageInfo(
+            freeBytes = free,
+            totalBytes = total,
+            packsBytes = packs.coerceAtLeast(0L),
+            downloadsBytes = sizeOf(downloadsDir(context)),
+            cacheBytes = cacheDirs(context).sumOf { sizeOf(it) },
+        )
+    }
+
+    private fun Long?.orZero(): Long = this ?: 0L
+
+    /** Deletes download archives, stale staging directories and pip/cargo/go caches; returns bytes freed. */
+    suspend fun clearCaches(context: Context): Long = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        var freed = 0L
+        fun removeContents(dir: File) {
+            if (!dir.isDirectory) return
+            dir.listFiles()?.forEach { child ->
+                val size = sizeOf(child)
+                if (child.deleteRecursively()) freed += size
+            }
+        }
+        removeContents(downloadsDir(app))
+        packsDir(app).listFiles()?.filter { it.isDirectory && it.name.startsWith(".") }?.forEach { child ->
+            val size = sizeOf(child)
+            if (child.deleteRecursively()) freed += size
+        }
+        cacheDirs(app).forEach { removeContents(it) }
+        freed
+    }
 
     suspend fun loadManifest(context: Context) = withContext(Dispatchers.IO) {
         _state.update { it.copy(loading = true, error = null) }
@@ -247,6 +305,14 @@ object ToolchainManager {
     /** Downloads (resumable) and unpacks a pack into its private staging directory. */
     private suspend fun preparePack(context: Context, pack: ToolchainPack, alreadyInstalled: Boolean): File? {
         if (alreadyInstalled) return null
+        val stat = runCatching { StatFs(context.filesDir.path) }.getOrNull()
+        val needed = pack.size * 2 + 32L * 1024 * 1024
+        if (stat != null && stat.availableBytes < needed) {
+            throw IllegalStateException(
+                "Not enough free space for ${pack.title}: need about ${formatSize(needed)}, " +
+                    "${formatSize(stat.availableBytes)} available",
+            )
+        }
         val root = root(context)
         val downloads = downloadsDir(context).apply { mkdirs() }
         val zipFile = File(downloads, "${pack.id}-${pack.version}.zip")
@@ -286,19 +352,46 @@ object ToolchainManager {
     /** Commits a prepared staging directory, metadata and symlinks after dependencies succeeded. */
     private fun commitPack(context: Context, pack: ToolchainPack, staging: File?, alreadyInstalled: Boolean) {
         val root = root(context)
-        val dest = File(packsDir(context), pack.id)
+        val packsDir = packsDir(context)
+        val dest = File(packsDir, pack.id)
+        val backup = File(packsDir, ".${pack.id}.old")
+        val metaFile = File(metadataDir(context), "${pack.id}.json")
+        val oldMeta = if (metaFile.isFile) runCatching { metaFile.readText() }.getOrNull() else null
+        var movedOld = false
         if (!alreadyInstalled) {
             val prepared = staging ?: throw IllegalStateException("Missing staging directory for ${pack.id}")
-            if (dest.exists()) dest.deleteRecursively()
+            backup.deleteRecursively()
+            if (dest.exists()) {
+                if (!dest.renameTo(backup)) {
+                    dest.copyRecursively(backup, overwrite = true)
+                    dest.deleteRecursively()
+                }
+                movedOld = backup.exists()
+            }
             if (!prepared.renameTo(dest)) {
                 prepared.copyRecursively(dest, overwrite = true)
                 prepared.deleteRecursively()
             }
             relocatePlaceholders(dest, root, File(root.parentFile, "local-opencode/bin"))
         }
-        metadataDir(context).apply { mkdirs() }
-        File(metadataDir(context), "${pack.id}.json").writeText(pack.raw.toString())
-        refreshLinks(context)
+        try {
+            validatePackFiles(context, pack, dest)
+            metadataDir(context).apply { mkdirs() }
+            metaFile.writeText(pack.raw.toString())
+            refreshLinks(context)
+            smokeTest(context, pack)?.let { throw IllegalStateException(it) }
+        } catch (error: Exception) {
+            if (!alreadyInstalled) {
+                dest.deleteRecursively()
+                if (movedOld && backup.exists()) backup.renameTo(dest)
+                if (oldMeta != null) runCatching { metaFile.writeText(oldMeta) } else metaFile.delete()
+                refreshLinks(context)
+            } else if (oldMeta == null) {
+                metaFile.delete()
+            }
+            throw error
+        }
+        if (movedOld) backup.deleteRecursively()
         cleanupDownloads(context, pack.id)
         val bytes = dirSize(dest)
         updatePack(pack.id) {
@@ -310,6 +403,114 @@ object ToolchainManager {
                 progress = null,
                 error = null,
             )
+        }
+    }
+
+    private fun expandPath(value: String, packDir: File, root: File): String {
+        val binDir = File(root.parentFile, "local-opencode/bin")
+        val expanded = value
+            .replace("@ROOT@", root.absolutePath)
+            .replace("@PACK@", packDir.absolutePath)
+            .replace("@BIN@", binDir.absolutePath)
+        return if (expanded.startsWith("/")) expanded else File(packDir, expanded).absolutePath
+    }
+
+    private fun validatePackFiles(context: Context, pack: ToolchainPack, packDir: File) {
+        val root = root(context)
+        for (cmd in pack.commands) {
+            val binary = File(expandPath(cmd.binary, packDir, root))
+            if (!binary.isFile) throw IllegalStateException("Pack ${pack.id} is missing command '${cmd.name}' (${cmd.binary})")
+            for (preload in cmd.preloads) {
+                val file = File(expandPath(preload, packDir, root))
+                if (!file.isFile) throw IllegalStateException("Pack ${pack.id} is missing preload '${preload}' for '${cmd.name}'")
+            }
+        }
+    }
+
+    private fun smokeEnvironment(context: Context): Map<String, String> {
+        val base = File(context.filesDir, "local-opencode")
+        val home = File(base, "home").apply { mkdirs() }
+        val tmp = File(base, "tmp").apply { mkdirs() }
+        val bin = File(base, "bin").apply { mkdirs() }
+        val native = File(context.applicationInfo.nativeLibraryDir)
+        val root = root(context)
+        val libs = listOf(native.path, File(base, "ul-libs").path, libraryPath(context))
+            .filter { it.isNotBlank() }
+            .joinToString(":")
+        val path = listOf(bin.path, File(base, "python/bin").path, native.path, "/system/bin", "/system/xbin", "/vendor/bin", "/product/bin", "/apex/com.android.runtime/bin").joinToString(":")
+        val bash = File(bin, "bash")
+        val env = linkedMapOf(
+            "HOME" to home.path,
+            "TMPDIR" to tmp.path,
+            "OPENCODE_BIN" to bin.path,
+            "OC_TOOLCHAINS_DIR" to root.path,
+            "PATH" to path,
+            "LD_LIBRARY_PATH" to libs,
+            "SHELL" to if (bash.isFile) bash.path else "/system/bin/sh",
+            "LANG" to "C.UTF-8",
+            "LC_ALL" to "C.UTF-8",
+            "TERM" to "dumb",
+            "NO_COLOR" to "1",
+        )
+        val preload = File(native, "liboc_exec_shim.so")
+        if (preload.isFile) env["LD_PRELOAD"] = preload.path
+        return env
+    }
+
+    private val smokeCommands = mapOf(
+        "clang" to listOf("clang", "--version"),
+        "gcc" to listOf("gcc", "--version"),
+        "rust" to listOf("rustc", "--version"),
+        "rust-tools" to listOf("rustfmt", "--version"),
+        "build-tools" to listOf("cmake", "--version"),
+        "go-tools" to listOf("go", "version"),
+        "media-tools" to listOf("ffmpeg", "-version"),
+        "doc-tools" to listOf("pandoc", "--version"),
+        "shell-tools" to listOf("shellcheck", "--version"),
+    )
+
+    /** Runs a fast `--version` command through the installed wrapper; returns an error message or null. */
+    private fun smokeTest(context: Context, pack: ToolchainPack): String? {
+        val args = smokeCommands[pack.id] ?: return null
+        val bin = File(context.filesDir, "local-opencode/bin")
+        val executable = File(bin, args[0])
+        if (!executable.exists()) return "Smoke test failed for ${pack.id}: command '${args[0]}' was not linked"
+        return try {
+            val process = ProcessBuilder(listOf(executable.absolutePath) + args.drop(1))
+                .directory(context.filesDir)
+                .apply {
+                    environment().clear()
+                    environment().putAll(smokeEnvironment(context))
+                }
+                .redirectErrorStream(true)
+                .start()
+            val output = StringBuilder()
+            val reader = Thread {
+                runCatching {
+                    process.inputStream.bufferedReader().use { input ->
+                        val buf = CharArray(2048)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            if (output.length < 2048) output.append(buf, 0, n)
+                        }
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+            val finished = process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                reader.join(1000)
+                return "Smoke test timed out for ${pack.id}: ${args.joinToString(" ")}"
+            }
+            reader.join(2000)
+            val code = process.exitValue()
+            if (code != 0) {
+                "Smoke test failed for ${pack.id} (${args.joinToString(" ")} exited $code): " +
+                    output.toString().trim().take(300)
+            } else null
+        } catch (error: Exception) {
+            "Smoke test failed for ${pack.id} (${args.joinToString(" ")}): ${error.message ?: error.javaClass.simpleName}"
         }
     }
 

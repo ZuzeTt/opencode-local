@@ -15,12 +15,12 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
 
 | | |
 | --- | --- |
-| Version | **`0.9.15-local.10`** (versionCode 35) |
-| APK | [`OpenCode-Local-0.9.15-local.10-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.10/OpenCode-Local-0.9.15-local.10-arm64.apk) — 114,740,639 bytes (~109 MiB) |
-| SHA-256 | `24e5768e0699d9076ab759db442c7a23e323b7ed179758d291389124e9a8a848` |
+| Version | **`0.9.15-local.11`** (versionCode 36) |
+| APK | [`OpenCode-Local-0.9.15-local.11-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.11/OpenCode-Local-0.9.15-local.11-arm64.apk) — 114,761,119 bytes (~109 MiB) |
+| SHA-256 | `d98d7b89f4e36bbeb3782d81e1bf9ead873e2c7beec0ed42fff483d47e1095cd` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` |
-| Release notes | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.10> |
+| Release notes | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.11> |
 | Based on | Upstream `android/v0.9.15`; bundled OpenCode server 2.6.7 |
 | Signing | Dedicated release key with v3 rotation lineage (updates preserve app data) |
 
@@ -45,11 +45,11 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
   install or PC sync, the local server and foreground service are stopped automatically. Reopening
   the app restarts them on the same saved port. On the test phone background mode leaves only the
   app (~63 MB PSS at ~0.08% CPU); foreground idle server CPU is ~1.1–1.6%.
-- **Android agent bridge** — an in-process MCP server on loopback exposes **35 `android_*` tools**
+- **Android agent bridge** — an in-process MCP server on loopback exposes **38 `android_*` tools**
   for device info, clipboard, notifications, media, apps, settings, contacts, SMS, calendar,
-  location and accessibility/UI control. Dangerous actions (`sms_send`, `ui_tap`, `ui_swipe`,
-  `ui_type`) require an in-app **Allow once / Allow for this session / Deny** confirmation unless
-  disabled in Settings.
+  location and accessibility/UI control, plus `storage_status`, `storage_cleanup` and
+  `diagnostics_report`. Dangerous actions (`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`) require an
+  in-app **Allow once / Allow for this session / Deny** confirmation unless disabled in Settings.
 - **Hybrid runtimes and shell** — embedded Python 3.14.8 (Chaquopy/JNI) with `pip` 26.3.1 and
   `setuptools` 84.2.1, a standalone CLI `python`/`python3`, QuickJS-NG 0.18.0, TinyCC 0.9.28, and a
   self-built userland (bash 5.3, GNU coreutils 9.12, sed, gawk, grep, findutils, tar, xz, zstd,
@@ -58,12 +58,17 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
   `oc-run` or the Cargo runner because of Android W^X restrictions.
 - **On-device pip builds** — `python_pip` supports prebuilt wheels and PEP 517 source builds:
   CPython 3.14.8 headers, Android compiler defaults and `libc++_shared.so` are bundled so C and C++
-  extensions can be built and imported. Long builds continue as background jobs polled with
-  `python_pip_status`.
+  extensions can be built and imported. Known sdists that reject Python's Android platform string
+  are patched automatically for the build (verified with `psutil` 7.2.2, whose Linux implementation
+  builds and imports). Long builds continue as background jobs polled with `python_pip_status`.
 - **Downloadable toolchain packs** — heavy compilers stay out of the APK and are installed from
   [ZuzeTt/opencode-local-toolchains](https://github.com/ZuzeTt/opencode-local-toolchains) through
-  Settings → Phone tools → Compilers or the MCP tools, with SHA-256 checks and automatic
-  dependencies. All packs are loaded in-process through `libtool_loader.so`.
+  Settings → Phone tools → Compilers or the MCP tools, with resumable downloads, SHA-256 checks and
+  automatic dependencies. Packs are checked for free space, validated after unpacking and smoke
+  tested (version command through the installed wrapper); a failed install rolls back to the
+  previous state. The Compilers screen and `storage_status` show free space, pack/download/cache
+  sizes, and can clear pip, uv, Cargo, Go and download caches without touching installed packs.
+  All packs are loaded in-process through `libtool_loader.so`.
 
 ### Available toolchain packs
 
@@ -87,23 +92,28 @@ translated to dynamic linking with a warning because bionic does not provide a s
   to 1 MiB), default-location skills and provider credentials over the paired API in the
   background. Binaries, media and large files are skipped. The phone stays fully usable when the
   PC is offline.
-- **Built-in updates** — Settings → Updates checks GitHub Releases, downloads the next APK with
-  progress, verifies SHA-256/package/signature and hands it to Android's system installer with data
-  preserved.
+- **Built-in updates** — Settings → Updates checks GitHub Releases on demand, downloads the next
+  APK with progress, verifies SHA-256/package/signature and hands it to Android's system installer
+  with data preserved. The startup check is **off by default** (no background update requests);
+  an optional toggle enables one throttled check at launch.
+- **Diagnostics and release tooling** — Settings → Phone tools → **Generate diagnostics report**
+  (or `android_diagnostics_report`) writes a local text report with version/device/memory/storage,
+  toolchain state and redacted log tails. Maintainers can build, check, sign, tag and publish a
+  release with one local command: `scripts/release-local.sh <version> <versionCode>`.
 
 ## Install and update
 
 Requirements: Android 13 or newer on an arm64 device.
 
-1. Download `OpenCode-Local-0.9.15-local.10-arm64.apk` from the
-   [release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.10).
+1. Download `OpenCode-Local-0.9.15-local.11-arm64.apk` from the
+   [release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.11).
 2. Install it over the previous version, preferably from **Settings → Updates** inside the app
    (available since `0.9.15-local.1`). If you are still on `0.9.11-local.25`, install `.1` or newer
    manually once, then use the built-in updater.
 3. From a computer:
 
    ```sh
-   adb install -r OpenCode-Local-0.9.15-local.10-arm64.apk
+   adb install -r OpenCode-Local-0.9.15-local.11-arm64.apk
    ```
 
 **Do not uninstall the app if you want to keep sessions, keys and synced configuration.**
@@ -124,9 +134,12 @@ Prerequisites: Linux host, JDK 21, Android SDK platform 37.1 and build-tools 37.
 scripts/fetch-native.sh          # build native payloads from source (gitignored)
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.10 OC_VERSION_CODE=35 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.11 OC_VERSION_CODE=36 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # sign with keystore/release.p12 + rotation.lin
 ```
+
+For a complete local release (checks → build → sign → verify → tag → GitHub Release), use
+`scripts/release-local.sh 0.9.15-local.11 36` (see [docs/BUILDING.md](docs/BUILDING.md#publishing-a-release)).
 
 Native payloads and APKs are not committed to git; outputs land under
 `android/app/build/outputs/apk/`. Release signing material lives in the gitignored `keystore/`

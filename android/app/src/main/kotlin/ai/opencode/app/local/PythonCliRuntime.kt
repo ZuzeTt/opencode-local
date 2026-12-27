@@ -69,6 +69,31 @@ if isinstance(_vars, dict):
         "LDCXXSHARED": _LDCXXSHARED,
         "LDFLAGS": os.environ.get("LDFLAGS", ""),
     })
+
+
+def _oc_patch_sdist_sources():
+    # Patch well-known sdists that reject Python's Android platform string.
+    # Runs at Python startup; during a PEP 517 build the current directory is the unpacked sdist.
+    # psutil only needs its platform predicate to accept "android" (the Linux implementation and
+    # build path are otherwise used).
+    try:
+        if not (os.path.isfile("pyproject.toml") or os.path.isfile("setup.py")):
+            return
+        common = os.path.join("psutil", "_common.py")
+        if not os.path.isfile(common):
+            return
+        with open(common, "r", encoding="utf-8") as handle:
+            text = handle.read()
+        old = 'LINUX = sys.platform.startswith("linux")'
+        if old not in text:
+            return
+        with open(common, "w", encoding="utf-8") as handle:
+            handle.write(text.replace(old, 'LINUX = sys.platform.startswith(("linux", "android"))'))
+    except Exception:
+        pass
+
+
+_oc_patch_sdist_sources()
 """
 
     fun home(context: Context): File = File(context.filesDir, "local-opencode/python")

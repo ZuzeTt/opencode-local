@@ -389,4 +389,15 @@
     <string name="settings_toolchains_notification_failed_title">Не удалось установить %1$s</string>
     <string name="settings_toolchains_notifications_disabled">Уведомления отключены, поэтому прогресс загрузки тулчейнов и сообщения о завершении не будут показываться. Загрузка всё равно продолжится в фоне.</string>
     <string name="settings_toolchains_update">Обновить</string>
+    <string name="settings_toolchains_storage_free">Свободно</string>
+    <string name="settings_toolchains_storage_free_value">%1$s из %2$s</string>
+    <string name="settings_toolchains_storage_used">Тулчейны · кэши</string>
+    <string name="settings_toolchains_storage_used_value">%1$s · %2$s</string>
+    <string name="settings_toolchains_clear_caches">Очистить кэши pip, Cargo, Go и загрузок</string>
+    <string name="settings_toolchains_caches_cleared">Освобождено %1$s</string>
+    <string name="settings_diagnostics_title">Создать диагностический отчёт</string>
+    <string name="settings_diagnostics_saved">Отчёт сохранён: %1$s</string>
+    <string name="settings_diagnostics_failed">Не удалось создать отчёт: %1$s</string>
+    <string name="settings_updates_auto_check">Проверять обновления при запуске</string>
+    <string name="settings_updates_auto_check_footer">По умолчанию выключено: приложение обращается к GitHub Releases только при нажатии «Проверить обновления». Включите, чтобы проверять один раз при запуске (не чаще раза в 6 часов); ручная проверка работает всегда.</string>
 </resources>

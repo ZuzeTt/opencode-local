@@ -64,7 +64,7 @@ scripts/fetch-native.sh
 
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.10 OC_VERSION_CODE=35 \
+OC_VERSION_NAME=0.9.15-local.11 OC_VERSION_CODE=36 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ```
 
@@ -81,7 +81,7 @@ For a quick Kotlin compile check:
 
 ## Versions
 
-Version names follow `<upstream-version>-local.<N>`, for example `0.9.15-local.10`. The local
+Version names follow `<upstream-version>-local.<N>`, for example `0.9.15-local.11`. The local
 counter resets when the upstream base version changes. Android `versionCode` is globally
 monotonic across all releases regardless of the name reset:
 
@@ -91,6 +91,7 @@ monotonic across all releases regardless of the name reset:
 | `0.9.15-local.1` | 26 |
 | `0.9.15-local.9` | 34 |
 | `0.9.15-local.10` | 35 |
+| `0.9.15-local.11` | 36 |
 
 Always increment `versionCode` for a new release; Android rejects an update with a lower or equal
 code. The upstream base and release history are in [CHANGELOG.md](CHANGELOG.md).
@@ -210,6 +211,21 @@ Run the relevant subset for every release; at minimum verify data preservation a
     credentials, adb forwards and temporary files; leave the release app installed.
 
 ## Publishing a release
+
+For a normal local release, use the release script, which runs `android/scripts/check.sh`, builds
+and signs the release, checks the APK badging/size/SHA-256, tags the current commit, pushes `main`
+and the tag to `fork`, and creates the GitHub release with `gh`:
+
+```sh
+scripts/release-local.sh 0.9.15-local.11 36 --notes-file /path/to/notes.md
+```
+
+Useful options: `--no-push` (build/sign/verify only), `--apk FILE` (publish an already built and
+signed APK without rebuilding), `--draft`, `--remote`, `--repo`, `--skip-checks`. The script only
+publishes a clean-looking tree, so update the READMEs/changelog/verification with the final size
+and hash before the publish step (run once with `--no-push`, then publish with `--apk`).
+
+Manual steps remain:
 
 1. Commit the release changes and update `README.md`, `README.ru.md`, `docs/CHANGELOG.md` and
    `docs/VERIFICATION.md`.

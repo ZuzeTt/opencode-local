@@ -16,6 +16,44 @@ and in GitHub Releases.
 - Network/tool tests use the phone's local server and MCP bridge; temporary test credentials, adb
   forwards and test files are cleaned up after testing.
 
+## `0.9.15-local.11` — toolchain compatibility, storage, diagnostics and release tooling (versionCode 36)
+
+**Artifact:** `OpenCode-Local-0.9.15-local.11-arm64.apk`, 114761119 bytes, SHA-256
+`d98d7b89f4e36bbeb3782d81e1bf9ead873e2c7beec0ed42fff483d47e1095cd`, signed with the release key + v3 rotation lineage. Installed in place over `.10`
+with `adb install -r`; versionCode 36 / versionName `0.9.15-local.11`, `firstInstallTime`
+(2026‑12‑23 21:32:13) and data/sessions preserved. Debug package installed separately for the
+tests below and removed afterwards; official `ai.opencode.mobilecode` untouched.
+
+**Changes verified (debug package, Realme RMX3852 / Android 17 / API 37; MCP bridge over adb
+forward):**
+
+- **psutil sdist auto-patch:**
+  - `python_pip install psutil --only-binary=:all:` failed fast in 1.7 s with the existing hint
+    ("No compatible Android wheel was found...").
+  - `python_pip install psutil --no-binary=:all:` downloaded `psutil-7.2.2.tar.gz`, built with
+    the Clang pack (`clang 23.1.8-6`) and produced
+    `psutil-7.2.2-cp36-abi3-android_24_arm64_v8a.whl` (117,147 bytes) in 11.6 s; pip reported
+    `Successfully installed psutil-7.2.2`.
+  - `python_run` then printed `7.2.2 8 True ode.local.debug` from `psutil.__version__`,
+    `psutil.cpu_count()`, `psutil.virtual_memory().total > 0` and `psutil.Process().name()`.
+- **Toolchain smoke tests/rollback:** `clang` 23.1.8-6 installed (201,911,780 bytes) and passed
+  file validation + `clang --version` smoke test; `shell-tools` 1.2 installed and passed
+  `shellcheck --version`. Installed packs remained listed and `storage_status` matched.
+- **Storage/cache:** `storage_status` reported 171,465,555,968 free bytes, `clang` pack
+  201,911,780 bytes and 3,118,963 bytes of pip cache; `storage_cleanup` freed 3,118,963 bytes,
+  pip cache became 0 and the installed pack stayed at 201,911,780 bytes.
+- **Diagnostics report:** `diagnostics_report` created a 7,027-byte report under
+  `Android/data/ai.opencode.mobilecode.local.debug/files/diagnostics/` with summary
+  `OpenCode Local 0.1.0 (1) · realme RMX3852 · Android 17 (API 37)`; report sections include app/
+  device, memory, storage, toolchains and redacted logs.
+- **MCP surface:** `tools/list` now exposes 38 tools (was 35), including `storage_status`,
+  `storage_cleanup` and `diagnostics_report`.
+- **Update check:** `SharedKeys.updateCheckOnStartup` defaults to false; debug package started
+  with no update check; manual check code path unchanged.
+- **Release build/install:** `android/scripts/check.sh` passed; release APK built, signed and
+  verified with `aapt2` badging (versionCode 36, versionName `0.9.15-local.11`), installed with
+  `adb install -r` over `.10`; local server started on port 4096 and app data/sessions remained.
+
 ## `0.9.15-local.10` — lower foreground server memory (versionCode 35)
 
 **Artifact:** `OpenCode-Local-0.9.15-local.10-arm64.apk`, 114,740,639 bytes, SHA-256

@@ -1,6 +1,7 @@
 package ai.opencode.feature.settings
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -704,6 +705,7 @@ object AppUpdater {
         )
     }
 
+    @SuppressLint("MissingPermission")
     private fun notifyAvailable(context: Context, version: String, size: Long) {
         if (!canPostNotifications(context)) return
         ensureChannel(context)
@@ -725,6 +727,7 @@ object AppUpdater {
         NotificationManagerCompat.from(context).notify(NOTIFICATION_TAG, AVAILABLE_NOTIFICATION_ID, notification)
     }
 
+    @SuppressLint("MissingPermission")
     private fun notifyProgress(context: Context, version: String, percent: Int, written: Long, total: Long) {
         if (!canPostNotifications(context)) return
         ensureChannel(context)
@@ -748,6 +751,7 @@ object AppUpdater {
         NotificationManagerCompat.from(context).notify(NOTIFICATION_TAG, PROGRESS_NOTIFICATION_ID, notification)
     }
 
+    @SuppressLint("MissingPermission")
     private fun notifyReady(context: Context, version: String) {
         if (!canPostNotifications(context)) return
         ensureChannel(context)

@@ -2,7 +2,7 @@
 
 OpenCode Local adds three layers on top of the official Android app:
 
-1. an in-process Android MCP bridge with 35 phone tools;
+1. an in-process Android MCP bridge with 38 phone tools;
 2. hybrid scripting runtimes and a self-built shell userland;
 3. optional, separately downloaded compiler/toolchain packs.
 
@@ -27,7 +27,7 @@ The bridge is a small Kotlin HTTP server speaking MCP Streamable HTTP (JSON-RPC 
 
 ## Tools
 
-All 35 tools are exposed to the model with the `android_` prefix.
+All 38 tools are exposed to the model with the `android_` prefix.
 
 ### Device and apps
 
@@ -84,6 +84,15 @@ All 35 tools are exposed to the model with the `android_` prefix.
   `toolchains_list` until `installed=true` and `busy=false`, after which the pack commands are in
   `PATH` without a server restart.
 - `toolchains_remove` — remove an installed pack; blocked if another installed pack requires it.
+- `storage_status` — free/total app storage, installed pack sizes, download/staging size, pip/uv/
+  Cargo/Go cache sizes, and which packs are installed or busy.
+- `storage_cleanup` — delete download archives, stale `.staging`/`.old` directories and pip, uv,
+  Cargo and Go download caches; installed packs and `workspace/.pydeps` are kept. Returns bytes
+  freed and updated storage figures.
+- `diagnostics_report` — write a local plain-text report under
+  `Android/data/ai.opencode.mobilecode.local/files/diagnostics/` with app/device info, memory and
+  PSS, storage, toolchain state, server log and OpenCode log tails (API keys/tokens/passwords are
+  redacted) and return its path, size and one-line summary.
 
 ### Permissions
 
@@ -131,7 +140,10 @@ Device verification notes are in [VERIFICATION.md](VERIFICATION.md).
   points to the standalone CLI Python; pip runner scripts are materialized with `.py` symlinks;
   CPython 3.14.8 Android headers (`assets/toolchains/python-include.zip`) are extracted by
   `PythonCliRuntime` into `files/local-opencode/python/include/python3.14`;
-  `oc_android_site.py`/`.pth` and `opencode_python.py` fix Chaquopy host sysconfig paths. The
+  `oc_android_site.py`/`.pth` and `opencode_python.py` fix Chaquopy host sysconfig paths. A
+  startup hook also patches known sdists whose build files reject `sys.platform == "android"`:
+  `psutil`'s `LINUX = sys.platform.startswith("linux")` becomes
+  `startswith(("linux", "android"))` while the build runs in the unpacked source directory. The
   environment exports `CC=clang`, `CXX=clang++`, `AR=ar`, `RANLIB=ranlib`, `CFLAGS=-O3 -DNDEBUG`
   and `LDSHARED=clang -shared ...` (the Clang pack is required for sdists). `libc++_shared.so` from
   NDK r28c is bundled in the APK so C++ extensions (for example `ujson`) import in both embedded
@@ -173,6 +185,16 @@ first (for example Rust installs Clang first). Removal is blocked while another 
 depends on the removed pack; removing a dependency cascades to dependents from the UI. The APK
 ships only the small generic loader `libtool_loader.so` built from `scripts/tool_loader.c`; the
 in-APK stack works without any pack.
+
+Downloads are resumable (a `.part` file plus HTTP `Range` is kept between attempts) and verified
+against the manifest SHA-256. Before installing, the manager checks that roughly twice the archive
+size plus 32 MiB is free. After unpacking it validates every declared command binary and preload
+path, writes metadata, refreshes wrapper links and runs a fast smoke test (`--version` for the
+main command) through the installed wrapper. If validation or the smoke test fails, the new/staged
+directory is removed, the previous directory and metadata are restored and links are refreshed, so
+a broken pack never replaces a working installation. The Compilers screen shows a storage card
+(free/total space; installed packs vs. pip/Cargo/Go/download caches) with a one-tap cache cleanup
+that keeps installed packs and Python packages.
 
 Current packs and versions are listed in the [project README](../README.md#available-toolchain-packs)
 and in the [toolchains repository](https://github.com/ZuzeTt/opencode-local-toolchains).

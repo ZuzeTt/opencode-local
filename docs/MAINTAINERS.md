@@ -5,7 +5,7 @@ material lives in the other documents linked from the [documentation index](READ
 
 ## Project status
 
-- **Release line:** `0.9.15-local.10` (versionCode 35), based on upstream `android/v0.9.15`.
+- **Release line:** `0.9.15-local.11` (versionCode 36), based on upstream `android/v0.9.15`.
 - **Repository:** <https://github.com/ZuzeTt/opencode-local>, default branch `main`.
 - **Packages:** release `ai.opencode.mobilecode.local`, debug `ai.opencode.mobilecode.local.debug`
   (test-only; remove after testing). The official `ai.opencode.mobilecode` app is a separate app
@@ -77,6 +77,10 @@ material lives in the other documents linked from the [documentation index](READ
 7. Update `README.md`, `README.ru.md`, `docs/CHANGELOG.md` and `docs/VERIFICATION.md`.
 8. Commit, push `main`, create the tag `v<version>` and publish the GitHub Release with the APK
    asset. Do not publish a release unless it is intended.
+
+For a normal local release, `scripts/release-local.sh <version> <versionCode>` automates steps 1,
+4, 5 and 8 (run once with `--no-push` to obtain the size/hash, update the docs, then publish the
+same APK with `--apk`). Do not publish a release unless it is intended.
 
 ## Adding features
 
