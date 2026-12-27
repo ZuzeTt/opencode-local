@@ -18,7 +18,9 @@ import ai.opencode.server.EventBatcherHooks
 import ai.opencode.server.retry.AppPhase
 import ai.opencode.server.retry.AppPhases
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.Application
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -35,7 +37,10 @@ import ai.opencode.core.dependencies.dependency
 import ai.opencode.devtools.DevToolsClient
 import ai.opencode.feature.settings.AppUpdater
 import ai.opencode.feature.settings.AppVersion
+import ai.opencode.feature.settings.AutoCleanup
+import ai.opencode.feature.settings.DiagnosticsMonitor
 import ai.opencode.feature.settings.ToolchainManager
+import ai.opencode.core.local.LocalServerControl
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.feature.system.liveactivity.DictationLiveActivityClient
@@ -138,6 +143,30 @@ class OpenCodeApplication : Application(), Configuration.Provider {
         // The haptics diagnostics trace's `dictating=`/`call=`.
         AudioSessionHaptics.isCallActive = { SceneWindows.all.any { it.isResolved && it.store.state.hasLiveCall } }
         AudioSessionHaptics.isDictating = { SceneWindows.all.any { it.isResolved && it.store.state.home?.dictationActivity != null } }
+        // App-level server control hooks used by settings backup/restore without an app-module dependency.
+        LocalServerControl.stop = { ctx ->
+            runCatching { LocalServerRuntime.stopIdle(ctx) }
+            runCatching { LocalServerService.stop(ctx) }
+        }
+        LocalServerControl.start = { ctx -> runCatching { LocalServerService.start(ctx) } }
+        LocalServerControl.restartApp = { ctx ->
+            val intent = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+                ?: Intent(ctx, MainActivity::class.java)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            val pending = PendingIntent.getActivity(
+                ctx,
+                90210,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            runCatching {
+                ctx.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC, System.currentTimeMillis() + 500L, pending)
+            }
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
+        // Live resource charts for Diagnostics and daily housekeeping (off the main thread).
+        runCatching { DiagnosticsMonitor.ensureStarted(applicationContext) }
+        launchScope.launch(Dispatchers.IO) { runCatching { AutoCleanup.runIfDue(applicationContext) } }
         // Version, distribution, model, system.
         val device = dependency(DevToolsClient).device()
         // Optional throttled GitHub Releases check; off by default so the app makes no background
@@ -203,6 +232,7 @@ class OpenCodeApplication : Application(), Configuration.Provider {
                 AppLog.app.notice { "Stopping idle local server in background after ${graceMs / 1000}s" }
                 runCatching { LocalServerRuntime.stopIdle(app) }
                 runCatching { LocalServerService.stop(app) }
+                runCatching { AutoCleanup.runIfDue(app) }
                 return
             }
         }

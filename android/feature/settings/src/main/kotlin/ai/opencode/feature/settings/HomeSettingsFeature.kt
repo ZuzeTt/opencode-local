@@ -86,6 +86,8 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
         data class AppearanceColorSchemeChanged(val scheme: AppearanceColorScheme) : Action
         /** Settings › Appearance › AMOLED pure black (experimental). */
         data class AmoledBlackChanged(val on: Boolean) : Action
+        /** Settings › Phone tools › Compilers › auto cleanup toggle. */
+        data class AutoCleanupChanged(val on: Boolean) : Action
         /** Settings › Language: null follows the system. */
         data class AppLanguageChanged(val locale: Locale?) : Action
         data class ReturnKeySendsChanged(val on: Boolean) : Action
@@ -223,6 +225,8 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
                 if (setShared(ThemeSharedKeys.appearanceColorScheme, action.scheme)) haptics.play(Haptic.selection)
             is Action.AmoledBlackChanged ->
                 if (setShared(ThemeSharedKeys.appearanceAmoledBlack, action.on)) haptics.play(Haptic.selection)
+            is Action.AutoCleanupChanged ->
+                if (setShared(SharedKeys.autoCleanupEnabled, action.on)) haptics.play(Haptic.selection)
             is Action.AppLanguageChanged -> {
                 val client = appLanguage
                 if (client.current() == action.locale) return Reduced(state)

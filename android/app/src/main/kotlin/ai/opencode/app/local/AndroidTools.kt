@@ -46,6 +46,8 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import ai.opencode.feature.settings.AutoCleanup
+import ai.opencode.feature.settings.BackupManager
 import ai.opencode.feature.settings.DiagnosticsReport
 import ai.opencode.feature.settings.ToolchainManager
 import kotlinx.coroutines.runBlocking
@@ -57,7 +59,10 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.io.File
+import java.text.SimpleDateFormat
 import java.time.Instant
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.CountDownLatch
@@ -395,6 +400,18 @@ object AndroidTools {
         ) { context, args -> toolchainsRemove(context, args.reqStr("id")) },
 
         ToolDefinition(
+            "toolchains_update_all",
+            "Start updating every installed toolchain pack that has a newer manifest version. Updates run in the background with normal dependency handling; poll toolchains_list until busy=false. Returns the number of updates started.",
+            schema(),
+        ) { context, _ -> toolchainsUpdateAll(context) },
+
+        ToolDefinition(
+            "toolchains_verify",
+            "Verify every installed toolchain pack at once: metadata, declared binaries/preloads, wrapper links in PATH, and a fast version smoke test through each pack's wrapper. Returns a per-pack report with duration.",
+            schema(),
+        ) { context, _ -> toolchainsVerify(context) },
+
+        ToolDefinition(
             "storage_status",
             "Show free/total app storage, toolchain packs/downloads/pip-Cargo-Go cache sizes, and installed toolchain pack sizes.",
             schema(),
@@ -411,6 +428,38 @@ object AndroidTools {
             "Create a local plain-text diagnostics report (app/device info, memory/PSS, storage, installed toolchains, server log tail with secrets redacted) under Android/data/ai.opencode.mobilecode.local/files/diagnostics/ and return its path and summary.",
             schema(),
         ) { context, _ -> diagnosticsReport(context) },
+
+        ToolDefinition(
+            "diagnostics_export",
+            "Create a ZIP diagnostics archive containing the text report, resource samples CSV (app/server PSS and CPU, 5 s interval) and redacted server/OpenCode log tails, saved under Android/data/ai.opencode.mobilecode.local/files/diagnostics/. Returns path, size and summary.",
+            schema(),
+        ) { context, _ -> diagnosticsExport(context) },
+
+        ToolDefinition(
+            "auto_cleanup",
+            "Run the daily housekeeping now: clear pip/uv/Cargo/Go and toolchain download/staging caches, old temp files, old logs, old diagnostics and internal backups. Returns bytes freed and a summary.",
+            schema(),
+        ) { context, _ -> autoCleanup(context) },
+
+        ToolDefinition(
+            "backup_create",
+            "Create a local backup ZIP of app settings, OpenCode server HOME (config, credentials, sessions, database) and workspace under Android/data/<package>/files/backups/ and return its path, file count and size. Restore with backup_restore.",
+            schema(),
+        ) { context, _ -> backupCreate(context) },
+
+        ToolDefinition(
+            "backup_restore",
+            "Restore app settings, OpenCode HOME and workspace from a backup ZIP previously created by backup_create (path must be inside the app's external backups directory or files/backups). Stops the local server, saves a pre-restore safety ZIP, replaces the data and restarts the server. If settings were restored, restart the app to apply them.",
+            schema(required = listOf("path")) {
+                put("path", stringProp("Absolute path to a backup ZIP under Android/data/<package>/files/backups/"))
+            },
+        ) { context, args -> backupRestore(context, args.reqStr("path")) },
+
+        ToolDefinition(
+            "backup_list",
+            "List local backup ZIPs under Android/data/<package>/files/backups/ and files/backups/ with size and modification time.",
+            schema(),
+        ) { context, _ -> backupList(context) },
     )
 
     private fun toolchainsList(context: Context, refresh: Boolean): String {
@@ -496,6 +545,122 @@ object AndroidTools {
                 put("installed", it.installed)
                 it.error?.let { error -> put("error", error) }
             } ?: put("message", "Pack removed (not in current manifest cache).")
+        }.toString()
+    }
+
+    private fun toolchainsUpdateAll(context: Context): String {
+        val app = context.applicationContext
+        if (!ToolchainManager.state.value.loaded) runBlocking { ToolchainManager.loadManifest(app) }
+        val started = ToolchainManager.updateAllAsync(app)
+        val state = ToolchainManager.state.value
+        return buildJsonObject {
+            put("ok", true)
+            put("started", started)
+            put("updatable", ToolchainManager.updateCount())
+            put("busy_packs", JsonArray(state.packs.filter { it.busy }.map { JsonPrimitive(it.pack.id) }))
+            put("message", if (started > 0) "Started updates: $started. Poll toolchains_list until busy=false." else "All installed packs are up to date.")
+        }.toString()
+    }
+
+    private fun toolchainsVerify(context: Context): String {
+        val report = runBlocking { ToolchainManager.verifyAll(context.applicationContext) }
+        return buildJsonObject {
+            put("ok", report.ok)
+            put("checked", report.checked)
+            put("duration_ms", report.durationMs)
+            put("results", JsonArray(report.results.map { result ->
+                buildJsonObject {
+                    put("id", result.id)
+                    put("title", result.title)
+                    put("ok", result.ok)
+                    result.message?.let { put("message", it) }
+                }
+            }))
+        }.toString()
+    }
+
+    private fun diagnosticsExport(context: Context): String {
+        val result = runCatching { DiagnosticsReport.generateZip(context.applicationContext) }.getOrElse { error ->
+            throw ToolException("Could not create diagnostics archive: ${error.message ?: error.javaClass.simpleName}")
+        }
+        return buildJsonObject {
+            put("ok", true)
+            put("path", result.path)
+            put("bytes", result.bytes)
+            put("summary", result.summary)
+        }.toString()
+    }
+
+    private fun autoCleanup(context: Context): String {
+        val result = runCatching { runBlocking { AutoCleanup.runIfDue(context.applicationContext, force = true) } }.getOrNull()
+            ?: throw ToolException("Auto cleanup did not run")
+        return buildJsonObject {
+            put("ok", true)
+            put("freed_bytes", result.freedBytes)
+            put("summary", result.summary)
+        }.toString()
+    }
+
+    private fun externalBackupsDir(context: Context): File =
+        File(context.applicationContext.getExternalFilesDir(null) ?: context.applicationContext.filesDir, "backups").apply { mkdirs() }
+    private fun internalBackupsDir(context: Context): File =
+        File(context.applicationContext.filesDir, "backups").apply { mkdirs() }
+
+    private fun backupCreate(context: Context): String {
+        val app = context.applicationContext
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val target = File(externalBackupsDir(app), "opencode-local-backup-$stamp.zip")
+        val result = runCatching { runBlocking { BackupManager.createFile(app, target) } }.getOrElse { error ->
+            target.delete()
+            throw ToolException("Could not create backup: ${error.message ?: error.javaClass.simpleName}")
+        }
+        return buildJsonObject {
+            put("ok", true)
+            put("path", target.absolutePath)
+            put("files", result.files)
+            put("bytes", result.bytes)
+            put("elapsed_ms", result.elapsedMs)
+        }.toString()
+    }
+
+    private fun backupRestore(context: Context, rawPath: String): String {
+        val app = context.applicationContext
+        val file = File(rawPath).canonicalFile
+        val allowed = listOf(externalBackupsDir(app).canonicalFile, internalBackupsDir(app).canonicalFile)
+        if (!allowed.any { file.path.startsWith(it.path + File.separator) } || !file.isFile) {
+            throw ToolException("Backup path must be an existing ZIP under ${externalBackupsDir(app).path}")
+        }
+        val result = runCatching { runBlocking { BackupManager.restoreFile(app, file) } }.getOrElse { error ->
+            throw ToolException("Could not restore backup: ${error.message ?: error.javaClass.simpleName}")
+        }
+        return buildJsonObject {
+            put("ok", true)
+            put("files", result.files)
+            put("bytes", result.bytes)
+            put("restored_home", result.restoredHome)
+            put("restored_workspace", result.restoredWorkspace)
+            put("restored_settings", result.restoredSettings)
+            put("safety_backup", result.safetyBackup ?: "")
+            put("elapsed_ms", result.elapsedMs)
+            put("restart_required", result.restoredSettings)
+        }.toString()
+    }
+
+    private fun backupList(context: Context): String {
+        val app = context.applicationContext
+        val entries = (externalBackupsDir(app).listFiles()?.toList().orEmpty() + internalBackupsDir(app).listFiles()?.toList().orEmpty())
+            .filter { it.isFile && it.name.endsWith(".zip") }
+            .sortedByDescending { it.lastModified() }
+        return buildJsonObject {
+            put("ok", true)
+            put("backups", JsonArray(entries.map { f ->
+                buildJsonObject {
+                    put("name", f.name)
+                    put("path", f.absolutePath)
+                    put("bytes", f.length())
+                    put("modified_ms", f.lastModified())
+                }
+            }))
         }.toString()
     }
 

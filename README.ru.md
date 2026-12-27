@@ -15,12 +15,12 @@ OpenCode Local — автономный Android-форк официальног�
 
 | | |
 | --- | --- |
-| Версия | **`0.9.15-local.12`** (versionCode 37) |
-| APK | [`OpenCode-Local-0.9.15-local.12-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.12/OpenCode-Local-0.9.15-local.12-arm64.apk) — 114 765 215 байт (~109 МиБ) |
-| SHA-256 | `e19c8d1672aae2a198085aa7e05a9ed4dda336cb57e05b07d4f39724462ee0fa` |
+| Версия | **`0.9.15-local.13`** (versionCode 38) |
+| APK | [`OpenCode-Local-0.9.15-local.13-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.13/OpenCode-Local-0.9.15-local.13-arm64.apk) — 114 826 655 байт (~110 МиБ) |
+| SHA-256 | `c59048dd01b3c6a062b90edc8bae09d8f00241cf3f82fba36f7921ef6e73887b` |
 | Платформа | Android 13+ (API 33), `arm64-v8a` |
 | Пакет | `ai.opencode.mobilecode.local` |
-| Описание релиза | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.12> |
+| Описание релиза | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.13> |
 | Основа | Upstream `android/v0.9.15`; встроенный сервер OpenCode 2.6.7 |
 | Подпись | Отдельный релизный ключ с v3-цепочкой ротации (обновления сохраняют данные) |
 
@@ -51,12 +51,22 @@ OpenCode Local — автономный Android-форк официальног�
   чёрными (`#000000` / почти чёрными) в тёмном режиме для любой выбранной темы (включая динамические
   цвета System), сохраняя акцентные и синтаксические цвета темы. По умолчанию выключено; в светлом
   режиме не действует.
-- **Android-мост для агента** — встроенный MCP-сервер на loopback предоставляет **38 инструментов
+- **Тулчейны, бэкапы, автоочистка и диагностика (`.13`)** — на экране «Компиляторы» появились
+  **«Обновить все»**, **«Проверить все паки»** (метаданные, бинарники, ссылки в PATH и быстрый
+  smoke-тест версии для каждого установленного пака) и ежедневная **автоочистка**; в «Настройки →
+  Инструменты телефона» добавлены **«Резервное копирование»** (ZIP с настройками, провайдерами,
+  сессиями, HOME сервера и workspace со страховой копией перед восстановлением) и страница
+  **«Диагностика»** с живыми графиками PSS и CPU приложения/сервера и экспортом текстового отчёта
+  и ZIP. Новый пак `nodejs` даёт Node.js 24 LTS, npm, npx и corepack.
+- **Android-мост для агента** — встроенный MCP-сервер на loopback предоставляет **45 инструментов
   `android_*`**: сведения об устройстве, буфер обмена, уведомления, медиа, приложения, настройки,
   контакты, SMS, календарь, геолокацию и управление UI через специальные возможности, а также
-  `storage_status`, `storage_cleanup` и `diagnostics_report`. Опасные действия (`sms_send`,
-  `ui_tap`, `ui_swipe`, `ui_type`) требуют подтверждения в приложении **«Разрешить один раз /
-  Разрешить на эту сессию / Запретить»**, если проверка не отключена в настройках.
+  управление тулчейнами (`toolchains_list/install/remove`, `toolchains_update_all`,
+  `toolchains_verify`), хранилище (`storage_status`, `storage_cleanup`), резервные копии
+  (`backup_create/restore/list`), диагностику (`diagnostics_report`, `diagnostics_export`) и
+  `auto_cleanup`. Опасные действия (`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`) требуют
+  подтверждения в приложении **«Разрешить один раз / Разрешить на эту сессию / Запретить»**, если
+  проверка не отключена в настройках.
 - **Гибридные среды выполнения и оболочка** — встроенный Python 3.14.8 (Chaquopy/JNI) с `pip`
   26.3.1 и `setuptools` 84.2.1, отдельный CLI `python`/`python3`, QuickJS-NG 0.18.0, TinyCC 0.9.28
   и самособранный userland (bash 5.3, GNU coreutils 9.12, sed, gawk, grep, findutils, tar, xz, zstd,
@@ -93,6 +103,7 @@ OpenCode Local — автономный Android-форк официальног�
 | `media-tools` | `1.1` | FFmpeg/ffprobe 9.1, Tesseract 5.5.6, ImageMagick 7.1.2-38 | 32.8 МиБ |
 | `doc-tools` | `1.2` | qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 | 65.0 МиБ |
 | `shell-tools` | `1.2` | ShellCheck 0.12.0 | 5.1 МиБ |
+| `nodejs` | `1.0` | Node.js 24.24.0 LTS, npm 12.2.3, npx, corepack; встроенные runtime-библиотеки | 37.0 МиБ |
 
 `gcc`/`g++` — это GCC-совместимые команды драйвера Clang, а не GNU GCC. Запросы `-static`
 преобразуются в динамическую линковку с предупреждением, потому что в bionic нет статического libc.
@@ -116,15 +127,15 @@ OpenCode Local — автономный Android-форк официальног�
 
 Требования: Android 13 или новее на устройстве с arm64.
 
-1. Скачайте `OpenCode-Local-0.9.15-local.12-arm64.apk` со
-   [страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.12).
+1. Скачайте `OpenCode-Local-0.9.15-local.13-arm64.apk` со
+   [страницы релиза](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.13).
 2. Установите поверх предыдущей версии — лучше через **«Настройки → Обновления»** в приложении
    (доступно с `0.9.15-local.1`). Если у вас `0.9.11-local.25`, один раз установите `.1` или новее
    вручную, затем пользуйтесь встроенным обновлением.
 3. С компьютера:
 
    ```sh
-   adb install -r OpenCode-Local-0.9.15-local.12-arm64.apk
+   adb install -r OpenCode-Local-0.9.15-local.13-arm64.apk
    ```
 
 **Не удаляйте приложение, если хотите сохранить сессии, ключи и синхронизированную конфигурацию.**
@@ -146,12 +157,12 @@ OpenCode Local — автономный Android-форк официальног�
 scripts/fetch-native.sh          # сборка нативных payload'ов из исходников (gitignored)
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.12 OC_VERSION_CODE=37 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.13 OC_VERSION_CODE=38 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # подпись ключом keystore/release.p12 + rotation.lin
 ```
 
 Полный локальный релиз (проверки → сборка → подпись → проверка → тег → GitHub Release) выполняет
-`scripts/release-local.sh 0.9.15-local.12 37` (см. [docs/BUILDING.md](docs/BUILDING.md#publishing-a-release)).
+`scripts/release-local.sh 0.9.15-local.13 38` (см. [docs/BUILDING.md](docs/BUILDING.md#publishing-a-release)).
 
 Нативные payload'ы и APK не коммитятся в git; результаты появляются в
 `android/app/build/outputs/apk/`. Материалы подписи лежат в gitignored-каталоге `keystore/` — их

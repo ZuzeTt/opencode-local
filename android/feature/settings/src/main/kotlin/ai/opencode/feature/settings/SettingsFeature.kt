@@ -79,6 +79,10 @@ sealed interface SettingsPage {
     data object Toolchains : SettingsPage
     /** Settings › App updates (GitHub Releases → download → system installer). */
     data object Updates : SettingsPage
+    /** Settings › Phone tools › Diagnostics charts and report export. */
+    data object Diagnostics : SettingsPage
+    /** Settings › Phone tools › Backup and restore. */
+    data object Backup : SettingsPage
 }
 
 /**

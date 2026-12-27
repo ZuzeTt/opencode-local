@@ -15,12 +15,12 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
 
 | | |
 | --- | --- |
-| Version | **`0.9.15-local.12`** (versionCode 37) |
-| APK | [`OpenCode-Local-0.9.15-local.12-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.12/OpenCode-Local-0.9.15-local.12-arm64.apk) — 114,765,215 bytes (~109 MiB) |
-| SHA-256 | `e19c8d1672aae2a198085aa7e05a9ed4dda336cb57e05b07d4f39724462ee0fa` |
+| Version | **`0.9.15-local.13`** (versionCode 38) |
+| APK | [`OpenCode-Local-0.9.15-local.13-arm64.apk`](https://github.com/ZuzeTt/opencode-local/releases/download/v0.9.15-local.13/OpenCode-Local-0.9.15-local.13-arm64.apk) — 114,826,655 bytes (~110 MiB) |
+| SHA-256 | `c59048dd01b3c6a062b90edc8bae09d8f00241cf3f82fba36f7921ef6e73887b` |
 | Platform | Android 13+ (API 33), `arm64-v8a` |
 | Package | `ai.opencode.mobilecode.local` |
-| Release notes | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.12> |
+| Release notes | <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.13> |
 | Based on | Upstream `android/v0.9.15`; bundled OpenCode server 2.6.7 |
 | Signing | Dedicated release key with v3 rotation lineage (updates preserve app data) |
 
@@ -49,10 +49,18 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
   forces pure `#000000` backgrounds, near-black cards/code bands/bubbles and a black session drawer in
   dark mode for any selected theme (including dynamic System colours), while keeping the theme's
   accent and syntax colours. Off by default; has no effect in light mode.
-- **Android agent bridge** — an in-process MCP server on loopback exposes **38 `android_*` tools**
+- **Toolchain management, backup/restore, cleanup and diagnostics (`.13`)** — Compilers screen
+  gains **Update all**, **Verify all packs** (metadata, binaries, PATH links and a version smoke test
+  for every installed pack) and daily **Auto cleanup**; Settings → Phone tools adds **Backup and
+  restore** (ZIP of settings, providers, sessions, server HOME and workspace with a pre-restore
+  safety copy) and a **Diagnostics** page with live app/server PSS and CPU charts and text/ZIP
+  report export. The new `nodejs` pack provides Node.js 24 LTS, npm, npx and corepack.
+- **Android agent bridge** — an in-process MCP server on loopback exposes **45 `android_*` tools**
   for device info, clipboard, notifications, media, apps, settings, contacts, SMS, calendar,
-  location and accessibility/UI control, plus `storage_status`, `storage_cleanup` and
-  `diagnostics_report`. Dangerous actions (`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`) require an
+  location and accessibility/UI control, toolchain management (`toolchains_list/install/remove`,
+  `toolchains_update_all`, `toolchains_verify`), storage (`storage_status`, `storage_cleanup`),
+  backups (`backup_create/restore/list`), diagnostics (`diagnostics_report`, `diagnostics_export`)
+  and `auto_cleanup`. Dangerous actions (`sms_send`, `ui_tap`, `ui_swipe`, `ui_type`) require an
   in-app **Allow once / Allow for this session / Deny** confirmation unless disabled in Settings.
 - **Hybrid runtimes and shell** — embedded Python 3.14.8 (Chaquopy/JNI) with `pip` 26.3.1 and
   `setuptools` 84.2.1, a standalone CLI `python`/`python3`, QuickJS-NG 0.18.0, TinyCC 0.9.28, and a
@@ -88,6 +96,7 @@ The fork is Android-only (`arm64-v8a`), uses the separate package id
 | `media-tools` | `1.1` | FFmpeg/ffprobe 9.1, Tesseract 5.5.6, ImageMagick 7.1.2-38 | 32.8 MiB |
 | `doc-tools` | `1.2` | qpdf 12.4.4, poppler-utils 26.12.0, pandoc 3.15 | 65.0 MiB |
 | `shell-tools` | `1.2` | ShellCheck 0.12.0 | 5.1 MiB |
+| `nodejs` | `1.0` | Node.js 24.24.0 LTS, npm 12.2.3, npx, corepack; bundled runtime libs | 37.0 MiB |
 
 `gcc`/`g++` are GCC-compatible Clang driver commands, not GNU GCC. `-static` requests are
 translated to dynamic linking with a warning because bionic does not provide a static libc.
@@ -109,15 +118,15 @@ translated to dynamic linking with a warning because bionic does not provide a s
 
 Requirements: Android 13 or newer on an arm64 device.
 
-1. Download `OpenCode-Local-0.9.15-local.12-arm64.apk` from the
-   [release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.12).
+1. Download `OpenCode-Local-0.9.15-local.13-arm64.apk` from the
+   [release page](https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.13).
 2. Install it over the previous version, preferably from **Settings → Updates** inside the app
    (available since `0.9.15-local.1`). If you are still on `0.9.11-local.25`, install `.1` or newer
    manually once, then use the built-in updater.
 3. From a computer:
 
    ```sh
-   adb install -r OpenCode-Local-0.9.15-local.12-arm64.apk
+   adb install -r OpenCode-Local-0.9.15-local.13-arm64.apk
    ```
 
 **Do not uninstall the app if you want to keep sessions, keys and synced configuration.**
@@ -138,12 +147,12 @@ Prerequisites: Linux host, JDK 21, Android SDK platform 37.1 and build-tools 37.
 scripts/fetch-native.sh          # build native payloads from source (gitignored)
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.12 OC_VERSION_CODE=37 ./gradlew :app:assembleRelease -x lint
+OC_VERSION_NAME=0.9.15-local.13 OC_VERSION_CODE=38 ./gradlew :app:assembleRelease -x lint
 cd .. && scripts/sign-release.sh # sign with keystore/release.p12 + rotation.lin
 ```
 
 For a complete local release (checks → build → sign → verify → tag → GitHub Release), use
-`scripts/release-local.sh 0.9.15-local.12 37` (see [docs/BUILDING.md](docs/BUILDING.md#publishing-a-release)).
+`scripts/release-local.sh 0.9.15-local.13 38` (see [docs/BUILDING.md](docs/BUILDING.md#publishing-a-release)).
 
 Native payloads and APKs are not committed to git; outputs land under
 `android/app/build/outputs/apk/`. Release signing material lives in the gitignored `keystore/`

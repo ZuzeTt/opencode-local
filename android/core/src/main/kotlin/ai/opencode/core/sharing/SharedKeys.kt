@@ -146,6 +146,9 @@ object SharedKeys {
 
     /** Settings › Sessions › Start In: where a new session that names no folder starts. */
     val newSessionStart = SharedKey.appStorage("new-session-start", NewSessionStart.DefaultDirectory)
+
+    /** Auto-cleanup of old logs, temp files, caches and stale backups (daily, when the app runs). On by default. */
+    val autoCleanupEnabled = SharedKey.appStorage("auto-cleanup-enabled", true)
 }
 
 /** Settings › Sessions › Start In. */

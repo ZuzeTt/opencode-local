@@ -167,6 +167,8 @@ private fun SettingsPageContent(store: SettingsStore, page: SettingsPage) {
         SettingsPage.MotionPlayground -> MotionPlaygroundSettingsView(store)
         SettingsPage.Toolchains -> ToolchainsSettingsView(store)
         SettingsPage.Updates -> UpdatesSettingsView(store)
+        SettingsPage.Diagnostics -> DiagnosticsSettingsView(store)
+        SettingsPage.Backup -> BackupSettingsView(store)
     }
 }
 
@@ -357,19 +359,19 @@ private fun SettingsRootPage(store: SettingsStore) {
                     modifier = returnFocus.on(SettingsPage.Toolchains),
                 ) { push(SettingsPage.Toolchains) }
                 SettingsDivider(inset = true)
-                val resources = LocalResources.current
                 SettingsRow(
                     stringResource(R.string.settings_diagnostics_title),
-                    "doc.text.fill",
+                    "waveform.path.ecg",
                     SettingsTint.Teal,
-                ) {
-                    val result = runCatching { DiagnosticsReport.generate(context) }
-                    val message = result.fold(
-                        onSuccess = { resources.getString(R.string.settings_diagnostics_saved, it.path) },
-                        onFailure = { resources.getString(R.string.settings_diagnostics_failed, it.message ?: "error") },
-                    )
-                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                }
+                    modifier = returnFocus.on(SettingsPage.Diagnostics),
+                ) { push(SettingsPage.Diagnostics) }
+                SettingsDivider(inset = true)
+                SettingsRow(
+                    stringResource(R.string.settings_backup_title),
+                    "archivebox",
+                    SettingsTint.Teal,
+                    modifier = returnFocus.on(SettingsPage.Backup),
+                ) { push(SettingsPage.Backup) }
             }
             settingsSection(
                 key = "experimental",

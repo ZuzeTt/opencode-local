@@ -16,6 +16,43 @@ and in GitHub Releases.
 - Network/tool tests use the phone's local server and MCP bridge; temporary test credentials, adb
   forwards and test files are cleaned up after testing.
 
+## `0.9.15-local.13` — Node.js pack, update/verify, backup/restore, cleanup and diagnostics (versionCode 38)
+
+**Artifact:** `OpenCode-Local-0.9.15-local.13-arm64.apk`, 114826655 bytes, SHA-256
+`c59048dd01b3c6a062b90edc8bae09d8f00241cf3f82fba36f7921ef6e73887b`, signed with the release key + v3 rotation lineage. Installed in place over `.12`
+with `adb install -r`; versionCode 38 / versionName `0.9.15-local.13`, `firstInstallTime`
+(2026‑12‑23 21:32:13) and app data/sessions preserved. Debug package removed afterwards; official
+`ai.opencode.mobilecode` untouched.
+
+**Changes verified (debug package, Realme RMX3852 / Android 17; MCP bridge over adb forward):**
+
+- **MCP surface:** `tools/list` returns 45 tools including `toolchains_update_all`,
+  `toolchains_verify`, `diagnostics_export`, `auto_cleanup`, `backup_create`, `backup_restore`,
+  `backup_list`.
+- **Node.js pack (manual install of the built pack + clang 23.1.8-6):** `node --version` →
+  `v24.24.0`; `node -e "console.log(process.version, process.platform, process.arch)"` → `v24.24.0
+  android arm64`; `node -e` reports ICU 79.1; `npm --version` → `12.2.3`; `npx --version` →
+  `12.2.3`; `corepack --version` → `0.37.0`; `node -e "fetch('https://example.com')..."` → `HTTPS
+  200` (cert bundle via `NODE_EXTRA_CA_CERTS`). Required fix: preload node pack `libc++_shared.so`
+  before clang's `oc-run` libc++ (Node 24 needs `__hash_memory`).
+- **Update all / verify all:** `toolchains_verify` checked `clang` + `shell-tools` in 449 ms, both
+  ok; after removing the `shellcheck` wrapper link it correctly reported `Command 'shellcheck' is
+  not linked in PATH`. After editing shell-tools metadata version to 1.1 and restarting,
+  `toolchains_update_all` returned `started: 1`, updated shell-tools to 1.2 and verify passed again.
+- **Backup/restore:** `backup_create` wrote a 5-file (593,139 B source, 33 ms) ZIP; after removing
+  `backup-test.txt` from workspace, `backup_restore` restored it (`hello-backup`), wrote
+  `files/backups/pre-restore-20261227-125348.zip`, reported `restored_home/workspace/settings=true`,
+  and the local server restarted on a new PID (26656).
+- **Auto cleanup:** created a 3-day-old 123,456 B temp file and old `pre-restore-*.zip` files;
+  `auto_cleanup` freed 223,456 B (temp 120.6 KB, old backups 97.7 KB) and trimmed backups to the
+  newest 3.
+- **Diagnostics:** `diagnostics_export` produced a 5,341 B ZIP with `metadata.txt`, `report.txt`,
+  `samples.csv`, `server-log-tail.txt`, `opencode-log-tail.txt`; samples showed server PSS settling
+  from 228.7 MB to ~188.5 MB, app CPU 0.8–8.8% after startup, server CPU 1.0–2.8%.
+- **Release build/install:** `android/scripts/check.sh` passed; release APK built with
+  `scripts/release-local.sh`, signed, badging checked (versionCode 38 / versionName
+  `0.9.15-local.13`) and installed with `adb install -r` over `.12`.
+
 ## `0.9.15-local.12` — experimental AMOLED pure-black option (versionCode 37)
 
 **Artifact:** `OpenCode-Local-0.9.15-local.12-arm64.apk`, 114765215 bytes, SHA-256

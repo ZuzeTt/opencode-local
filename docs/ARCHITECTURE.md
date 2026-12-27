@@ -139,7 +139,7 @@ in [BUILDING.md](BUILDING.md#release-signing).
 
 ## Confirmation gate
 
-`AndroidMcpServer` exposes 38 tools; `AndroidTools.call` checks
+`AndroidMcpServer` exposes 45 tools; `AndroidTools.call` checks
 `ToolConfirmation.requiresConfirmation(name)` before running a handler.
 `ToolConfirmation.DANGEROUS_TOOLS` is exactly **four tools**: `sms_send`, `ui_tap`, `ui_swipe` and
 `ui_type`. All other tools do not prompt.

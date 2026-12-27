@@ -12,7 +12,7 @@ Start with the [project README](../README.md) if you only want to install or use
 | --- | --- |
 | [BUILDING.md](BUILDING.md) | Reproducible build, native payloads, signing and key rotation, local checks, in-place installs, test checklist and publishing a release. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the server, services, loaders, app state machine, PC pairing and idle shutdown fit together. |
-| [TOOLS_AND_TOOLCHAINS.md](TOOLS_AND_TOOLCHAINS.md) | The in-app Android MCP bridge, the 38 phone tools and confirmation gate, scripting runtimes, shell userland and downloadable toolchain packs. |
+| [TOOLS_AND_TOOLCHAINS.md](TOOLS_AND_TOOLCHAINS.md) | The in-app Android MCP bridge, the 45 phone tools and confirmation gate, scripting runtimes, shell userland and downloadable toolchain packs. |
 | [PC_SYNC.md](PC_SYNC.md) | The one-way PC → phone sync engine: endpoints, pruning rules, progress, security and limits. |
 | [MAINTAINERS.md](MAINTAINERS.md) | Project status, repository layout, invariants and release rules for maintainers. |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix notes for real problems encountered while building and testing the fork. |
@@ -22,9 +22,9 @@ Start with the [project README](../README.md) if you only want to install or use
 
 ## Current state
 
-- **Latest release:** `0.9.15-local.12` (versionCode 37), based on upstream `android/v0.9.15`.
-- **APK:** `OpenCode-Local-0.9.15-local.12-arm64.apk`, 114765215, SHA-256
-  `e19c8d1672aae2a198085aa7e05a9ed4dda336cb57e05b07d4f39724462ee0fa`.
+- **Latest release:** `0.9.15-local.13` (versionCode 38), based on upstream `android/v0.9.15`.
+- **APK:** `OpenCode-Local-0.9.15-local.13-arm64.apk`, 114826655, SHA-256
+  `c59048dd01b3c6a062b90edc8bae09d8f00241cf3f82fba36f7921ef6e73887b`.
 - **Server:** OpenCode 2.6.7, self-built for Android arm64; zstd-compressed payload loaded via the
   file-backed loader with idle executable-page trimming (memfd fallback), lazy per-provider model
   catalog, ~200–215 MB idle PSS on the test phone.

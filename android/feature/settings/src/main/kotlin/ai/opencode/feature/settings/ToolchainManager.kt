@@ -87,6 +87,22 @@ data class ToolchainStorageInfo(
     val cacheBytes: Long,
 )
 
+data class ToolchainVerifyResult(
+    val id: String,
+    val title: String,
+    val ok: Boolean,
+    val message: String? = null,
+)
+
+data class ToolchainVerifyReport(
+    val checked: Int,
+    val results: List<ToolchainVerifyResult>,
+    val durationMs: Long,
+) {
+    val ok: Boolean get() = results.all { it.ok }
+    val failures: List<ToolchainVerifyResult> get() = results.filter { !it.ok }
+}
+
 object ToolchainManager {
     const val MANIFEST_URL = "https://raw.githubusercontent.com/ZuzeTt/opencode-local-toolchains/main/manifest.json"
     private const val USER_AGENT = "OpenCode-Local-Android"
@@ -209,6 +225,62 @@ object ToolchainManager {
         val appContext = context.applicationContext
         synchronized(jobsLock) { explicitNotifications.add(pack.id) }
         ensureInstall(appContext, pack.id)
+    }
+
+    /**
+     * Starts updates for every installed pack whose manifest version differs from its installed
+     * version. Dependencies are handled by [ensureInstall]; returns the number of packs queued.
+     */
+    fun updateAllAsync(context: Context): Int {
+        val appContext = context.applicationContext
+        val outdated = _state.value.packs.filter { status ->
+            status.installed && status.installedVersion != status.pack.version && !status.busy
+        }
+        val started = outdated.count { status ->
+            val before = synchronized(jobsLock) { jobs[status.pack.id] }
+            if (before != null && !before.isCompleted) false else {
+                synchronized(jobsLock) { explicitNotifications.add(status.pack.id) }
+                ensureInstall(appContext, status.pack.id)
+                true
+            }
+        }
+        return started
+    }
+
+    /** Number of installed packs that have a newer manifest version (for the Update all button). */
+    fun updateCount(): Int = _state.value.packs.count { it.installed && it.installedVersion != it.pack.version }
+
+    /**
+     * Validates every installed pack: metadata, command binaries/preloads, wrapper links and a fast
+     * smoke command through the installed wrapper. Runs sequentially off the main thread.
+     */
+    suspend fun verifyAll(context: Context): ToolchainVerifyReport = withContext(Dispatchers.IO) {
+        val started = System.currentTimeMillis()
+        val app = context.applicationContext
+        if (!_state.value.loaded) loadManifest(app)
+        val results = ArrayList<ToolchainVerifyResult>()
+        val installed = _state.value.packs.filter { it.installed }
+        for (status in installed) {
+            val id = status.pack.id
+            val title = status.pack.title
+            try {
+                val meta = readMetadata(app, id) ?: throw IllegalStateException("Metadata for $id is missing")
+                val dir = File(packsDir(app), id)
+                if (!dir.isDirectory) throw IllegalStateException("Pack directory for $id is missing")
+                validatePackFiles(app, meta, dir)
+                val bin = File(app.filesDir, "local-opencode/bin")
+                for (cmd in meta.commands) {
+                    val link = File(bin, cmd.name)
+                    if (!link.exists()) throw IllegalStateException("Command '${cmd.name}' is not linked in PATH")
+                }
+                val smoke = smokeTest(app, meta)
+                if (smoke != null) throw IllegalStateException(smoke)
+                results.add(ToolchainVerifyResult(id, title, true))
+            } catch (error: Exception) {
+                results.add(ToolchainVerifyResult(id, title, false, error.message ?: error.javaClass.simpleName))
+            }
+        }
+        ToolchainVerifyReport(results.size, results, System.currentTimeMillis() - started)
     }
 
     private fun ensureInstall(context: Context, packId: String): CompletableDeferred<Boolean> {
@@ -467,6 +539,7 @@ object ToolchainManager {
         "media-tools" to listOf("ffmpeg", "-version"),
         "doc-tools" to listOf("pandoc", "--version"),
         "shell-tools" to listOf("shellcheck", "--version"),
+        "nodejs" to listOf("node", "--version"),
     )
 
     /** Runs a fast `--version` command through the installed wrapper; returns an error message or null. */

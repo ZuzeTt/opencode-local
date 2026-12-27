@@ -8,14 +8,45 @@ import android.os.StatFs
 import android.os.SystemClock
 import java.io.File
 import java.io.RandomAccessFile
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /** Local, user-triggered diagnostics bundle for troubleshooting the phone app/server. */
 object DiagnosticsReport {
     data class Result(val path: String, val bytes: Long, val summary: String)
+
+    /** Creates a ZIP archive with the text report, resource samples CSV and redacted log tails. */
+    fun generateZip(context: Context): Result {
+        val app = context.applicationContext
+        val pkg = app.packageManager.getPackageInfo(app.packageName, 0)
+        val versionName = pkg.versionName ?: "?"
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg.longVersionCode else pkg.versionCode.toLong()
+        val outDir = File(app.getExternalFilesDir(null) ?: app.filesDir, "diagnostics").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
+        val file = File(outDir, "opencode-local-diagnostics-$stamp.zip")
+        val report = buildReport(app, versionName, versionCode)
+        val serverLog = redact(tailFile(File(app.filesDir, "local-opencode/logs/server.log"), 4000, 200_000))
+        val opencodeLog = redact(tailFile(File(app.filesDir, "local-opencode/home/.local/share/opencode/log/opencode.log"), 4000, 200_000))
+        val summary = "OpenCode Local $versionName ($versionCode) · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+        ZipOutputStream(FileOutputStream(file)).use { zip ->
+            fun put(name: String, text: String) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(text.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+            put("metadata.txt", "format=opencode-local-diagnostics-1\n" + summary + "\n")
+            put("report.txt", report)
+            put("samples.csv", DiagnosticsMonitor.csv())
+            put("server-log-tail.txt", serverLog)
+            put("opencode-log-tail.txt", opencodeLog)
+        }
+        return Result(file.absolutePath, file.length(), summary)
+    }
 
     fun generate(context: Context): Result {
         val app = context.applicationContext

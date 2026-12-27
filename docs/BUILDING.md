@@ -64,7 +64,7 @@ scripts/fetch-native.sh
 
 cd android
 ./gradlew :app:assembleDebug -x lint
-OC_VERSION_NAME=0.9.15-local.12 OC_VERSION_CODE=37 \
+OC_VERSION_NAME=0.9.15-local.13 OC_VERSION_CODE=38 \
   ./gradlew :app:assembleRelease --console=plain -x lint
 ```
 
@@ -81,7 +81,7 @@ For a quick Kotlin compile check:
 
 ## Versions
 
-Version names follow `<upstream-version>-local.<N>`, for example `0.9.15-local.12`. The local
+Version names follow `<upstream-version>-local.<N>`, for example `0.9.15-local.13`. The local
 counter resets when the upstream base version changes. Android `versionCode` is globally
 monotonic across all releases regardless of the name reset:
 
@@ -93,6 +93,7 @@ monotonic across all releases regardless of the name reset:
 | `0.9.15-local.10` | 35 |
 | `0.9.15-local.11` | 36 |
 | `0.9.15-local.12` | 37 |
+| `0.9.15-local.13` | 38 |
 
 Always increment `versionCode` for a new release; Android rejects an update with a lower or equal
 code. The upstream base and release history are in [CHANGELOG.md](CHANGELOG.md).
@@ -218,7 +219,7 @@ and signs the release, checks the APK badging/size/SHA-256, tags the current com
 and the tag to `fork`, and creates the GitHub release with `gh`:
 
 ```sh
-scripts/release-local.sh 0.9.15-local.12 37 --notes-file /path/to/notes.md
+scripts/release-local.sh 0.9.15-local.13 38 --notes-file /path/to/notes.md
 ```
 
 Useful options: `--no-push` (build/sign/verify only), `--apk FILE` (publish an already built and

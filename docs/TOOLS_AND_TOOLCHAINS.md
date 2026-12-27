@@ -2,7 +2,7 @@
 
 OpenCode Local adds three layers on top of the official Android app:
 
-1. an in-process Android MCP bridge with 38 phone tools;
+1. an in-process Android MCP bridge with 45 phone tools;
 2. hybrid scripting runtimes and a self-built shell userland;
 3. optional, separately downloaded compiler/toolchain packs.
 
@@ -27,7 +27,7 @@ The bridge is a small Kotlin HTTP server speaking MCP Streamable HTTP (JSON-RPC 
 
 ## Tools
 
-All 38 tools are exposed to the model with the `android_` prefix.
+All 45 tools are exposed to the model with the `android_` prefix.
 
 ### Device and apps
 
@@ -84,6 +84,10 @@ All 38 tools are exposed to the model with the `android_` prefix.
   `toolchains_list` until `installed=true` and `busy=false`, after which the pack commands are in
   `PATH` without a server restart.
 - `toolchains_remove` — remove an installed pack; blocked if another installed pack requires it.
+- `toolchains_update_all` — queue updates for every installed pack whose manifest version differs;
+  poll `toolchains_list`. Returns the number started/updatable.
+- `toolchains_verify` — verify all installed packs at once: metadata, declared binaries/preloads,
+  PATH links and a version smoke command; returns per-pack results and duration.
 - `storage_status` — free/total app storage, installed pack sizes, download/staging size, pip/uv/
   Cargo/Go cache sizes, and which packs are installed or busy.
 - `storage_cleanup` — delete download archives, stale `.staging`/`.old` directories and pip, uv,
@@ -93,6 +97,14 @@ All 38 tools are exposed to the model with the `android_` prefix.
   `Android/data/ai.opencode.mobilecode.local/files/diagnostics/` with app/device info, memory and
   PSS, storage, toolchain state, server log and OpenCode log tails (API keys/tokens/passwords are
   redacted) and return its path, size and one-line summary.
+- `diagnostics_export` — create a ZIP with the text report, `samples.csv` (app/server PSS and CPU
+  samples every 5 s) and redacted server/OpenCode log tails.
+- `auto_cleanup` — run the daily housekeeping now and return bytes freed/summary.
+- `backup_create` — write a ZIP of app settings, OpenCode HOME and workspace under
+  `Android/data/<package>/files/backups/` and return its path, file count, bytes and duration.
+- `backup_restore` — restore from a ZIP path under the app's backups directory; stops the server,
+  writes a `pre-restore-*.zip` safety copy, replaces data atomically and restarts the server.
+- `backup_list` — list local backup ZIPs (external and internal backups directories).
 
 ### Permissions
 
@@ -194,7 +206,11 @@ main command) through the installed wrapper. If validation or the smoke test fai
 directory is removed, the previous directory and metadata are restored and links are refreshed, so
 a broken pack never replaces a working installation. The Compilers screen shows a storage card
 (free/total space; installed packs vs. pip/Cargo/Go/download caches) with a one-tap cache cleanup
-that keeps installed packs and Python packages.
+that keeps installed packs and Python packages, plus **Update all**, **Verify all packs** and an
+**Auto cleanup (daily)** toggle. Auto cleanup runs at most once per 24 h when the app starts and
+after the idle server stops: pip/uv/Cargo/Go/download caches and toolchain staging, temp files older
+than a day, old rotated OpenCode logs, and old diagnostics/internal backups beyond the newest
+3–5 files.
 
 Current packs and versions are listed in the [project README](../README.md#available-toolchain-packs)
 and in the [toolchains repository](https://github.com/ZuzeTt/opencode-local-toolchains).
@@ -238,6 +254,30 @@ To update a pack, upload the new zip to release `packs-v1` in the toolchains rep
 `version`, `size`, `sha256`, commands and `requires` in its `manifest.json`; the app's manifest HTTP
 cache is disabled so new packs appear immediately. Pack build scripts and packaging live in that
 repository.
+
+## Backup, restore and diagnostics
+
+Settings → Phone tools → **Backup and restore** exports a ZIP with app storage preferences
+(`datastore/app-storage.preferences_pb`), OpenCode HOME (`home/`, skipping `.cache`, `.npm`,
+`.cargo/registry`, `go/pkg`, `tmp` and logs) and workspace (skipping `.pydeps`, `node_modules`,
+`.venv`, `__pycache__`, `.cache`). Restoring extracts to a staging directory with zip-slip checks,
+validates `metadata.json` (format 1), stops the local server through `LocalServerControl`, writes a
+safety backup `files/backups/pre-restore-<stamp>.zip`, replaces data with rollback on error, restarts
+the server and asks for an app restart when settings were restored. The same operations are exposed
+as `backup_create`/`backup_restore`/`backup_list` MCP tools using external backups.
+
+Settings → Phone tools → **Diagnostics** opens live charts (10-minute ring buffer, sampled every 5 s
+by `DiagnosticsMonitor` from `/proc` and ActivityManager: app/server PSS or RSS fallback and CPU
+percent per core) and buttons to save a text report or export a ZIP archive containing the report,
+`samples.csv` and redacted log tails.
+
+## Node.js toolchain
+
+The `nodejs` pack (toolchains repository) ships Node.js 24.24.0 LTS, npm 12.2.3, npx and corepack in
+a 37.0 MiB archive with bundled ICU 79, OpenSSL 4.1.1, SQLite 3.55.0, c-ares 1.34.9, zlib 1.4 and
+libc++_shared (Termux bionic packages built with NDK r30). It requires `clang` for `oc-run`; its
+wrapper preloads the pack's libc++ and points `NODE_EXTRA_CA_CERTS` at the app's extracted
+`toolchains/cert.pem`.
 
 ## Appearance and AMOLED option
 

@@ -6,6 +6,61 @@ records the state at the time of release, so older entries may mention former fi
 workflows or "latest published" in their prose. Current release information is in the
 [README](../README.md); on-device checks are summarized in [VERIFICATION.md](VERIFICATION.md).
 
+## 0.9.15-local.13 (versionCode 38) — Node.js pack, toolchain update/verify, backup/restore, cleanup and diagnostics
+
+Released 2026‑12‑27 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.13>
+(versionCode 38, versionName `0.9.15-local.13`); previous published release is
+`v0.9.15-local.12`. APK `OpenCode-Local-0.9.15-local.13-arm64.apk`: 114826655 bytes, SHA-256
+`c59048dd01b3c6a062b90edc8bae09d8f00241cf3f82fba36f7921ef6e73887b`, signed with the release key + v3 rotation lineage.
+
+- **Node.js toolchain pack (`nodejs` 1.0, separate toolchains repository):** Node.js 24.24.0 LTS,
+  npm 12.2.3, npx and corepack from Termux's bionic packages (NDK r30), bundled with ICU 79,
+  OpenSSL 4.1.1, SQLite 3.55.0, c-ares 1.34.9, zlib 1.4 and `libc++_shared` (38,777,688 bytes).
+  It requires `clang` for `oc-run`; wrappers preload the pack's libc++ (newer `__hash_memory` symbol)
+  and set `NODE_EXTRA_CA_CERTS` to the app's extracted `toolchains/cert.pem`. Added
+  `scripts/package-nodejs.sh` and `nodejs` to the app's smoke tests. Verified on debug on device:
+  `node --version` → `v24.24.0`, `node -e` reports `android arm64` with ICU 79.1, `npm --version`
+  → `12.2.3`, `npx --version` → `12.2.3`, `corepack --version` → `0.37.0`, HTTPS `fetch` to
+  example.com → 200.
+- **Toolchain management — Update all / Verify all:** `ToolchainManager.updateAllAsync` queues
+  updates for every installed pack whose manifest version differs; `verifyAll` validates metadata,
+  declared binaries/preloads, PATH wrapper links and runs each pack's version smoke test, returning
+  a per-pack report. Compilers screen adds **Update all (N)** and **Verify all packs** buttons with
+  inline results; MCP tools `toolchains_update_all` and `toolchains_verify` expose the same.
+  Verified on debug: after lowering shell-tools metadata to 1.1, Update all started 1 update and it
+  returned to 1.2; Verify all checked `clang` + `shell-tools` in ~0.45 s and reported a missing
+  `shellcheck` PATH link as a failure.
+- **Backup and restore:** new `BackupSettingsView` (Settings → Phone tools → Backup and restore)
+  creates and restores ZIP archives via the system document picker. The archive contains
+  `metadata.json` (format 1), app storage preferences (`datastore/app-storage.preferences_pb`),
+  OpenCode HOME (config, credentials, sessions, database; excluding caches/npm/Cargo/Go/logs/tmp)
+  and workspace (excluding `.pydeps`, `node_modules`, `.venv`, `__pycache__`, `.cache`). Restore
+  checks zip-slip paths and format, stops the local server through `LocalServerControl`, writes a
+  `files/backups/pre-restore-<stamp>.zip` safety copy, replaces data with rollback on error,
+  restarts the server and restarts the app when settings were restored. MCP tools `backup_create`,
+  `backup_restore`, `backup_list` use the external backups directory. Verified on debug: backup of
+  5 files (593,139 B source) in 33 ms; after deleting a workspace file, restore brought it back,
+  wrote a pre-restore safety ZIP and restarted the server on a new PID.
+- **Auto cleanup:** new `AutoCleanup` with persisted `auto-cleanup-enabled` (on by default),
+  toggle in Compilers → storage and MCP `auto_cleanup`. Runs at most daily on app start and after
+  idle server shutdown: clears pip/uv/Cargo/Go and toolchain download/staging caches, temp files
+  older than a day, old rotated/OpenCode logs, and trims diagnostics/internal backups to the newest
+  3–5 files. Verified on debug: old temp file and excess old `pre-restore-*.zip` files were removed
+  (223,456 B freed in the test).
+- **Diagnostics upgrade:** new `DiagnosticsMonitor` samples app/server PSS (or RSS fallback) and CPU
+  every 5 s into a 10-minute ring buffer; new Settings → Phone tools → Diagnostics page shows live
+  charts, current values and buttons for text report or ZIP export. `DiagnosticsReport.generateZip`
+  archives `metadata.txt`, `report.txt`, `samples.csv`, `server-log-tail.txt` and
+  `opencode-log-tail.txt` (secrets redacted); MCP adds `diagnostics_export`. Verified on debug:
+  ZIP contained all entries and samples showed server PSS settling ~188–228 MB and idle server CPU
+  ~1–2.8% after the startup sample.
+- **MCP surface:** 45 phone tools now (added `toolchains_update_all`, `toolchains_verify`,
+  `diagnostics_export`, `auto_cleanup`, `backup_create`, `backup_restore`, `backup_list`).
+- **Release install/verification:** `OpenCode-Local-0.9.15-local.13-arm64.apk` installed in place
+  over `.12` with `adb install -r`; versionCode 38 / versionName `0.9.15-local.13`,
+  `firstInstallTime` and app data/sessions preserved; debug package removed afterwards; official
+  `ai.opencode.mobilecode` untouched.
+
 ## 0.9.15-local.12 (versionCode 37) — experimental AMOLED pure-black option
 
 Released 2026‑12‑27 as <https://github.com/ZuzeTt/opencode-local/releases/tag/v0.9.15-local.12>

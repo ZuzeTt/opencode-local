@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import kotlinx.coroutines.launch
 
 /** Settings › Toolchains: optional self-built compilers downloaded from the toolchains repository. */
@@ -37,6 +39,9 @@ fun ToolchainsSettingsView(store: SettingsStore) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var notificationsAllowed by remember { mutableStateOf(ToolchainNotifier.canPostNotifications(context)) }
     var storageRefresh by remember { mutableStateOf(0) }
+    var verifyReport by remember { mutableStateOf<ToolchainVerifyReport?>(null) }
+    val autoCleanup by remember { shared(SharedKeys.autoCleanupEnabled).flow }.collectAsState()
+    val cleanupLast = remember(storageRefresh) { AutoCleanup.lastRun(context) }
     val storage = remember(storageRefresh, state.packs) {
         runCatching { ToolchainManager.storageInfo(context) }.getOrNull()
     }
@@ -71,6 +76,21 @@ fun ToolchainsSettingsView(store: SettingsStore) {
     val storageUsedTitle = stringResource(R.string.settings_toolchains_storage_used)
     val clearCachesText = stringResource(R.string.settings_toolchains_clear_caches)
     val resources = LocalResources.current
+    val updateAllText = stringResource(R.string.settings_toolchains_update_all)
+    val updateAllCount = resources.getString(R.string.settings_toolchains_update_all_count, ToolchainManager.updateCount())
+    val verifyAllText = stringResource(R.string.settings_toolchains_verify_all)
+    val verifyAllSummary = verifyReport?.let { report ->
+        if (report.checked == 0) resources.getString(R.string.settings_toolchains_verify_none)
+        else if (report.ok) resources.getString(R.string.settings_toolchains_verify_ok, report.checked)
+        else resources.getString(
+            R.string.settings_toolchains_verify_failed,
+            report.failures.joinToString("; ") { "${it.title}: ${it.message.orEmpty()}" },
+        )
+    }
+    val autoCleanupTitle = stringResource(R.string.settings_toolchains_auto_cleanup)
+    val autoCleanupLast = if (cleanupLast.ran) resources.getString(R.string.settings_toolchains_auto_cleanup_last, cleanupLast.summary) else null
+    val installedCount = state.packs.count { it.installed }
+    val updatableCount = state.packs.count { it.installed && it.installedVersion != it.pack.version }
 
     SettingsPageScaffold(title = stringResource(R.string.settings_toolchains_title), store = store) {
         when {
@@ -101,7 +121,10 @@ fun ToolchainsSettingsView(store: SettingsStore) {
             }
         }
         storage?.let { info ->
-            settingsSection(key = "toolchains-storage") {
+            settingsSection(
+                key = "toolchains-storage",
+                footer = autoCleanupLast?.let { last -> { SettingsFooterText(last) } },
+            ) {
                 SettingsValueRow(
                     storageFreeTitle,
                     stringResource(
@@ -131,6 +154,50 @@ fun ToolchainsSettingsView(store: SettingsStore) {
                                 resources.getString(R.string.settings_toolchains_caches_cleared, ToolchainManager.formatSize(freed)),
                                 Toast.LENGTH_SHORT,
                             ).show()
+                        }
+                    },
+                )
+                SettingsDivider(inset = true)
+                SettingsToggleRow(
+                    title = autoCleanupTitle,
+                    checked = autoCleanup,
+                    onCheckedChange = { store.send(SettingsFeature.Action.Settings(HomeSettingsFeature.Action.AutoCleanupChanged(it))) },
+                    symbol = "trash",
+                )
+            }
+        }
+        if (state.loaded && installedCount > 0) {
+            settingsSection(
+                key = "toolchains-actions",
+                footer = verifyAllSummary?.let { summary -> { SettingsFooterText(summary) } },
+            ) {
+                SettingsButtonRow(
+                    if (updatableCount > 0) updateAllCount else updateAllText,
+                    enabled = updatableCount > 0,
+                    onClick = {
+                        val started = ToolchainManager.updateAllAsync(context)
+                        val message = resources.getString(R.string.settings_toolchains_update_all_started, started)
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    },
+                )
+                SettingsDivider(inset = true)
+                SettingsButtonRow(
+                    verifyAllText,
+                    enabled = !state.packs.any { it.busy },
+                    onClick = {
+                        scope.launch {
+                            val report = ToolchainManager.verifyAll(context)
+                            verifyReport = report
+                            storageRefresh++
+                            val message = when {
+                                report.checked == 0 -> resources.getString(R.string.settings_toolchains_verify_none)
+                                report.ok -> resources.getString(R.string.settings_toolchains_verify_ok, report.checked)
+                                else -> resources.getString(
+                                    R.string.settings_toolchains_verify_failed,
+                                    report.failures.joinToString("; ") { "${it.title}: ${it.message.orEmpty()}" },
+                                )
+                            }
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                         }
                     },
                 )
